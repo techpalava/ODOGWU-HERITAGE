@@ -1,0 +1,1423 @@
+import assert from "node:assert/strict";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { act, create, type ReactTestInstance } from "react-test-renderer";
+import { SEED_CUSTOM_DETAIL_CATALOG } from "./src/config/GarmentDetailsConfig";
+import { BATCH_MINIMUM_GARMENTS } from "./src/utils/shippingPricing";
+import { FabricAllocationStateEngine } from "./src/engine/FabricAllocationStateEngine";
+import type {
+  BusinessSettings,
+  Fabric,
+  GarmentTypeStepSelection,
+  GuestDesignDraft,
+  StyleCategory,
+} from "./src/types";
+import { GarmentTypeStep, getGarmentTypeStepPresentation } from "./src/components/GarmentTypeStep";
+import { DormantFutureCustomDetailsStep } from "./src/components/DormantFutureCustomDetailsStep";
+import { inspectCustomDetailCatalog, normalizeCustomDetailCatalog } from "./src/utils/catalogHelpers";
+import {
+  STEP_1_GARMENT_CARD_PRESETS,
+  STEP_1_GARMENT_CATEGORY_GROUPS,
+  resolveGarmentConstructionPricingForOptionId,
+} from "./src/utils/garmentConstructionPricing";
+import {
+  getBaseConstructionForGarmentKey,
+  getSelectedStep1PresetIds,
+  getStep1BaseGarmentSpecs,
+  parseBaseGarmentTypeFromKey,
+  parseBasePresetIdFromKey,
+} from "./src/utils/garmentLengthVariant";
+import {
+  inspectPersistedGarmentTypeStepSelection,
+  normalizePersistedGarmentTypeStepSelection,
+  reconcileGarmentTypeStepSelection,
+  reconcileGuestDesignDraftGarmentTypeSelection,
+  selectStep1GarmentCardPreset,
+  updateStep1BaseConstructionForGarmentKey,
+  validateGarmentTypeStepSelectionForStorage,
+} from "./src/utils/garmentTypeStepState";
+import {
+  DESIGN_STUDIO_TEN_STAGE_SCHEMA_VERSION,
+} from "./src/utils/designSourceJourney";
+import {
+  FUTURE_DESIGN_STUDIO_DRAFT_V1_NAMESPACE,
+  createDesignStudioDraftRepository,
+} from "./src/utils/designStudioDraftPersistence";
+import { getGarmentTypeStageCompletion } from "./src/utils/designStudioJourneyMode";
+import {
+  assignFutureFabricToGarment,
+  getFutureFabricAssignmentTargets,
+  getFutureFabricCapacityComposition,
+  getFutureFabricStageCompletion,
+  getGarmentTypeStepSelectedFabricQuantity,
+  isFutureFabricStep1BulkAssignment,
+  reconcileFutureFabricAllocationState,
+} from "./src/utils/designStudioFutureFabricStage";
+import {
+  buildAuthoritativePhysicalOccurrences,
+  createCatalogDesignSource,
+  resolveAuthoritativePhysicalOrder,
+} from "./src/utils/designSourceState";
+import {
+  reconcileFutureDesignStyleSelection,
+  resolveFutureDesignStyleCompatibility,
+} from "./src/utils/designStudioFutureDesignStyle";
+import { resolveLockedGarmentConstructionBridge } from "./src/utils/garmentConstructionCustomDetails";
+import {
+  calculateGarmentScopedCustomDetailsPricing,
+  reconcileGarmentScopedCustomDetails,
+  reconcileGarmentScopedPersonalizedInputs,
+  resolveFutureCustomDetailPhysicalSubjects,
+  validateGarmentScopedCustomDetailsCompletion,
+} from "./src/utils/garmentScopedCustomDetailsDomain";
+import {
+  createEmptyGarmentScopedCustomDetailsState,
+  setGarmentScopedCustomDetailSelection,
+} from "./src/utils/garmentScopedCustomDetailsState";
+import { createEmptyGarmentScopedCustomDetailInputs } from "./src/utils/garmentScopedCustomDetailInputsState";
+import { projectFutureCustomDetailsCatalogue } from "./src/utils/futureCustomDetailsCatalogue";
+import {
+  createEmptyFutureMeasurementState,
+  getEnteredMeasurementValue,
+  getMeasurementPhysicalGarments,
+  planMeasurementRequirements,
+  reconcileFutureMeasurementState,
+  resolveMeasurementProfile,
+  setFutureMeasurementInput,
+  setFutureMeasurementRoute,
+} from "./src/utils/measurementBlueprint";
+import { buildAiTryOnOrderDetails } from "./src/utils/aiTryOnOrderDetails";
+import { createAiTryOnVisualInputFingerprint } from "./src/utils/aiTryOnWorkflow";
+import { calculateDesignPricing } from "./src/utils/designPricing";
+import { projectCustomerGarmentConstructionBreakdown } from "./src/utils/designPriceBreakdownPresentation";
+import { resolveFabricAllocationMaterialPricing } from "./src/utils/fabricAllocationPricing";
+import {
+  createEmptyFutureShippingState,
+  reconcileFutureShippingState,
+} from "./src/utils/designStudioFutureShipping";
+import { projectFutureDesignStudioSummary } from "./src/utils/designStudioFutureSummary";
+import {
+  buildFutureOrderCandidateV2,
+  type FutureOrderCandidateBuildInput,
+} from "./src/utils/futureOrderCandidate";
+import { quoteFutureOrderPayableTotal } from "./src/utils/futureOrderPayableTotal";
+import { createEmptyAdditionalGarmentConstructionState } from "./src/utils/additionalGarmentConstructionState";
+import {
+  removeFuturePhysicalGarmentOccurrence,
+  resolveFuturePhysicalGarmentRemovalAuthority,
+} from "./src/utils/midProcessGarmentRemoval";
+import {
+  addWearer,
+  assignGarmentToWearer,
+  createEmptyWearerOrder,
+  planWearerOrderMeasurements,
+  reconcileWearerOrder,
+  setWearerFitContext,
+} from "./src/utils/wearerOrder";
+import { createDesignStyleStepTestModel } from "./testing/designStyleStepFixtures";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const catalog = normalizeCustomDetailCatalog(SEED_CUSTOM_DETAIL_CATALOG);
+const catalogInspection = inspectCustomDetailCatalog(SEED_CUSTOM_DETAIL_CATALOG);
+
+const textContent = (node: ReactTestInstance): string =>
+  node.children
+    .map((child) => (typeof child === "string" ? child : textContent(child)))
+    .join("");
+
+const fabrics: Fabric[] = [
+  {
+    id: "fab-a",
+    code: "FAB-A",
+    name: "Royal Emerald Ankara",
+    description: "Emerald test fabric",
+    color: "Green",
+    colorHex: "#0A4A33",
+    priceMultiplier: 1,
+    price: 20,
+    stockStatus: "IN_STOCK",
+    category: "HiTarget Ankara",
+  },
+  {
+    id: "fab-b",
+    code: "FAB-B",
+    name: "Heritage Gold Ankara",
+    description: "Gold test fabric",
+    color: "Gold",
+    colorHex: "#B99132",
+    priceMultiplier: 1,
+    price: 25,
+    stockStatus: "IN_STOCK",
+    category: "HiTarget Ankara",
+  },
+];
+
+const businessSettings = {
+  pricingSettings: {
+    depositPercentage: 50,
+    balancePercentage: 50,
+    currency: "EUR",
+    vatTaxPercentage: 7.5,
+    discountRulesEnabled: false,
+    standardAccessoryCharge: 10,
+  },
+} as BusinessSettings;
+
+const shirtStyle = {
+  id: "style-classic-shirt",
+  name: "Classic Ankara Shirt",
+  category: "Shirts",
+  gender: "male",
+  targetDemographic: "male",
+  active: true,
+  fabricCapacityComposition: [
+    { key: "base:shirt", garmentType: "shirt", fabricUnits: 1 },
+  ],
+  designStyleAuthority: {
+    schemaVersion: 1,
+    eligibility: {
+      garmentTypes: ["shirt"],
+      demographics: ["male", "unisex"],
+      adaptability: { mode: "exact_only", garmentTypes: [], demographics: [] },
+    },
+    referenceComposition: {
+      status: "known",
+      garmentTypes: ["shirt"],
+    },
+  },
+} as unknown as StyleCategory;
+
+// =============================================================================
+// 1. All 17 cards additive selection, key uniqueness, Step 1 totals & Private Batch < 10
+// =============================================================================
+{
+  let selection: GarmentTypeStepSelection = reconcileGarmentTypeStepSelection({
+    selectedGarmentTypes: [],
+    selectedDemographics: ["unisex"],
+    normalizedCustomDetailCatalog: catalog,
+  }).selection;
+
+  let expectedSubtotalCents = 0;
+  for (const preset of STEP_1_GARMENT_CARD_PRESETS) {
+    selection = selectStep1GarmentCardPreset({
+      currentSelection: selection,
+      presetId: preset.id,
+      normalizedCustomDetailCatalog: catalog,
+    }).selection;
+    const price = resolveGarmentConstructionPricingForOptionId(
+      preset.garmentType,
+      preset.optionId,
+      catalog,
+    );
+    assert.equal(price.status, "resolved", `Preset ${preset.id} must resolve`);
+    if (price.status === "resolved") {
+      expectedSubtotalCents += price.totalPriceCents;
+    }
+  }
+
+  assert.equal(selection.selectedPresetIds?.length, 17, "All 17 Step 1 cards can be selected simultaneously");
+  assert.equal(selection.garmentTypes.length, 9, "garmentTypes stays deduplicated across 9 canonical customer types");
+  const allSpecs = getStep1BaseGarmentSpecs(selection);
+  assert.equal(allSpecs.length, 17, "getStep1BaseGarmentSpecs emits all 17 occurrences");
+  assert.equal(
+    new Set(allSpecs.map((spec) => spec.key)).size,
+    17,
+    "All 17 Step 1 occurrences have distinct keys",
+  );
+  assert.equal(
+    allSpecs.filter((spec) => spec.key.startsWith("base:preset:")).length,
+    8,
+    "8 non-primary sibling sleeves receive base:preset:<presetId> keys",
+  );
+  assert.equal(
+    allSpecs.filter((spec) => !spec.key.startsWith("base:preset:")).length,
+    9,
+    "9 primary cards keep canonical base:<garmentType> keys",
+  );
+
+  assert.equal(parseBasePresetIdFromKey("base:preset:shirt_long_sleeve"), "shirt_long_sleeve");
+  assert.equal(parseBasePresetIdFromKey("base:shirt"), null);
+  assert.equal(parseBaseGarmentTypeFromKey("base:preset:shirt_long_sleeve"), "shirt");
+  assert.equal(parseBaseGarmentTypeFromKey("base:preset:full_length_gown_mid_sleeve"), "full_length_gown");
+  assert.equal(parseBaseGarmentTypeFromKey("base:shirt"), "shirt");
+  assert.equal(parseBaseGarmentTypeFromKey("base:preset"), null);
+
+  const presentation = getGarmentTypeStepPresentation({
+    selectedGarmentTypes: selection.garmentTypes,
+    selectedConstructionByGarment: selection.constructionByGarment,
+    selectedPresetIds: selection.selectedPresetIds,
+    selectedConstructionByPresetId: selection.constructionByPresetId,
+    selectedBasePresetByGarment: selection.basePresetByGarment,
+    normalizedCustomDetailCatalog: catalog,
+  });
+  assert.equal(presentation.garmentCount, 17, "Step 1 garmentCount counts all 17 selected sleeve cards");
+  assert.equal(presentation.capacityUnits, 21, "13 x 1 unit + 4 Long Dress x 2 units = 21 half-fabric units");
+  assert.equal(presentation.fabricQuantity, 11, "21 half-fabric units require 11 fabrics");
+  assert.equal(
+    presentation.constructionSubtotalCents,
+    expectedSubtotalCents,
+    "Step 1 subtotal sums all 17 exact card prices without dropping or double-counting",
+  );
+  assert.equal(getGarmentTypeStageCompletion(selection).isComplete, true);
+
+  // Private Batch < 10 counter reaches 10+ on Step 1 using multi-sleeve cards
+  let batchSelection = reconcileGarmentTypeStepSelection({
+    selectedGarmentTypes: [],
+    selectedDemographics: ["unisex"],
+    normalizedCustomDetailCatalog: catalog,
+  }).selection;
+  const firstTenPresets = STEP_1_GARMENT_CARD_PRESETS.slice(0, BATCH_MINIMUM_GARMENTS);
+  firstTenPresets.slice(0, BATCH_MINIMUM_GARMENTS - 1).forEach((preset) => {
+    batchSelection = selectStep1GarmentCardPreset({
+      currentSelection: batchSelection,
+      presetId: preset.id,
+      normalizedCustomDetailCatalog: catalog,
+    }).selection;
+  });
+  assert.equal(getStep1BaseGarmentSpecs(batchSelection).length, 9);
+  assert.ok(getStep1BaseGarmentSpecs(batchSelection).length < BATCH_MINIMUM_GARMENTS);
+  batchSelection = selectStep1GarmentCardPreset({
+    currentSelection: batchSelection,
+    presetId: firstTenPresets[BATCH_MINIMUM_GARMENTS - 1].id,
+    normalizedCustomDetailCatalog: catalog,
+  }).selection;
+  assert.equal(
+    getStep1BaseGarmentSpecs(batchSelection).length,
+    BATCH_MINIMUM_GARMENTS,
+    "Selecting a 10th multi-sleeve card reaches the Private Batch minimum of 10 garments",
+  );
+
+  // Unresolved 2nd sibling blocks Step 1 completion
+  const catalogWithoutLongShirt = catalog.filter((option) => option.id !== "shirt_std_midlong");
+  const blockedTwoSleeves = reconcileGarmentTypeStepSelection({
+    persistedSelection: {
+      garmentTypes: ["shirt"],
+      selectedPresetIds: ["shirt_short_sleeve", "shirt_long_sleeve"],
+      demographic: "male",
+      constructionByGarment: {},
+      constructionByPresetId: {},
+    },
+    normalizedCustomDetailCatalog: catalogWithoutLongShirt,
+  });
+  assert.equal(
+    getGarmentTypeStageCompletion(blockedTwoSleeves.selection).isComplete,
+    false,
+    "Unresolved 2nd sibling sleeve must block Step 1 completion",
+  );
+  assert.deepEqual(blockedTwoSleeves.unresolvedGarmentTypes, ["shirt"]);
+}
+
+// =============================================================================
+// 2. Legacy draft hydration & fail-closed persistence (zero destructive autosave)
+// =============================================================================
+{
+  const legacyLongSleeve = resolveGarmentConstructionPricingForOptionId(
+    "shirt",
+    "shirt_std_midlong",
+    catalog,
+  );
+  const legacyMidDress = resolveGarmentConstructionPricingForOptionId(
+    "dress",
+    "dress_std_mid",
+    catalog,
+  );
+  const legacyRaw = {
+    garmentTypes: ["shirt", "dress"],
+    demographic: "female",
+    constructionByGarment: {
+      shirt: legacyLongSleeve,
+      dress: legacyMidDress,
+    },
+  };
+  assert.equal(inspectPersistedGarmentTypeStepSelection(legacyRaw).status, "valid");
+  const normalizedLegacy = normalizePersistedGarmentTypeStepSelection(legacyRaw);
+  assert.equal(normalizedLegacy.selectedPresetIds, undefined, "Legacy drafts keep selectedPresetIds omitted");
+  assert.equal(normalizedLegacy.constructionByPresetId, undefined, "Legacy drafts keep constructionByPresetId omitted");
+  const legacySpecs = getStep1BaseGarmentSpecs(normalizedLegacy);
+  assert.deepEqual(
+    legacySpecs.map((spec) => spec.key),
+    ["base:shirt", "base:dress"],
+    "Legacy single-sleeve selection still gets canonical base:<garmentType> keys",
+  );
+  assert.deepEqual(
+    getSelectedStep1PresetIds(normalizedLegacy),
+    ["shirt_long_sleeve", "dress_mid_sleeve"],
+  );
+  const legacyShirtConstruction = getBaseConstructionForGarmentKey(
+    normalizedLegacy,
+    "base:shirt",
+  );
+  assert.equal(
+    legacyShirtConstruction?.status === "resolved"
+      ? legacyShirtConstruction.components[0]?.optionId
+      : null,
+    "shirt_std_midlong",
+  );
+
+  // Adding a 2nd sibling sleeve onto a legacy draft keeps the legacy sleeve on base:shirt!
+  const upgradedLegacy = selectStep1GarmentCardPreset({
+    currentSelection: normalizedLegacy,
+    presetId: "shirt_short_sleeve",
+    normalizedCustomDetailCatalog: catalog,
+  }).selection;
+  const upgradedSpecs = getStep1BaseGarmentSpecs(upgradedLegacy);
+  assert.deepEqual(
+    upgradedSpecs.map((spec) => [spec.presetId, spec.key]),
+    [
+      ["shirt_short_sleeve", "base:preset:shirt_short_sleeve"],
+      ["shirt_long_sleeve", "base:shirt"],
+      ["dress_mid_sleeve", "base:dress"],
+    ],
+    "Upgrading a legacy draft preserves base:shirt for the existing legacy sleeve",
+  );
+
+  // Malformed/unknown selectedPresetIds / constructionByPresetId / basePresetByGarment fail closed
+  const malformedPayloads = [
+    { garmentTypes: ["shirt"], selectedPresetIds: "shirt_short_sleeve", demographic: "male", constructionByGarment: {} },
+    { garmentTypes: ["shirt"], selectedPresetIds: ["shirt_short_sleeve", "nonexistent_sleeve"], demographic: "male", constructionByGarment: {} },
+    { garmentTypes: ["shirt"], selectedPresetIds: [123], demographic: "male", constructionByGarment: {} },
+    {
+      garmentTypes: ["shirt"],
+      selectedPresetIds: ["shirt_short_sleeve"],
+      constructionByPresetId: { bogus_id: legacyLongSleeve },
+      demographic: "male",
+      constructionByGarment: {},
+    },
+    {
+      garmentTypes: ["shirt"],
+      selectedPresetIds: ["shirt_long_sleeve"],
+      constructionByPresetId: { shirt_long_sleeve: legacyMidDress },
+      demographic: "male",
+      constructionByGarment: {},
+    },
+    {
+      garmentTypes: ["shirt"],
+      constructionByPresetId: { shirt_long_sleeve: legacyLongSleeve },
+      demographic: "male",
+      constructionByGarment: {},
+    },
+    {
+      garmentTypes: ["shirt"],
+      selectedPresetIds: ["shirt_short_sleeve"],
+      basePresetByGarment: { shirt: "dress_long_sleeve" },
+      demographic: "male",
+      constructionByGarment: {},
+    },
+  ];
+
+  const storageMap = new Map<string, string>();
+  const memoryStorage = {
+    getItem: (key: string) => storageMap.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      storageMap.set(key, value);
+    },
+    removeItem: (key: string) => {
+      storageMap.delete(key);
+    },
+  };
+  const draftRepo = createDesignStudioDraftRepository({
+    storage: memoryStorage,
+    legacy: { load: () => null },
+    normalizeDraft: (draft) => reconcileGuestDesignDraftGarmentTypeSelection(draft),
+    legacySourceVersion: "test-v1",
+  });
+
+  for (const malformedSelection of malformedPayloads) {
+    assert.equal(
+      inspectPersistedGarmentTypeStepSelection(malformedSelection).status,
+      "malformed",
+      "Malformed preset state must be detected as malformed",
+    );
+    const directNormalized = normalizePersistedGarmentTypeStepSelection(malformedSelection);
+    assert.deepEqual(
+      directNormalized.garmentTypes,
+      [],
+      "Direct normalization of malformed preset state fails closed without guessing from garmentTypes",
+    );
+    const badDraft = {
+      journeySchemaVersion: DESIGN_STUDIO_TEN_STAGE_SCHEMA_VERSION,
+      currentStageId: "garment_type",
+      currentStep: 1,
+      garmentTypeSelection: malformedSelection,
+      designSelections: {},
+      measurements: {},
+      updatedAt: "2026-12-01T00:00:00.000Z",
+    } as unknown as GuestDesignDraft;
+    assert.equal(
+      validateGarmentTypeStepSelectionForStorage(badDraft).status,
+      "invalid",
+      "Storage validator rejects malformed garmentTypeSelection",
+    );
+    // Reconciler preserves raw malformed state so validator still catches it
+    const reconciledBadDraft = reconcileGuestDesignDraftGarmentTypeSelection(badDraft);
+    assert.equal(
+      validateGarmentTypeStepSelectionForStorage(reconciledBadDraft).status,
+      "invalid",
+      "Guest draft reconciler must not convert malformed preset state into valid empty state",
+    );
+    const rawEnvelope = JSON.stringify({
+      storageVersion: 1,
+      journeyMode: "future_ten_stage",
+      draft: badDraft,
+    });
+    memoryStorage.setItem(FUTURE_DESIGN_STUDIO_DRAFT_V1_NAMESPACE, rawEnvelope);
+    assert.equal(
+      draftRepo.loadFutureDraftV1().status,
+      "invalid",
+      "loadFutureDraftV1 fails closed on malformed preset state",
+    );
+    assert.equal(
+      draftRepo.inspectFutureDraftForHomepage().status,
+      "invalid",
+      "inspectFutureDraftForHomepage fails closed on malformed preset state",
+    );
+    const saveResult = draftRepo.saveFutureDraftV1(badDraft);
+    assert.equal(saveResult.status, "rejected", "saveFutureDraftV1 rejects malformed preset state");
+    assert.equal(
+      memoryStorage.getItem(FUTURE_DESIGN_STUDIO_DRAFT_V1_NAMESPACE),
+      rawEnvelope,
+      "Zero destructive autosave: rejected save must leave stored payload untouched",
+    );
+  }
+}
+
+// =============================================================================
+// 3. Deselection key stability (both Short->Long and Long->Short orders + reload)
+// =============================================================================
+{
+  let selection = reconcileGarmentTypeStepSelection({
+    selectedGarmentTypes: [],
+    selectedDemographics: ["male"],
+    normalizedCustomDetailCatalog: catalog,
+  }).selection;
+  selection = selectStep1GarmentCardPreset({
+    currentSelection: selection,
+    presetId: "shirt_short_sleeve",
+    normalizedCustomDetailCatalog: catalog,
+  }).selection;
+  selection = selectStep1GarmentCardPreset({
+    currentSelection: selection,
+    presetId: "shirt_long_sleeve",
+    normalizedCustomDetailCatalog: catalog,
+  }).selection;
+  selection = selectStep1GarmentCardPreset({
+    currentSelection: selection,
+    presetId: "trouser",
+    normalizedCustomDetailCatalog: catalog,
+  }).selection;
+
+  assert.deepEqual(
+    getStep1BaseGarmentSpecs(selection).map((spec) => [spec.presetId, spec.key]),
+    [
+      ["shirt_short_sleeve", "base:shirt"],
+      ["shirt_long_sleeve", "base:preset:shirt_long_sleeve"],
+      ["trouser", "base:trouser"],
+    ],
+  );
+
+  // Attach fabric, custom details, measurements, and wearers to BOTH sleeves
+  let fabricState = FabricAllocationStateEngine.initialize();
+  const shortFabricRes = assignFutureFabricToGarment({
+    state: fabricState,
+    garmentTypeSelection: selection,
+    garmentKey: "base:shirt",
+    fabricCode: fabrics[0].code,
+    fabrics,
+  });
+  assert.equal(shortFabricRes.status, "assigned");
+  fabricState = shortFabricRes.state;
+  const longFabricRes = assignFutureFabricToGarment({
+    state: fabricState,
+    garmentTypeSelection: selection,
+    garmentKey: "base:preset:shirt_long_sleeve",
+    fabricCode: fabrics[1].code,
+    fabrics,
+  });
+  assert.equal(longFabricRes.status, "assigned");
+  fabricState = longFabricRes.state;
+  const trouserFabricRes = assignFutureFabricToGarment({
+    state: fabricState,
+    garmentTypeSelection: selection,
+    garmentKey: "base:trouser",
+    fabricCode: fabrics[0].code,
+    fabrics,
+  });
+  assert.equal(trouserFabricRes.status, "assigned");
+  fabricState = trouserFabricRes.state;
+
+  let scopedDetails = createEmptyGarmentScopedCustomDetailsState();
+  scopedDetails = setGarmentScopedCustomDetailSelection(scopedDetails, "base:shirt", "shirt_pockets", "shirt_pocket_1");
+  scopedDetails = setGarmentScopedCustomDetailSelection(
+    scopedDetails,
+    "base:preset:shirt_long_sleeve",
+    "shirt_pockets",
+    "shirt_pocket_2",
+  );
+
+  const initialMeasurementGarments = getMeasurementPhysicalGarments({
+    garmentTypeSelection: selection,
+  });
+  let measurementState = setFutureMeasurementRoute(
+    createEmptyFutureMeasurementState("low_risk", "cm"),
+    "low_risk",
+  );
+  const initialPlan = planMeasurementRequirements({
+    route: "low_risk",
+    garmentTypeSelection: selection,
+    physicalGarments: initialMeasurementGarments,
+  });
+  const shortLenReq = initialPlan.requirements.find(
+    (req) => req.garmentKey === "base:shirt" && req.scope === "garment",
+  );
+  const longLenReq = initialPlan.requirements.find(
+    (req) => req.garmentKey === "base:preset:shirt_long_sleeve" && req.scope === "garment",
+  );
+  assert.ok(shortLenReq, "Short sleeve garment-scoped requirement exists");
+  assert.ok(longLenReq, "Long sleeve garment-scoped requirement exists");
+  measurementState = setFutureMeasurementInput({
+    state: measurementState,
+    requirement: shortLenReq,
+    displayValue: 72,
+  });
+  measurementState = setFutureMeasurementInput({
+    state: measurementState,
+    requirement: longLenReq,
+    displayValue: 76,
+  });
+
+  // Deselect Short Sleeve (`base:shirt`)
+  const afterDeselectShort = selectStep1GarmentCardPreset({
+    currentSelection: selection,
+    presetId: "shirt_short_sleeve",
+    normalizedCustomDetailCatalog: catalog,
+  }).selection;
+
+  // Verify immediately AND after JSON persistence round-trip
+  const reloadedAfterDeselect = reconcileGarmentTypeStepSelection({
+    persistedSelection: JSON.parse(JSON.stringify(afterDeselectShort)),
+    normalizedCustomDetailCatalog: catalog,
+  }).selection;
+
+  assert.deepEqual(
+    getStep1BaseGarmentSpecs(reloadedAfterDeselect).map((spec) => [spec.presetId, spec.key]),
+    [
+      ["shirt_long_sleeve", "base:preset:shirt_long_sleeve"],
+      ["trouser", "base:trouser"],
+    ],
+    "Deselecting first sleeve leaves surviving sibling on its exact base:preset:<id> key across reload",
+  );
+  assert.equal(
+    getBaseConstructionForGarmentKey(reloadedAfterDeselect, "base:shirt"),
+    undefined,
+    "Removed base:shirt key no longer resolves construction",
+  );
+  assert.equal(
+    getBaseConstructionForGarmentKey(reloadedAfterDeselect, "base:preset:shirt_long_sleeve")?.status,
+    "resolved",
+  );
+
+  const reconciledFabricAfterDeselect = reconcileFutureFabricAllocationState({
+    state: fabricState,
+    garmentTypeSelection: reloadedAfterDeselect,
+  });
+  const survivingFabricAssignments = reconciledFabricAfterDeselect.fabricAllocations.flatMap(
+    (alloc) => alloc.garmentAssignments.map((a) => [a.garmentKey, alloc.fabricCode]),
+  );
+  assert.ok(
+    survivingFabricAssignments.some(
+      ([key, code]) => key === "base:preset:shirt_long_sleeve" && code === "FAB-B",
+    ),
+    "Long sleeve keeps its FAB-B fabric assignment after Short sleeve is deselected",
+  );
+  assert.equal(
+    survivingFabricAssignments.some(([key]) => key === "base:shirt"),
+    false,
+    "Deselected base:shirt fabric assignment is cleanly removed",
+  );
+
+  const reconciledDetailsAfterDeselect = reconcileGarmentScopedCustomDetails({
+    garmentTypeSelection: reloadedAfterDeselect,
+    catalogInspection,
+    existingState: scopedDetails,
+  });
+  assert.equal(
+    reconciledDetailsAfterDeselect.state.selectionsByGarmentKey["base:preset:shirt_long_sleeve"]?.shirt_pockets,
+    "shirt_pocket_2",
+    "Long sleeve keeps its attached Step 4 custom details intact",
+  );
+  assert.equal(
+    reconciledDetailsAfterDeselect.state.selectionsByGarmentKey["base:shirt"],
+    undefined,
+    "Deselected base:shirt custom details are pruned",
+  );
+
+  const survivingMeasurementGarments = getMeasurementPhysicalGarments({
+    garmentTypeSelection: reloadedAfterDeselect,
+  });
+  const survivingPlan = planMeasurementRequirements({
+    route: "low_risk",
+    garmentTypeSelection: reloadedAfterDeselect,
+    physicalGarments: survivingMeasurementGarments,
+  });
+  const reconciledMeasurement = reconcileFutureMeasurementState({
+    state: measurementState,
+    plan: survivingPlan,
+  });
+  assert.equal(
+    getEnteredMeasurementValue(reconciledMeasurement.entered, longLenReq)?.valueCm,
+    76,
+    "Long sleeve keeps its attached Step 6 measurement value intact",
+  );
+  assert.equal(
+    survivingPlan.requirements.some((req) => req.garmentKey === "base:shirt"),
+    false,
+    "Deselected base:shirt is no longer in the surviving Step 6 measurement plan",
+  );
+
+  // Reverse order stability: start empty -> Long first (`base:shirt`), add Short (`base:preset:shirt_short_sleeve`), deselect Long
+  let reverseSel = reconcileGarmentTypeStepSelection({
+    selectedGarmentTypes: [],
+    selectedDemographics: ["male"],
+    normalizedCustomDetailCatalog: catalog,
+  }).selection;
+  reverseSel = selectStep1GarmentCardPreset({
+    currentSelection: reverseSel,
+    presetId: "shirt_long_sleeve",
+    normalizedCustomDetailCatalog: catalog,
+  }).selection;
+  assert.deepEqual(
+    getStep1BaseGarmentSpecs(reverseSel).map((spec) => [spec.presetId, spec.key]),
+    [["shirt_long_sleeve", "base:shirt"]],
+  );
+  reverseSel = selectStep1GarmentCardPreset({
+    currentSelection: reverseSel,
+    presetId: "shirt_short_sleeve",
+    normalizedCustomDetailCatalog: catalog,
+  }).selection;
+  assert.deepEqual(
+    getStep1BaseGarmentSpecs(reverseSel).map((spec) => [spec.presetId, spec.key]),
+    [
+      ["shirt_short_sleeve", "base:preset:shirt_short_sleeve"],
+      ["shirt_long_sleeve", "base:shirt"],
+    ],
+  );
+  reverseSel = selectStep1GarmentCardPreset({
+    currentSelection: reverseSel,
+    presetId: "shirt_long_sleeve",
+    normalizedCustomDetailCatalog: catalog,
+  }).selection;
+  const reverseReloaded = reconcileGarmentTypeStepSelection({
+    persistedSelection: JSON.parse(JSON.stringify(reverseSel)),
+    normalizedCustomDetailCatalog: catalog,
+  }).selection;
+  assert.deepEqual(
+    getStep1BaseGarmentSpecs(reverseReloaded).map((spec) => [spec.presetId, spec.key]),
+    [["shirt_short_sleeve", "base:preset:shirt_short_sleeve"]],
+    "Reverse order deselection also keeps surviving sibling on base:preset:shirt_short_sleeve across reload",
+  );
+}
+
+// =============================================================================
+// 4. End-to-End Steps 2-10 Parity (Fabric, Style, Custom Details, Measurements,
+//    AI Try-On, Summary, Pricing, Candidate, Payable Total, Removal, Wearers)
+// =============================================================================
+{
+  let twoShirtSelection = reconcileGarmentTypeStepSelection({
+    selectedGarmentTypes: [],
+    selectedDemographics: ["male"],
+    normalizedCustomDetailCatalog: catalog,
+  }).selection;
+  twoShirtSelection = selectStep1GarmentCardPreset({
+    currentSelection: twoShirtSelection,
+    presetId: "shirt_short_sleeve",
+    normalizedCustomDetailCatalog: catalog,
+  }).selection;
+  twoShirtSelection = selectStep1GarmentCardPreset({
+    currentSelection: twoShirtSelection,
+    presetId: "shirt_long_sleeve",
+    normalizedCustomDetailCatalog: catalog,
+  }).selection;
+
+  // Step 2 Fabric: capacity, targets, bulk check, progress numerator
+  const fabricComp = getFutureFabricCapacityComposition(twoShirtSelection);
+  assert.deepEqual(
+    fabricComp.map((spec) => [spec.key, spec.garmentType, spec.fabricUnits]),
+    [
+      ["base:shirt", "shirt", 1],
+      ["base:preset:shirt_long_sleeve", "shirt", 1],
+    ],
+  );
+  const fabricTargets = getFutureFabricAssignmentTargets(twoShirtSelection);
+  assert.equal(fabricTargets.length, 2);
+  assert.equal(
+    fabricTargets.every((target) =>
+      isFutureFabricStep1BulkAssignment(target.assignment, twoShirtSelection),
+    ),
+    true,
+  );
+  let fabricState = FabricAllocationStateEngine.initialize();
+  const a1 = assignFutureFabricToGarment({
+    state: fabricState,
+    garmentTypeSelection: twoShirtSelection,
+    garmentKey: "base:shirt",
+    fabricCode: fabrics[0].code,
+    fabrics,
+  });
+  assert.equal(a1.status, "assigned");
+  fabricState = a1.state;
+  const a2 = assignFutureFabricToGarment({
+    state: fabricState,
+    garmentTypeSelection: twoShirtSelection,
+    garmentKey: "base:preset:shirt_long_sleeve",
+    fabricCode: fabrics[0].code,
+    fabrics,
+  });
+  assert.equal(a2.status, "assigned");
+  fabricState = a2.state;
+  assert.equal(
+    getGarmentTypeStepSelectedFabricQuantity({
+      garmentTypeSelection: twoShirtSelection,
+      fabricAllocationState: fabricState,
+    }),
+    1,
+    "Both sibling shirts share 1 fabric allocation (2 half-units = 1 fabric)",
+  );
+  const fabricCompletion = getFutureFabricStageCompletion({
+    garmentTypeSelection: twoShirtSelection,
+    fabricAllocationState: fabricState,
+    fabrics,
+  });
+  assert.equal(fabricCompletion.isComplete, true);
+  assert.equal(fabricCompletion.requiredGarmentCount, 2);
+  assert.equal(fabricCompletion.assignedGarmentCount, 2);
+
+  // Step 3 Design Style: physical order & style compatibility
+  const catalogSource = createCatalogDesignSource(shirtStyle.id);
+  const physicalOrder = resolveAuthoritativePhysicalOrder({
+    garmentTypeSelection: twoShirtSelection,
+    designSource: catalogSource,
+    selectedStyle: shirtStyle,
+    confirmedDesignSourceKey: catalogSource.sourceKey,
+    normalizedCustomDetailCatalog: catalog,
+    fabricAllocationState: fabricState,
+  });
+  assert.equal(physicalOrder.status, "resolved");
+  if (physicalOrder.status === "resolved") {
+    assert.deepEqual(
+      physicalOrder.physicalOccurrences.map((occ) => occ.garmentKey),
+      ["base:shirt", "base:preset:shirt_long_sleeve"],
+    );
+  }
+  const styleCompat = resolveFutureDesignStyleCompatibility({
+    garmentTypeSelection: twoShirtSelection,
+    style: shirtStyle,
+  });
+  assert.equal(
+    styleCompat.status,
+    "exact_match",
+    "Selecting both Short and Long Sleeve shirts still exact-matches a Shirt catalog style",
+  );
+
+  // Step 4 Custom Details & Step 5 Construction Isolation
+  const bridge = resolveLockedGarmentConstructionBridge({
+    mode: "garment_type_locked",
+    garmentTypeSelection: twoShirtSelection,
+    catalog,
+    selections: {},
+  });
+  assert.deepEqual(
+    bridge.readOnlyConstructionRows.map((row) => [row.garmentKey, row.priceCents]),
+    [
+      ["base:shirt", 6500],
+      ["base:preset:shirt_long_sleeve", 7000],
+    ],
+    "Locked construction bridge emits distinct rows for both sleeves with exact prices (€65 + €70)",
+  );
+
+  const subjectsResult = resolveFutureCustomDetailPhysicalSubjects(twoShirtSelection);
+  assert.deepEqual(
+    subjectsResult.subjects.map((subject) => subject.parentGarmentKey),
+    ["base:shirt", "base:preset:shirt_long_sleeve"],
+  );
+  let scopedDetails = createEmptyGarmentScopedCustomDetailsState();
+  scopedDetails = setGarmentScopedCustomDetailSelection(scopedDetails, "base:shirt", "neck_design", "neck_no_round");
+  scopedDetails = setGarmentScopedCustomDetailSelection(scopedDetails, "base:shirt", "shirt_pockets", "shirt_pocket_1");
+  scopedDetails = setGarmentScopedCustomDetailSelection(
+    scopedDetails,
+    "base:preset:shirt_long_sleeve",
+    "neck_design",
+    "neck_no_v",
+  );
+  scopedDetails = setGarmentScopedCustomDetailSelection(
+    scopedDetails,
+    "base:preset:shirt_long_sleeve",
+    "shirt_pockets",
+    "shirt_pocket_2",
+  );
+  const customReconciliation = reconcileGarmentScopedCustomDetails({
+    garmentTypeSelection: twoShirtSelection,
+    catalogInspection,
+    existingState: scopedDetails,
+  });
+  const customInputs = reconcileGarmentScopedPersonalizedInputs({
+    reconciliation: customReconciliation,
+    catalogInspection,
+    existingInputs: createEmptyGarmentScopedCustomDetailInputs(),
+  });
+  const customCatalogue = projectFutureCustomDetailsCatalogue({
+    garmentTypeSelection: twoShirtSelection,
+    reconciliation: customReconciliation,
+    activeOptions: catalogInspection.activeOptions,
+    additionalGarments: [],
+  });
+  const customCompletion = validateGarmentScopedCustomDetailsCompletion({
+    earlierStagesComplete: true,
+    reconciliation: customReconciliation,
+    personalizedInputs: customInputs,
+  });
+  assert.equal(customCompletion.status, "complete");
+  const customPricing = calculateGarmentScopedCustomDetailsPricing({
+    reconciliation: customReconciliation,
+    catalogInspection,
+  });
+  assert.equal(customPricing.status, "exact");
+
+  // Render Step 4 UI and confirm both sleeves render distinct Garment Context cards
+  let step4Renderer!: ReturnType<typeof create>;
+  act(() => {
+    step4Renderer = create(
+      createElement(DormantFutureCustomDetailsStep, {
+        stage: "custom_details",
+        reconciliation: customReconciliation,
+        catalogue: customCatalogue,
+        personalizedInputs: customInputs.state,
+        completion: customCompletion,
+        pricing: customPricing,
+        orderLevelCustomDetailsPrice: 0,
+        constructionBreakdown: { status: "complete", rows: [] },
+        constructionSubtotal: 135,
+        designSelections: {},
+        selectedStyle: shirtStyle,
+        additionalGarments: [],
+        additionalGarmentConstructionOptions: [],
+        onSingleSelect: () => undefined,
+        onClearSelection: () => undefined,
+        onConstructionSelect: () => undefined,
+        onToggleMultiSelect: () => undefined,
+        onPersonalizedTextChange: () => undefined,
+        onDecorativeFeatureEnable: () => undefined,
+        onDecorativeFeatureDisable: () => undefined,
+        onDecorativeFeatureGarmentAssign: () => undefined,
+        onClearDecorativeFeatures: () => undefined,
+        onMonogramPlacementChange: () => undefined,
+        onMonogramTextChange: () => undefined,
+        onAccessoryToggle: () => undefined,
+        onClearAccessories: () => undefined,
+        onAddAdditionalGarment: () => undefined,
+        onBack: () => undefined,
+        onContinue: () => undefined,
+      }),
+    );
+  });
+  const shortContext = step4Renderer.root.findByProps({ "data-step4-garment-context": "base:shirt" });
+  const longContext = step4Renderer.root.findByProps({
+    "data-step4-garment-context": "base:preset:shirt_long_sleeve",
+  });
+  assert.match(textContent(shortContext), /Standard Shirt — Short Sleeve/);
+  assert.match(textContent(longContext), /Standard Shirt — Long Sleeve/);
+  act(() => step4Renderer.unmount());
+
+  // Updating construction for one key must not overwrite sibling key
+  const altResolution = resolveGarmentConstructionPricingForOptionId(
+    "shirt",
+    "shirt_long_short",
+    catalog,
+  );
+  const isolatedUpdate = updateStep1BaseConstructionForGarmentKey({
+    currentSelection: twoShirtSelection,
+    garmentKey: "base:shirt",
+    resolution: altResolution,
+    normalizedCustomDetailCatalog: catalog,
+  }).selection;
+  const isolatedShortConstruction = getBaseConstructionForGarmentKey(
+    isolatedUpdate,
+    "base:shirt",
+  );
+  const isolatedLongConstruction = getBaseConstructionForGarmentKey(
+    isolatedUpdate,
+    "base:preset:shirt_long_sleeve",
+  );
+  assert.equal(
+    isolatedShortConstruction?.status === "resolved"
+      ? isolatedShortConstruction.components[0]?.optionId
+      : null,
+    "shirt_long_short",
+  );
+  assert.equal(
+    isolatedLongConstruction?.status === "resolved"
+      ? isolatedLongConstruction.components[0]?.optionId
+      : null,
+    "shirt_std_midlong",
+    "Updating base:shirt construction must leave sibling base:preset:shirt_long_sleeve untouched",
+  );
+
+  // Step 6 Measurements: distinct Short vs Long Sleeve profiles & zero duplicate field keys
+  const measurementGarments = getMeasurementPhysicalGarments({
+    garmentTypeSelection: twoShirtSelection,
+  });
+  assert.deepEqual(
+    measurementGarments.map((g) => g.garmentKey),
+    ["base:shirt", "base:preset:shirt_long_sleeve"],
+  );
+  const shortProfile = resolveMeasurementProfile({
+    garment: measurementGarments[0],
+    garmentTypeSelection: twoShirtSelection,
+  });
+  const longProfile = resolveMeasurementProfile({
+    garment: measurementGarments[1],
+    garmentTypeSelection: twoShirtSelection,
+  });
+  assert.equal(shortProfile.status, "resolved");
+  assert.equal(longProfile.status, "resolved");
+  if (shortProfile.status === "resolved" && longProfile.status === "resolved") {
+    assert.equal(shortProfile.constructionOptionId, "shirt_std_short");
+    assert.equal(longProfile.constructionOptionId, "shirt_std_midlong");
+  }
+  const measurementPlan = planMeasurementRequirements({
+    route: "low_risk",
+    garmentTypeSelection: twoShirtSelection,
+    physicalGarments: measurementGarments,
+    garmentScopedCustomDetails: customReconciliation.state,
+  });
+  const requirementKeys = measurementPlan.requirements.map((req) => req.key);
+  assert.equal(
+    new Set(requirementKeys).size,
+    requirementKeys.length,
+    "Step 6 plan has zero duplicate requirement keys across Short + Long Sleeve shirts",
+  );
+  const garmentScopedManualKeys = measurementPlan.requirements
+    .filter((req) => req.scope === "garment")
+    .map((req) => req.manualValueKey);
+  assert.equal(
+    new Set(garmentScopedManualKeys).size,
+    garmentScopedManualKeys.length,
+    "Step 6 garment-scoped manualValueKeys are unique across Short + Long Sleeve shirts",
+  );
+  const shortIds = new Set(
+    measurementPlan.requirements
+      .filter((req) => req.garmentKey === "base:shirt")
+      .map((req) => req.measurementId),
+  );
+  const longIds = new Set(
+    measurementPlan.requirements
+      .filter((req) => req.garmentKey === "base:preset:shirt_long_sleeve")
+      .map((req) => req.measurementId),
+  );
+  assert.equal(shortIds.has("sleeve_length_short"), true, "Short sleeve requires sleeve_length_short");
+  assert.equal(shortIds.has("sleeve_length_long"), false, "Short sleeve excludes sleeve_length_long");
+  assert.equal(longIds.has("sleeve_length_long"), true, "Long sleeve requires sleeve_length_long");
+  assert.equal(longIds.has("sleeve_length_short"), false, "Long sleeve excludes sleeve_length_short");
+
+  // Fill every required measurement so Summary + Candidate become completely ready
+  let filledMeasurementState = setFutureMeasurementRoute(
+    createEmptyFutureMeasurementState("low_risk", "cm"),
+    "low_risk",
+  );
+  const seenFilled = new Set<string>();
+  for (const req of measurementPlan.requirements) {
+    if (req.section !== "required" || seenFilled.has(req.manualValueKey)) continue;
+    seenFilled.add(req.manualValueKey);
+    const val = req.measurementId === "total_height" ? 178 : 55;
+    filledMeasurementState = setFutureMeasurementInput({
+      state: filledMeasurementState,
+      requirement: req,
+      displayValue: val,
+    });
+  }
+  filledMeasurementState = reconcileFutureMeasurementState({
+    state: filledMeasurementState,
+    plan: measurementPlan,
+  });
+
+  // Step 7 AI Try-On details & fingerprint distinguish Short vs Long vs Both
+  const occurrences = buildAuthoritativePhysicalOccurrences({
+    sourceKind: "catalogue",
+    step1GarmentTypeSelection: twoShirtSelection,
+    effectiveGarmentTypeSelection: twoShirtSelection,
+  });
+  const tryOnDetails = buildAiTryOnOrderDetails({
+    occurrences: occurrences.map((o) => ({ garmentKey: o.garmentKey, garmentType: o.garmentType })),
+    garmentTypeSelection: twoShirtSelection,
+    garmentScopedCustomDetails: customReconciliation.state,
+    fabricAllocations: fabricState.fabricAllocations,
+    fabrics,
+  });
+  assert.ok(tryOnDetails);
+  assert.equal(tryOnDetails.garments.length, 2);
+  assert.equal(tryOnDetails.garments[0].optionIds.includes("shirt_std_short"), true);
+  assert.equal(tryOnDetails.garments[1].optionIds.includes("shirt_std_midlong"), true);
+
+  const shortOnlySelection = selectStep1GarmentCardPreset({
+    currentSelection: twoShirtSelection,
+    presetId: "shirt_long_sleeve",
+    normalizedCustomDetailCatalog: catalog,
+  }).selection;
+  const longOnlySelection = selectStep1GarmentCardPreset({
+    currentSelection: twoShirtSelection,
+    presetId: "shirt_short_sleeve",
+    normalizedCustomDetailCatalog: catalog,
+  }).selection;
+  const fpBoth = createAiTryOnVisualInputFingerprint({
+    garmentTypeSelection: twoShirtSelection,
+    fabricAllocations: fabricState.fabricAllocations,
+    selectedStyleId: shirtStyle.id,
+    garmentScopedCustomDetails: customReconciliation.state,
+  });
+  const fpShort = createAiTryOnVisualInputFingerprint({
+    garmentTypeSelection: shortOnlySelection,
+    fabricAllocations: fabricState.fabricAllocations,
+    selectedStyleId: shirtStyle.id,
+    garmentScopedCustomDetails: customReconciliation.state,
+  });
+  const fpLong = createAiTryOnVisualInputFingerprint({
+    garmentTypeSelection: longOnlySelection,
+    fabricAllocations: fabricState.fabricAllocations,
+    selectedStyleId: shirtStyle.id,
+    garmentScopedCustomDetails: customReconciliation.state,
+  });
+  assert.notEqual(fpBoth, fpShort);
+  assert.notEqual(fpBoth, fpLong);
+  assert.notEqual(fpShort, fpLong);
+
+  // Steps 8-10: Pricing, Breakdown, Summary, Candidate, Payable Total
+  const materialPricing = resolveFabricAllocationMaterialPricing(
+    fabricState.fabricAllocations,
+    fabrics,
+  );
+  assert.equal(materialPricing.status, "resolved");
+  if (materialPricing.status !== "resolved") {
+    throw new Error("Expected resolved material pricing");
+  }
+  const basePricing = calculateDesignPricing({
+    route: "alone",
+    design: {},
+    materialPricing,
+    baseGarmentComposition: fabricComp,
+    additionalGarments: [],
+    catalog,
+    businessSettings,
+    garmentConstructionSelectionMode: "garment_type_locked",
+    garmentTypeSelection: twoShirtSelection,
+  });
+  assert.ok(basePricing, "calculateDesignPricing must return pricing");
+  assert.equal(basePricing.baseGarmentPricingStatus, "resolved");
+  assert.equal(basePricing.baseGarmentPriceRows.length, 2);
+  assert.equal(
+    basePricing.garmentConstructionSubtotal,
+    135,
+    "Authoritative pricing sums Short (€65) + Long (€70) = €135 with zero drop or double-count",
+  );
+
+  const breakdownProjection = projectCustomerGarmentConstructionBreakdown({
+    pricing: basePricing,
+    subjects: customReconciliation.subjects,
+    garmentTypeSelection: twoShirtSelection,
+    additionalGarments: [],
+    additionalGarmentConstructions: createEmptyAdditionalGarmentConstructionState(),
+    catalogInspection,
+    constructionSubtotal: basePricing.garmentConstructionSubtotal,
+  });
+  assert.equal(
+    breakdownProjection.status,
+    "complete",
+    "Price breakdown projection resolves complete for multi-sleeve siblings",
+  );
+  assert.equal(breakdownProjection.rows.length, 2);
+  assert.deepEqual(
+    breakdownProjection.rows.map((row) => [row.garmentKey, row.priceCents]),
+    [
+      ["base:shirt", 6500],
+      ["base:preset:shirt_long_sleeve", 7000],
+    ],
+  );
+
+  const styleStepModel = createDesignStyleStepTestModel({
+    garmentTypeSelection: twoShirtSelection,
+    styles: [shirtStyle],
+    occurrences,
+    selectedStyleIdByGarmentKey: {
+      "base:shirt": shirtStyle.id,
+      "base:preset:shirt_long_sleeve": shirtStyle.id,
+    },
+  });
+  const designStyleSelection = reconcileFutureDesignStyleSelection({
+    garmentTypeSelection: twoShirtSelection,
+    styles: styleStepModel.styles,
+    selectedStyleId: shirtStyle.id,
+  });
+
+  const emptyShippingState = createEmptyFutureShippingState();
+  const shippingState = {
+    ...emptyShippingState,
+    fulfilmentMethod: "eindhoven_pickup" as const,
+    customerInformation: {
+      ...emptyShippingState.customerInformation,
+      fullName: "Chinedu Okafor",
+      email: "chinedu@example.com",
+      phone: "+31612345678",
+      deliveryAddress: {
+        ...emptyShippingState.customerInformation.deliveryAddress,
+        addressLine1: "",
+        city: "",
+        postalCode: "",
+        countryCode: "NL",
+      },
+      comment: "",
+    },
+  };
+  const shippingResolution = reconcileFutureShippingState({
+    state: shippingState,
+    garmentCount: occurrences.length,
+    selectedDesignPrice: basePricing.garmentConstructionSubtotal,
+  });
+
+  const candidateInput: FutureOrderCandidateBuildInput = {
+    step1GarmentTypeSelection: twoShirtSelection,
+    garmentTypeSelection: twoShirtSelection,
+    designSourceKind: "catalogue",
+    source: catalogSource,
+    additionalGarmentConstructionState: createEmptyAdditionalGarmentConstructionState(),
+    catalogInspection,
+    fabricAllocationState: fabricState,
+    fabricCompletion,
+    materialPricing,
+    designStyleSelection,
+    designStyleOccurrences: styleStepModel.projection.occurrences,
+    styles: styleStepModel.styles,
+    customDetailsReconciliation: customReconciliation,
+    customDetailsCompletion: customCompletion,
+    customDetailsPricing: customPricing,
+    personalizedInputs: customInputs.state,
+    basePricing,
+    designSelections: {
+      garmentScopedCustomDetails: customReconciliation.state,
+      garmentScopedCustomDetailInputs: customInputs.state,
+    },
+    aiTryOnWorkflow: {
+      schemaVersion: 1,
+      status: "skipped",
+      inputFingerprint: fpBoth,
+    },
+    measurementPlan,
+    measurementState: filledMeasurementState,
+    shippingResolution,
+  };
+
+  const summary = projectFutureDesignStudioSummary(candidateInput);
+  assert.equal(summary.garmentSummary.length, 2);
+  assert.equal(summary.pricingSummary.garmentConstructionSubtotal, 135);
+
+  assert.ok(styleStepModel.hydration.ledger, "Design style ledger must hydrate");
+  const candidateResult = buildFutureOrderCandidateV2({
+    coreInput: candidateInput,
+    orderIdentity: { orderType: "Individual" },
+    liveBatches: [],
+    ledger: styleStepModel.hydration.ledger,
+    validationAuthority: styleStepModel.authority,
+    styles: styleStepModel.styles,
+    uploadedAuthorityBySourceRef: {},
+  });
+  assert.equal(
+    candidateResult.status,
+    "valid",
+    `Expected valid V2 candidate, got blockers: ${JSON.stringify(candidateResult.blockers)}`,
+  );
+  if (candidateResult.status === "valid") {
+    assert.equal(candidateResult.candidate.garments.length, 2);
+    assert.equal(candidateResult.candidate.pricing.garmentConstructionSubtotalCents, 13500);
+    const quote = quoteFutureOrderPayableTotal(candidateResult.candidate, catalog);
+    assert.ok(quote, "quoteFutureOrderPayableTotal resolves exact quote");
+    assert.equal(quote.garmentConstructionSubtotalCents, 13500);
+    assert.equal(quote.garments.length, 2);
+  }
+
+  // Mid-process garment removal: removing `base:preset:shirt_long_sleeve` keeps `base:shirt` intact
+  const removalBaseInput = {
+    garmentTypeSelection: twoShirtSelection,
+    designSource: catalogSource,
+    selectedStyle: shirtStyle,
+    confirmedDesignSourceKey: catalogSource.sourceKey,
+    normalizedCustomDetailCatalog: catalog,
+    catalogInspection,
+    fabrics,
+    fabricAllocationState: fabricState,
+    additionalGarmentConstructionState: createEmptyAdditionalGarmentConstructionState(),
+    garmentScopedCustomDetails: customReconciliation.state,
+    garmentScopedCustomDetailInputs: customInputs.state,
+    measurementState: filledMeasurementState,
+    aiTryOnWorkflowState: candidateInput.aiTryOnWorkflow,
+    aiTryOnPolicy: { gatewayAvailable: false, skipAllowed: true },
+    shippingState,
+    uploadedCompositionMirror: [],
+    uploadedAdditionalGarmentTypes: [],
+    pendingOperations: {
+      protectedSourceMutationPending: false,
+      pickerGarmentKey: null,
+      additionalFabricTransactionGarmentKey: null,
+      uploadOperationGeneration: null,
+    },
+  };
+  const removalAuthority = resolveFuturePhysicalGarmentRemovalAuthority(removalBaseInput);
+  assert.equal(removalAuthority.status, "resolved");
+  if (removalAuthority.status === "resolved") {
+    const removeLongResult = removeFuturePhysicalGarmentOccurrence({
+      ...removalBaseInput,
+      targetGarmentKey: "base:preset:shirt_long_sleeve",
+      expectedAuthoritySignature: removalAuthority.signature,
+    });
+    assert.equal(removeLongResult.status, "removed");
+    if (removeLongResult.status === "removed") {
+      assert.deepEqual(
+        getStep1BaseGarmentSpecs(removeLongResult.state.garmentTypeSelection).map((s) => s.key),
+        ["base:shirt"],
+      );
+      assert.equal(
+        removeLongResult.state.garmentScopedCustomDetails.selectionsByGarmentKey["base:shirt"]?.shirt_pockets,
+        "shirt_pocket_1",
+      );
+    }
+
+    // Removing `base:shirt` keeps `base:preset:shirt_long_sleeve` intact on its exact key!
+    const removeShortResult = removeFuturePhysicalGarmentOccurrence({
+      ...removalBaseInput,
+      targetGarmentKey: "base:shirt",
+      expectedAuthoritySignature: removalAuthority.signature,
+    });
+    assert.equal(removeShortResult.status, "removed");
+    if (removeShortResult.status === "removed") {
+      assert.deepEqual(
+        getStep1BaseGarmentSpecs(removeShortResult.state.garmentTypeSelection).map((s) => s.key),
+        ["base:preset:shirt_long_sleeve"],
+        "Mid-process removal of base:shirt leaves surviving sibling on base:preset:shirt_long_sleeve",
+      );
+      assert.equal(
+        removeShortResult.state.garmentScopedCustomDetails.selectionsByGarmentKey["base:preset:shirt_long_sleeve"]?.shirt_pockets,
+        "shirt_pocket_2",
+      );
+    }
+  }
+
+  // Wearer assignment: assign base:shirt to Wearer 1 and base:preset:shirt_long_sleeve to Wearer 2
+  const garmentKeys = occurrences.map((occ) => occ.garmentKey);
+  let wearerOrder = reconcileWearerOrder({
+    order: createEmptyWearerOrder(),
+    garmentKeys,
+    compatibilityDemographic: "male",
+    garmentTypeSelection: twoShirtSelection,
+  });
+  const wearer1Id = wearerOrder.wearers[0].wearerId;
+  const w1Fit = setWearerFitContext(wearerOrder, wearer1Id, "male");
+  assert.equal(w1Fit.status, "updated");
+  wearerOrder = w1Fit.order;
+  const addedWearer = addWearer({
+    order: wearerOrder,
+    physicalGarmentCount: garmentKeys.length,
+    displayName: "Tunde",
+    fitContext: "male",
+  });
+  assert.equal(addedWearer.status, "updated");
+  wearerOrder = addedWearer.order;
+  const wearer2Id = wearerOrder.wearers[1].wearerId;
+  const assignShort = assignGarmentToWearer({
+    order: wearerOrder,
+    garmentKey: "base:shirt",
+    wearerId: wearer1Id,
+    garment: measurementGarments[0],
+    garmentTypeSelection: twoShirtSelection,
+  });
+  assert.equal(assignShort.status, "updated");
+  wearerOrder = assignShort.order;
+  const assignLong = assignGarmentToWearer({
+    order: wearerOrder,
+    garmentKey: "base:preset:shirt_long_sleeve",
+    wearerId: wearer2Id,
+    garment: measurementGarments[1],
+    garmentTypeSelection: twoShirtSelection,
+  });
+  assert.equal(assignLong.status, "updated");
+  wearerOrder = assignLong.order;
+  const w1Route = setFutureMeasurementRoute(wearerOrder.wearers[0].measurement, "low_risk");
+  const w2Route = setFutureMeasurementRoute(wearerOrder.wearers[1].measurement, "low_risk");
+  wearerOrder = {
+    ...wearerOrder,
+    wearers: wearerOrder.wearers.map((wearer, index) => ({
+      ...wearer,
+      measurement: index === 0 ? w1Route : w2Route,
+    })),
+  };
+  const wearerPlans = planWearerOrderMeasurements({
+    order: wearerOrder,
+    physicalGarments: measurementGarments,
+    garmentTypeSelection: twoShirtSelection,
+  });
+  const w1Plan = wearerPlans.find((entry) => entry.wearerId === wearer1Id);
+  const w2Plan = wearerPlans.find((entry) => entry.wearerId === wearer2Id);
+  assert.deepEqual(w1Plan?.garmentKeys, ["base:shirt"]);
+  assert.deepEqual(w2Plan?.garmentKeys, ["base:preset:shirt_long_sleeve"]);
+  assert.equal(
+    w1Plan?.plan.profiles[0]?.status === "resolved"
+      ? w1Plan.plan.profiles[0].constructionOptionId
+      : null,
+    "shirt_std_short",
+  );
+  assert.equal(
+    w2Plan?.plan.profiles[0]?.status === "resolved"
+      ? w2Plan.plan.profiles[0].constructionOptionId
+      : null,
+    "shirt_std_midlong",
+  );
+}
+
+// =============================================================================
+// 5. Wording & Badge Copy Guard (Zero "Kaftan", "Knicker", or "Choose 1 sleeve")
+// =============================================================================
+{
+  const step1Markup = renderToStaticMarkup(
+    createElement(GarmentTypeStep, {
+      selectedGarmentTypes: ["shirt", "kaftan", "dress", "standard_shorts"],
+      selectedPresetIds: [
+        "shirt_short_sleeve",
+        "shirt_long_sleeve",
+        "kaftan_short_sleeve",
+        "kaftan_long_sleeve",
+        "dress_sleeveless",
+        "dress_long_sleeve",
+        "standard_shorts",
+      ],
+      selectedDemographics: ["unisex"],
+      normalizedCustomDetailCatalog: catalog,
+      onGarmentTypesChange: () => undefined,
+      onDemographicsChange: () => undefined,
+      onConstructionDefaultsChange: () => undefined,
+    }),
+  );
+  const visibleStep1Text = step1Markup.replace(/<[^>]+>/g, " ");
+  assert.equal(/\bkaftan\b/i.test(visibleStep1Text), false, "Customer Step 1 visible text must never say Kaftan");
+  assert.equal(/\bknicker\b/i.test(visibleStep1Text), false, "Customer Step 1 visible text must never say Knicker");
+  assert.equal(step1Markup.includes("Kaftan"), false, "Customer Step 1 markup must never contain capitalized Kaftan");
+  assert.equal(step1Markup.includes("Knicker"), false, "Customer Step 1 markup must never contain capitalized Knicker");
+  assert.equal(visibleStep1Text.includes("Choose 1 sleeve"), false, "Old 'Choose 1 sleeve' copy must be replaced");
+  assert.equal(visibleStep1Text.includes("Select one or more sleeves"), true, "Updated multi-sleeve helper badge must render");
+  assert.equal(visibleStep1Text.includes("Long Shirt"), true, "Long Shirt display copy present");
+  assert.equal(visibleStep1Text.includes("Nikka"), true, "Nikka display copy present");
+
+  for (const group of STEP_1_GARMENT_CATEGORY_GROUPS) {
+    assert.equal(group.helper.includes("Choose 1 sleeve"), false);
+    for (const subGroup of group.subGroups ?? []) {
+      assert.equal(subGroup.helper.includes("Choose 1 sleeve"), false);
+    }
+  }
+}
+
+console.log("PASS: Step 1 multi-sleeve selection end-to-end suite (17 cards, persistence, key stability, Steps 2-10, removal, wearers, wording)");

@@ -4,6 +4,7 @@ import {
   isSupportedDesignStudioJourneySchemaVersion,
 } from "./designSourceJourney";
 import { validateDesignStyleDraftFieldForStorage } from "./designStyleDraftPersistence";
+import { validateGarmentTypeStepSelectionForStorage } from "./garmentTypeStepState";
 
 export const GUEST_ORDER_SESSION_STORAGE_NAMESPACE =
   "odogwu_guest_order_session_v1";
@@ -158,11 +159,20 @@ const normalizeJsonSafeFutureDraft = ({
   if (!hasAuthoritativeFutureDraftMarker(value)) {
     return { draft: null, reason: "missing_authoritative_future_marker" };
   }
+  const garmentTypeValidation = validateGarmentTypeStepSelectionForStorage(value);
+  if (garmentTypeValidation.status === "invalid") {
+    return { draft: null, reason: garmentTypeValidation.reason };
+  }
   try {
     const jsonInput = JSON.parse(JSON.stringify(value)) as GuestDesignDraft;
     const normalized = normalizeDraft(jsonInput);
     if (!hasAuthoritativeFutureDraftMarker(normalized)) {
       return { draft: null, reason: "normalizer_removed_future_marker" };
+    }
+    const normalizedGarmentTypeValidation =
+      validateGarmentTypeStepSelectionForStorage(normalized);
+    if (normalizedGarmentTypeValidation.status === "invalid") {
+      return { draft: null, reason: normalizedGarmentTypeValidation.reason };
     }
     return {
       draft: JSON.parse(JSON.stringify(normalized)) as GuestDesignDraft,

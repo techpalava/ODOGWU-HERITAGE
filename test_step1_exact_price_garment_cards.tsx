@@ -155,6 +155,9 @@ const textContent = (node: ReactTestInstance | string | null): string =>
       selectedGarmentTypes: selection.garmentTypes,
       selectedDemographics: selection.audienceSelection?.demographics ?? ["male"],
       selectedConstructionByGarment: selection.constructionByGarment,
+      selectedPresetIds: selection.selectedPresetIds,
+      selectedConstructionByPresetId: selection.constructionByPresetId,
+      selectedBasePresetByGarment: selection.basePresetByGarment,
       normalizedCustomDetailCatalog: catalog,
       onGarmentTypesChange: (garmentTypes) => {
         selection = updateDormantGarmentTypeSelection({
@@ -162,6 +165,13 @@ const textContent = (node: ReactTestInstance | string | null): string =>
           selectedGarmentTypes: garmentTypes,
           normalizedCustomDetailCatalog: catalog,
         });
+      },
+      onPresetToggle: (presetId) => {
+        selection = selectStep1GarmentCardPreset({
+          currentSelection: selection,
+          presetId,
+          normalizedCustomDetailCatalog: catalog,
+        }).selection;
       },
       onDemographicsChange: () => undefined,
       onConstructionDefaultsChange: (resolutions) => {
@@ -199,26 +209,45 @@ const textContent = (node: ReactTestInstance | string | null): string =>
     false,
   );
 
-  // Click sibling card Standard Shirt — Long Sleeve (€70 replaces €65, never €135!)
+  // Click sibling card Standard Shirt — Long Sleeve (additive: BOTH Short €65 and Long €70 are selected)
   act(() => {
     renderer.root.findByProps({ "data-testid": "step1-garment-select-shirt_long_sleeve" }).props.onClick();
   });
   act(() => renderer.update(renderInteractive()));
 
-  assert.deepEqual(selection.garmentTypes, ["shirt", "trouser"], "garmentTypes stays deduplicated (1 shirt)");
-  const longShirt = selection.constructionByGarment.shirt;
+  assert.deepEqual(selection.garmentTypes, ["shirt", "trouser"], "garmentTypes stays deduplicated");
+  assert.deepEqual(
+    selection.selectedPresetIds,
+    ["shirt_short_sleeve", "shirt_long_sleeve", "trouser"],
+    "Both Short and Long Sleeve shirts are independently selected",
+  );
+  const longShirt = selection.constructionByPresetId?.shirt_long_sleeve;
   assert.equal(longShirt?.status, "resolved");
   if (longShirt?.status === "resolved") {
     assert.equal(longShirt.components.length, 1);
     assert.equal(longShirt.components[0].optionId, "shirt_std_midlong");
-    assert.equal(longShirt.totalPriceCents, 7000, "Price is replaced (€65 -> €70), never added twice");
+    assert.equal(longShirt.totalPriceCents, 7000, "Long sleeve resolves exact €70 price");
   }
-  const preservedTrouser = selection.constructionByGarment.trouser;
+  const preservedTrouser = selection.constructionByPresetId?.trouser;
   assert.equal(
     preservedTrouser?.status === "resolved" ? preservedTrouser.components[0].optionId : null,
     "trouser_elastic",
-    "Switching shirt cards preserves unrelated garment constructions",
+    "Adding a shirt sibling preserves unrelated garment constructions",
   );
+  assert.equal(
+    renderer.root.findByProps({ "data-testid": "step1-garment-select-shirt_short_sleeve" }).props["aria-pressed"],
+    true,
+  );
+  assert.equal(
+    renderer.root.findByProps({ "data-testid": "step1-garment-select-shirt_long_sleeve" }).props["aria-pressed"],
+    true,
+  );
+
+  // Deselect Short Sleeve -> Long Sleeve stays selected on its stable base:preset:shirt_long_sleeve key
+  act(() => {
+    renderer.root.findByProps({ "data-testid": "step1-garment-select-shirt_short_sleeve" }).props.onClick();
+  });
+  act(() => renderer.update(renderInteractive()));
   assert.equal(
     renderer.root.findByProps({ "data-testid": "step1-garment-select-shirt_short_sleeve" }).props["aria-pressed"],
     false,
@@ -234,22 +263,22 @@ const textContent = (node: ReactTestInstance | string | null): string =>
     normalizedCustomDetailCatalog: catalog,
   }).selection;
   assert.equal(
-    reloaded.constructionByGarment.shirt?.status === "resolved"
-      ? reloaded.constructionByGarment.shirt.components[0].optionId
+    reloaded.constructionByPresetId?.shirt_long_sleeve?.status === "resolved"
+      ? reloaded.constructionByPresetId.shirt_long_sleeve.components[0].optionId
       : null,
     "shirt_std_midlong",
     "Explicit Step 1 Long Sleeve survives reload without resetting to Short Sleeve",
   );
   assert.equal(
-    reloaded.constructionByGarment.shirt?.status === "resolved"
-      ? reloaded.constructionByGarment.shirt.totalPriceCents
+    reloaded.constructionByPresetId?.shirt_long_sleeve?.status === "resolved"
+      ? reloaded.constructionByPresetId.shirt_long_sleeve.totalPriceCents
       : null,
     7000,
   );
 
   // Downstream parity: Step 6 Measurements, Step 7 AI Try-on, Step 10 Pricing Bridge
   const longSleeveProfile = resolveMeasurementProfile({
-    garment: { garmentKey: "base:shirt", garmentType: "shirt" } as never,
+    garment: { garmentKey: "base:preset:shirt_long_sleeve", garmentType: "shirt" } as never,
     garmentTypeSelection: reloaded,
   });
   assert.equal(longSleeveProfile.status, "resolved");
@@ -267,12 +296,14 @@ const textContent = (node: ReactTestInstance | string | null): string =>
     selections: {},
   });
   assert.equal(
-    pricingBridge.readOnlyConstructionRows.find((row) => row.garmentKey === "base:shirt")?.priceCents,
+    pricingBridge.readOnlyConstructionRows.find(
+      (row) => row.garmentKey === "base:preset:shirt_long_sleeve",
+    )?.priceCents,
     7000,
-    "Downstream pricing bridge reads exact Step 1 price (€70) without double-charging",
+    "Downstream pricing bridge reads exact Step 1 price (€70) on stable key without double-charging",
   );
 
-  // Clicking the active card deselects shirt cleanly
+  // Clicking the remaining active card deselects shirt cleanly
   act(() => {
     renderer.root.findByProps({ "data-testid": "step1-garment-select-shirt_long_sleeve" }).props.onClick();
   });
@@ -366,7 +397,7 @@ const renderCustomDetailsStage = ({
 // 3. Step 4 hides shirt_construction (base Shirt & Long Shirt) and skirt_length (base Skirt & Long Skirt) and marks Step 4 complete.
 {
   let selection = reconcileGarmentTypeStepSelection({
-    selectedGarmentTypes: ["shirt", "kaftan", "skirt", "long_skirt", "trouser", "standard_shorts", "bum_shorts"],
+    selectedGarmentTypes: ["shirt", "skirt", "long_skirt", "trouser", "standard_shorts", "bum_shorts"],
     selectedDemographics: ["unisex"],
     normalizedCustomDetailCatalog: catalog,
   }).selection;
@@ -460,7 +491,7 @@ const renderCustomDetailsStage = ({
   // Verify Standard Shirt — Long Sleeve also uses its preset label & secondary photo in Step 4 Garment Context.
   const longSleeveShirtSelection = selectStep1GarmentCardPreset({
     currentSelection: reconcileGarmentTypeStepSelection({
-      selectedGarmentTypes: ["shirt"],
+      selectedGarmentTypes: [],
       selectedDemographics: ["male"],
       normalizedCustomDetailCatalog: catalog,
     }).selection,
@@ -482,10 +513,10 @@ const renderCustomDetailsStage = ({
   act(() => longSleeveShirtRenderer.unmount());
 }
 
-// 4. Step 4 locks base dress & full_length_gown dress_construction to single Step 1 sleeve choice, hides dress_construction, and sibling switching replaces price cleanly.
+// 4. Step 4 locks base dress & full_length_gown dress_construction to Step 1 sleeve choice, hides dress_construction, and supports independent sleeve switching/addition cleanly.
 {
   let dressSelection = reconcileGarmentTypeStepSelection({
-    selectedGarmentTypes: ["dress", "full_length_gown"],
+    selectedGarmentTypes: [],
     selectedDemographics: ["female"],
     normalizedCustomDetailCatalog: catalog,
   }).selection;
@@ -504,7 +535,12 @@ const renderCustomDetailsStage = ({
     ["dress_std_short"],
   );
 
-  // Switch Step 1 to Mid Sleeve and Long Sleeve -> exact single option replaced cleanly
+  // Deselect Short Sleeve, then select Mid Sleeve and Long Dress Long Sleeve -> exact single option resolved cleanly
+  dressSelection = selectStep1GarmentCardPreset({
+    currentSelection: dressSelection,
+    presetId: "dress_short_sleeve",
+    normalizedCustomDetailCatalog: catalog,
+  }).selection;
   dressSelection = selectStep1GarmentCardPreset({
     currentSelection: dressSelection,
     presetId: "dress_mid_sleeve",
@@ -582,7 +618,7 @@ const renderCustomDetailsStage = ({
 {
   const selection = selectStep1GarmentCardPreset({
     currentSelection: reconcileGarmentTypeStepSelection({
-      selectedGarmentTypes: ["shirt"],
+      selectedGarmentTypes: [],
       selectedDemographics: ["unisex"],
       normalizedCustomDetailCatalog: catalog,
     }).selection,

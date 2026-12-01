@@ -28,6 +28,10 @@ import {
   orderDetailsFingerprintIdentity,
   type AiTryOnOrderDetails,
 } from "./aiTryOnOrderDetails.js";
+import {
+  getBaseConstructionForGarmentKey,
+  getStep1BaseGarmentSpecs,
+} from "./garmentLengthVariant.js";
 
 export const AI_TRY_ON_WORKFLOW_SCHEMA_VERSION = 1 as const;
 
@@ -289,29 +293,58 @@ export const AI_TRY_ON_FIT_HINTS_IN_FINGERPRINT =
 export const createAiTryOnVisualInputFingerprint = (
   input: AiTryOnVisualInput,
 ): string => {
-  const construction = input.garmentTypeSelection.garmentTypes
-    .map((garmentType) => {
-      const resolution =
-        input.garmentTypeSelection.constructionByGarment[garmentType];
-      return {
-        garmentType,
-        status: resolution?.status || "missing",
-        components:
-          resolution?.status === "resolved"
-            ? resolution.components
-                .map((component) => ({
-                  selectionGroup: component.selectionGroup,
-                  optionId: component.optionId,
-                }))
-                .sort((left, right) =>
-                  `${left.selectionGroup}:${left.optionId}`.localeCompare(
-                    `${right.selectionGroup}:${right.optionId}`,
-                  ),
-                )
-            : [],
-      };
-    })
-    .sort((left, right) => left.garmentType.localeCompare(right.garmentType));
+  const hasPresetSelection =
+    input.garmentTypeSelection.selectedPresetIds !== undefined;
+  const construction = hasPresetSelection
+    ? getStep1BaseGarmentSpecs(input.garmentTypeSelection)
+        .map((spec) => {
+          const resolution = getBaseConstructionForGarmentKey(
+            input.garmentTypeSelection,
+            spec.key,
+          );
+          return {
+            garmentKey: spec.key,
+            garmentType: spec.stepOneGarmentType,
+            status: resolution?.status || "missing",
+            components:
+              resolution?.status === "resolved"
+                ? resolution.components
+                    .map((component) => ({
+                      selectionGroup: component.selectionGroup,
+                      optionId: component.optionId,
+                    }))
+                    .sort((left, right) =>
+                      `${left.selectionGroup}:${left.optionId}`.localeCompare(
+                        `${right.selectionGroup}:${right.optionId}`,
+                      ),
+                    )
+                : [],
+          };
+        })
+        .sort((left, right) => left.garmentKey.localeCompare(right.garmentKey))
+    : input.garmentTypeSelection.garmentTypes
+        .map((garmentType) => {
+          const resolution =
+            input.garmentTypeSelection.constructionByGarment[garmentType];
+          return {
+            garmentType,
+            status: resolution?.status || "missing",
+            components:
+              resolution?.status === "resolved"
+                ? resolution.components
+                    .map((component) => ({
+                      selectionGroup: component.selectionGroup,
+                      optionId: component.optionId,
+                    }))
+                    .sort((left, right) =>
+                      `${left.selectionGroup}:${left.optionId}`.localeCompare(
+                        `${right.selectionGroup}:${right.optionId}`,
+                      ),
+                    )
+                : [],
+          };
+        })
+        .sort((left, right) => left.garmentType.localeCompare(right.garmentType));
   const allocations = input.fabricAllocations
     .map((allocation) => ({
       fabricCode: allocation.fabricCode,
@@ -384,6 +417,13 @@ export const createAiTryOnVisualInputFingerprint = (
   return hashVisualIdentity({
     demographic: input.garmentTypeSelection.demographic,
     garmentTypes: [...input.garmentTypeSelection.garmentTypes].sort(),
+    ...(hasPresetSelection
+      ? {
+          selectedPresetIds: [
+            ...(input.garmentTypeSelection.selectedPresetIds ?? []),
+          ].sort(),
+        }
+      : {}),
     construction,
     allocations,
     ...(garmentDesigns

@@ -1,6 +1,8 @@
 import {
+  getBaseConstructionForGarmentKey,
+  getStep1BaseGarmentSpecs,
   parseBaseGarmentTypeFromKey,
-  resolveBasePhysicalGarmentType,
+  resolveBasePhysicalGarmentTypeForKey,
 } from "./garmentLengthVariant.js";
 import {
   MEASUREMENT_BLUEPRINT_VERSION,
@@ -19,7 +21,6 @@ import {
   calculateMeasurementFromAverageFactor,
   isManualValueOutsideExpectedRange,
 } from "./measurementFactorEngine.js";
-import { createStyleBaseGarmentSpec } from "../config/StyleFabricCapacityConfig.js";
 import {
   projectAuthoritativePhysicalOccurrences,
   resolveActiveDesignSource,
@@ -33,7 +34,6 @@ import {
 import type {
   AdditionalGarmentConstructionStateV1,
   AiTryOnWorkflowStateV1,
-  CanonicalPhysicalGarmentType,
   CustomDetailDemographic,
   CustomDetailOption,
   DesignSource,
@@ -601,11 +601,12 @@ const stableHash = (value: unknown): string => {
 
 const getBaseConstructionOptionIds = (
   selection: GarmentTypeStepSelection,
-  garmentType: FabricGarmentType,
+  garmentKeyOrType: string,
 ): string[] => {
-  const resolution = selection.constructionByGarment[
-    garmentType as CanonicalPhysicalGarmentType
-  ];
+  const resolution = getBaseConstructionForGarmentKey(
+    selection,
+    garmentKeyOrType,
+  );
   return resolution?.status === "resolved"
     ? resolution.components.map((component) => component.optionId)
     : [];
@@ -628,11 +629,14 @@ const getOccurrenceConstructionOptionIds = ({
       ? additionalResolution.components.map((component) => component.optionId)
       : null;
   }
-  // A main garment's construction is stored under its Step 1 type (its key), which stays the
-  // same when Step 4 switches it to the other length.
+  // A main garment's construction is stored under its Step 1 occurrence key
+  // (`base:<type>` or `base:preset:<presetId>`), which stays stable across
+  // sibling sleeve selection/deselection and Step 4 length switches.
   return getBaseConstructionOptionIds(
     garmentTypeSelection,
-    parseBaseGarmentTypeFromKey(garment.garmentKey) ?? garment.garmentType,
+    parseBaseGarmentTypeFromKey(garment.garmentKey)
+      ? garment.garmentKey
+      : garment.garmentType,
   );
 };
 
@@ -678,16 +682,13 @@ export const getMeasurementPhysicalGarments = ({
           garmentKey,
           garmentType,
         }))
-      : garmentTypeSelection.garmentTypes.map((garmentType) => {
-          const spec = createStyleBaseGarmentSpec(garmentType);
-          return {
-            garmentKey: spec.key,
-            garmentType: resolveBasePhysicalGarmentType(
-              garmentTypeSelection,
-              garmentType,
-            ),
-          };
-        });
+      : getStep1BaseGarmentSpecs(garmentTypeSelection).map((spec) => ({
+          garmentKey: spec.key,
+          garmentType: resolveBasePhysicalGarmentTypeForKey(
+            garmentTypeSelection,
+            spec.key,
+          ),
+        }));
   const seen = new Set<string>();
   return source.filter(({ garmentKey }) => {
     if (!garmentKey || seen.has(garmentKey)) return false;

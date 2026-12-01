@@ -33,6 +33,7 @@ import {
   CustomDetailDemographic,
   FabricGarmentType,
   GarmentTypeStepSelection,
+  Step1GarmentCardPresetId,
   AiTryOnVerifiedPrivateResultReference,
   AiTryOnWorkflowStateV1,
   FutureMeasurementStateV1,
@@ -57,7 +58,6 @@ import { BatchBusinessRules } from "../engine/BatchBusinessRules";
 import { CapacityService } from "../services/CapacityService";
 import { OrderRoutingEngine } from "../engine/OrderRoutingEngine";
 import { FabricAllocationStateEngine } from "../engine/FabricAllocationStateEngine";
-import { createStyleBaseGarmentSpec } from "../config/StyleFabricCapacityConfig";
 import { GarmentTypeStep, getGarmentTypeStepLabel } from "./GarmentTypeStep";
 import { DormantFutureFabricStep } from "./DormantFutureFabricStep";
 import { DormantFutureDesignStyleStep } from "./DormantFutureDesignStyleStep";
@@ -293,6 +293,8 @@ import {
 import {
   getGarmentTypeSelectedDemographics,
   selectGarmentConstructionOption,
+  selectStep1GarmentCardPreset,
+  updateStep1BaseConstructionForGarmentKey,
 } from "../utils/garmentTypeStepState";
 import { reconcileFutureDesignStyleSelection } from "../utils/designStudioFutureDesignStyle";
 import {
@@ -578,8 +580,12 @@ import {
   removeAdditionalGarmentConstruction,
 } from "../utils/additionalGarmentConstructionState";
 import {
+  getBaseConstructionForGarmentKey,
   getBaseGarmentConstruction,
+  getSelectedStep1PresetIds,
+  getStep1BaseGarmentSpecs,
   getStep1LengthSwitchNote,
+  getStep1LengthSwitchNoteForPreset,
   parseBaseGarmentTypeFromKey,
 } from "../utils/garmentLengthVariant";
 import {
@@ -1980,6 +1986,17 @@ export default function DesignStudioView({
       return note ? [[garmentType, note] as const] : [];
     }),
   ) as Partial<Record<CanonicalPhysicalGarmentType, string>>;
+  const garmentTypeStepLengthSwitchNotesByPreset = Object.fromEntries(
+    getSelectedStep1PresetIds(garmentTypeSelection).flatMap((presetId) => {
+      const note = getStep1LengthSwitchNoteForPreset(
+        garmentTypeSelection,
+        presetId,
+      );
+      return note ? [[presetId, note] as const] : [];
+    }),
+  ) as Partial<Record<Step1GarmentCardPresetId, string>>;
+  const step1SelectedGarmentCount =
+    getStep1BaseGarmentSpecs(garmentTypeSelection).length;
   const provisionalAdditionalGarmentKey =
     additionalGarmentFabricTransaction?.origin === "new_addition"
       ? additionalGarmentFabricTransaction.garmentKey
@@ -4466,12 +4483,12 @@ export default function DesignStudioView({
         })
       : null;
   const futureConstructionPrice =
-    effectiveJourneyGarmentTypeSelection.garmentTypes.reduce(
-      (total, garmentType) => {
-        const resolution =
-          effectiveJourneyGarmentTypeSelection.constructionByGarment[
-            garmentType
-          ];
+    getStep1BaseGarmentSpecs(effectiveJourneyGarmentTypeSelection).reduce(
+      (total, spec) => {
+        const resolution = getBaseConstructionForGarmentKey(
+          effectiveJourneyGarmentTypeSelection,
+          spec.key,
+        );
         return (
           total +
           (resolution?.status === "resolved" ? resolution.totalPrice : 0)
@@ -6377,6 +6394,8 @@ export default function DesignStudioView({
     effectiveJourneyGarmentTypeSelection;
   const garmentTypeSelectionReconcileSignature = JSON.stringify({
     types: garmentTypeSelection.garmentTypes,
+    presets: garmentTypeSelection.selectedPresetIds ?? null,
+    baseOwners: garmentTypeSelection.basePresetByGarment ?? null,
     demographic: garmentTypeSelection.demographic,
     identity: garmentTypeSelection.physicalOccurrenceIdentityState,
   });
@@ -7394,30 +7413,9 @@ export default function DesignStudioView({
     publishFutureDesignStyleHydration,
   ]);
 
-  const handleDormantGarmentTypesChange = (
+  const syncUploadedCompositionAfterStep1Change = (
     garmentTypes: FabricGarmentType[],
   ) => {
-    invalidateFutureGarmentRemovalRetention();
-    const nextBaseGarmentKeys = garmentTypes.map(
-      (garmentType) => createStyleBaseGarmentSpec(garmentType).key,
-    );
-    const nextActiveGarmentKeys = [
-      ...nextBaseGarmentKeys,
-      ...authoritativePhysicalOccurrencesForDomain
-        .filter((occurrence) => occurrence.sourceRole === "additional")
-        .map((occurrence) => occurrence.garmentKey),
-    ];
-    setGarmentTypeSelection((current) => {
-      const updated = updateDormantGarmentTypeSelection({
-        currentSelection: current,
-        normalizedCustomDetailCatalog: normalizedGarmentTypeCatalog,
-        selectedGarmentTypes: garmentTypes,
-      });
-      return reconcileGarmentTypeSelectionOccurrenceIdentities({
-        selection: updated,
-        activeGarmentKeys: nextActiveGarmentKeys,
-      });
-    });
     const nextAdditional = getUploadedDesignAdditionalGarmentTypes({
       step1GarmentTypes: garmentTypes,
       additionalGarmentTypes: uploadedDesignAdditionalGarmentTypes,
@@ -7444,6 +7442,57 @@ export default function DesignStudioView({
           activeUploadedDesignSource?.demographic || uploadedDesignDemographic,
       });
     }
+  };
+
+  const handleDormantPresetToggle = (presetId: Step1GarmentCardPresetId) => {
+    invalidateFutureGarmentRemovalRetention();
+    const additionalKeys = authoritativePhysicalOccurrencesForDomain
+      .filter((occurrence) => occurrence.sourceRole === "additional")
+      .map((occurrence) => occurrence.garmentKey);
+    const previewNext = selectStep1GarmentCardPreset({
+      currentSelection: garmentTypeSelection,
+      presetId,
+      normalizedCustomDetailCatalog: normalizedGarmentTypeCatalog,
+    }).selection;
+    setGarmentTypeSelection((current) => {
+      const updated = selectStep1GarmentCardPreset({
+        currentSelection: current,
+        presetId,
+        normalizedCustomDetailCatalog: normalizedGarmentTypeCatalog,
+      }).selection;
+      const nextBaseGarmentKeys = getStep1BaseGarmentSpecs(updated).map(
+        (spec) => spec.key,
+      );
+      return reconcileGarmentTypeSelectionOccurrenceIdentities({
+        selection: updated,
+        activeGarmentKeys: [...nextBaseGarmentKeys, ...additionalKeys],
+      });
+    });
+    syncUploadedCompositionAfterStep1Change(previewNext.garmentTypes);
+  };
+
+  const handleDormantGarmentTypesChange = (
+    garmentTypes: FabricGarmentType[],
+  ) => {
+    invalidateFutureGarmentRemovalRetention();
+    const additionalKeys = authoritativePhysicalOccurrencesForDomain
+      .filter((occurrence) => occurrence.sourceRole === "additional")
+      .map((occurrence) => occurrence.garmentKey);
+    setGarmentTypeSelection((current) => {
+      const updated = updateDormantGarmentTypeSelection({
+        currentSelection: current,
+        normalizedCustomDetailCatalog: normalizedGarmentTypeCatalog,
+        selectedGarmentTypes: garmentTypes,
+      });
+      const nextBaseGarmentKeys = getStep1BaseGarmentSpecs(updated).map(
+        (spec) => spec.key,
+      );
+      return reconcileGarmentTypeSelectionOccurrenceIdentities({
+        selection: updated,
+        activeGarmentKeys: [...nextBaseGarmentKeys, ...additionalKeys],
+      });
+    });
+    syncUploadedCompositionAfterStep1Change(garmentTypes);
   };
   const handleDormantGarmentDemographicsChange = (
     demographics: CustomDetailDemographic[],
@@ -8636,7 +8685,7 @@ export default function DesignStudioView({
     }
   // Private Batch minimum 10-garment check
   const orderType = futureOrderIdentity?.orderType ?? ctx.orderType;
-  const garmentCount = garmentTypeSelection.garmentTypes.length;
+  const garmentCount = step1SelectedGarmentCount;
   if (
     futureStageId === "garment_type" &&
     isPrivateBatchOrder({ orderType, batchType }) &&
@@ -9943,7 +9992,7 @@ export default function DesignStudioView({
     const stepOneGarmentType =
       parseBaseGarmentTypeFromKey(parentGarmentKey) ?? garmentType;
     const currentResolution = isMainGarment
-      ? garmentTypeSelection.constructionByGarment[stepOneGarmentType]
+      ? getBaseConstructionForGarmentKey(garmentTypeSelection, parentGarmentKey)
       : designSelections.additionalGarmentConstructions?.byGarmentKey[
           parentGarmentKey
         ];
@@ -9997,7 +10046,7 @@ export default function DesignStudioView({
   const applyFutureConstructionSelection = ({
     parentGarmentKey,
     isMainGarment,
-    stepOneGarmentType,
+    stepOneGarmentType: _stepOneGarmentType,
     resolution,
     toGarmentType,
     fabricAllocationState: nextFabricAllocationState,
@@ -10016,13 +10065,14 @@ export default function DesignStudioView({
       setFabricAllocationState(nextFabricAllocationState);
     }
     if (isMainGarment) {
-      setGarmentTypeSelection((current) => ({
-        ...current,
-        constructionByGarment: {
-          ...current.constructionByGarment,
-          [stepOneGarmentType]: resolution,
-        },
-      }));
+      setGarmentTypeSelection((current) =>
+        updateStep1BaseConstructionForGarmentKey({
+          currentSelection: current,
+          garmentKey: parentGarmentKey,
+          resolution,
+          normalizedCustomDetailCatalog: normalizedGarmentTypeCatalog,
+        }).selection,
+      );
       return;
     }
     const nextResolution = toGarmentType
@@ -10050,14 +10100,12 @@ export default function DesignStudioView({
   const futureLengthSwitchFabricPreview = futureLengthSwitchFabricPicker
     ? {
         garmentTypeSelection: futureLengthSwitchFabricPicker.isMainGarment
-          ? {
-              ...effectiveJourneyGarmentTypeSelection,
-              constructionByGarment: {
-                ...effectiveJourneyGarmentTypeSelection.constructionByGarment,
-                [futureLengthSwitchFabricPicker.stepOneGarmentType]:
-                  futureLengthSwitchFabricPicker.resolution,
-              },
-            }
+          ? updateStep1BaseConstructionForGarmentKey({
+              currentSelection: effectiveJourneyGarmentTypeSelection,
+              garmentKey: futureLengthSwitchFabricPicker.parentGarmentKey,
+              resolution: futureLengthSwitchFabricPicker.resolution,
+              normalizedCustomDetailCatalog: normalizedGarmentTypeCatalog,
+            }).selection
           : effectiveJourneyGarmentTypeSelection,
         requiredPhysicalOccurrences: previewLengthSwitchedOccurrences(
           authoritativePhysicalOccurrencesForDomain,
@@ -12008,12 +12056,12 @@ export default function DesignStudioView({
         >
       {futureStageId === "garment_type" ? (
         <div className="space-y-5">
-           {isPrivateBatchOrder({ orderType: futureOrderIdentity?.orderType ?? ctx.orderType, batchType }) && garmentTypeSelection.garmentTypes.length >= 1 && garmentTypeSelection.garmentTypes.length < BATCH_MINIMUM_GARMENTS ? (
+           {isPrivateBatchOrder({ orderType: futureOrderIdentity?.orderType ?? ctx.orderType, batchType }) && step1SelectedGarmentCount >= 1 && step1SelectedGarmentCount < BATCH_MINIMUM_GARMENTS ? (
              <div
                data-testid="private-batch-minimum-banner"
                className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900"
              >
-               Private Batch minimum: {garmentTypeSelection.garmentTypes.length} of 10
+               Private Batch minimum: {step1SelectedGarmentCount} of 10
                garments selected — orders under 10 garments include €131.25 Lagos
                → Eindhoven shipping.
              </div>
@@ -12026,9 +12074,17 @@ export default function DesignStudioView({
             selectedConstructionByGarment={
               garmentTypeSelection.constructionByGarment
             }
+            selectedPresetIds={garmentTypeSelection.selectedPresetIds}
+            selectedConstructionByPresetId={
+              garmentTypeSelection.constructionByPresetId
+            }
+            selectedBasePresetByGarment={
+              garmentTypeSelection.basePresetByGarment
+            }
             selectedFabricQuantity={garmentTypeStepSelectedFabricQuantity}
             normalizedCustomDetailCatalog={normalizedGarmentTypeCatalog}
             onGarmentTypesChange={handleDormantGarmentTypesChange}
+            onPresetToggle={handleDormantPresetToggle}
             onDemographicsChange={handleDormantGarmentDemographicsChange}
             onConstructionDefaultsChange={
               handleDormantConstructionDefaultsChange
@@ -12046,6 +12102,7 @@ export default function DesignStudioView({
             }
             stageBlockers={garmentTypeStageCompletion.blockers}
             lengthSwitchNotes={garmentTypeStepLengthSwitchNotes}
+            lengthSwitchNotesByPreset={garmentTypeStepLengthSwitchNotesByPreset}
           />
         </div>
       ) : futureStageId === "fabric" ? (
@@ -13148,7 +13205,7 @@ export default function DesignStudioView({
             </h2>
             <p className="mt-3 text-sm leading-relaxed text-heritage-ink/70">
               Private Batch requires at least 10 garments (you currently have{" "}
-              {garmentTypeSelection.garmentTypes.length} selected). Orders under
+              {step1SelectedGarmentCount} selected). Orders under
               10 garments include the €131.25 Lagos → Eindhoven shipping charge
               — the same as an Individual Order.
             </p>

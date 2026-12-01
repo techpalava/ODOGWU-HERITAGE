@@ -267,8 +267,49 @@ export interface PhysicalGarmentOccurrenceIdentityStateV1 {
   activeGenerationByGarmentKey: Record<string, number>;
 }
 
+export type Step1GarmentCardPresetId =
+  | "shirt_short_sleeve"
+  | "shirt_long_sleeve"
+  | "kaftan_short_sleeve"
+  | "kaftan_long_sleeve"
+  | "dress_sleeveless"
+  | "dress_short_sleeve"
+  | "dress_mid_sleeve"
+  | "dress_long_sleeve"
+  | "full_length_gown_sleeveless"
+  | "full_length_gown_short_sleeve"
+  | "full_length_gown_mid_sleeve"
+  | "full_length_gown_long_sleeve"
+  | "skirt"
+  | "long_skirt"
+  | "trouser"
+  | "standard_shorts"
+  | "bum_shorts";
+
 export interface GarmentTypeStepSelection {
   garmentTypes: CanonicalPhysicalGarmentType[];
+  /**
+   * Ordered selected Step 1 preset IDs when preset-level / multi-sleeve selection
+   * is active. Omitted on legacy single-sleeve-per-type drafts so they hydrate
+   * identically via `garmentTypes` + `constructionByGarment`.
+   */
+  selectedPresetIds?: Step1GarmentCardPresetId[];
+  /**
+   * Authoritative construction resolution keyed by Step 1 preset ID when
+   * `selectedPresetIds` is active.
+   */
+  constructionByPresetId?: Partial<
+    Record<Step1GarmentCardPresetId, GarmentConstructionPricingResolution>
+  >;
+  /**
+   * Records which preset claimed `base:<garmentType>` when a non-primary sleeve
+   * preset became the first occurrence for that garment type (or migrated from a
+   * legacy draft), keeping sibling `base:preset:<presetId>` keys stable across
+   * add, deselection, mid-process removal, and reload.
+   */
+  basePresetByGarment?: Partial<
+    Record<CanonicalPhysicalGarmentType, Step1GarmentCardPresetId>
+  >;
   audienceSelection?: GarmentTypeAudienceSelectionV1;
   physicalOccurrenceIdentityState?: PhysicalGarmentOccurrenceIdentityStateV1;
   /** Compatibility projection for downstream rules that still consume one value. */

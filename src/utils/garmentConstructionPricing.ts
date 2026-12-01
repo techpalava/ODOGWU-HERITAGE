@@ -5,12 +5,14 @@ import type {
   FabricGarmentType,
   GarmentConstructionPriceComponent,
   GarmentConstructionPricingResolution,
+  Step1GarmentCardPresetId,
 } from "../types.js";
 export type {
   GarmentConstructionPriceComponent,
   GarmentConstructionPricingFailureCode,
   GarmentConstructionPricingResolution,
   ResolvedGarmentConstructionPricing,
+  Step1GarmentCardPresetId,
   UnresolvedGarmentConstructionPricing,
 } from "../types.js";
 import {
@@ -298,25 +300,6 @@ export const resolveGarmentConstructionPricing = (
   };
 };
 
-export type Step1GarmentCardPresetId =
-  | "shirt_short_sleeve"
-  | "shirt_long_sleeve"
-  | "kaftan_short_sleeve"
-  | "kaftan_long_sleeve"
-  | "dress_sleeveless"
-  | "dress_short_sleeve"
-  | "dress_mid_sleeve"
-  | "dress_long_sleeve"
-  | "full_length_gown_sleeveless"
-  | "full_length_gown_short_sleeve"
-  | "full_length_gown_mid_sleeve"
-  | "full_length_gown_long_sleeve"
-  | "skirt"
-  | "long_skirt"
-  | "trouser"
-  | "standard_shorts"
-  | "bum_shorts";
-
 export type LegacyStep1GarmentCardPresetId =
   | "dress_sleeveless_or_short"
   | "dress_mid_or_long"
@@ -561,6 +544,11 @@ export const getStep1GarmentCardPresetsForType = (
     (preset) => preset.garmentType === garmentType,
   );
 
+export const getStep1PrimaryPresetIdForGarmentType = (
+  garmentType: FabricGarmentType,
+): Step1GarmentCardPresetId | null =>
+  getStep1GarmentCardPresetsForType(garmentType)[0]?.id ?? null;
+
 export const getStep1PresetSleeveShortLabel = (
   preset: Pick<Step1GarmentCardPreset, "label">,
 ): string => {
@@ -577,7 +565,7 @@ export const STEP_1_GARMENT_CATEGORY_GROUPS: readonly Step1CategoryGroup[] = [
   {
     groupId: "shirts",
     title: "Shirts",
-    helper: "Choose 1 sleeve",
+    helper: "Select one or more sleeves",
     presetIds: [
       "shirt_short_sleeve",
       "shirt_long_sleeve",
@@ -588,7 +576,7 @@ export const STEP_1_GARMENT_CATEGORY_GROUPS: readonly Step1CategoryGroup[] = [
       {
         subGroupId: "standard_shirt",
         title: "Standard Shirt",
-        helper: "Choose 1 sleeve",
+        helper: "Select one or more sleeves",
         presetIds: [
           "shirt_short_sleeve",
           "shirt_long_sleeve",
@@ -597,7 +585,7 @@ export const STEP_1_GARMENT_CATEGORY_GROUPS: readonly Step1CategoryGroup[] = [
       {
         subGroupId: "long_shirt",
         title: "Long Shirt",
-        helper: "Choose 1 sleeve",
+        helper: "Select one or more sleeves",
         presetIds: [
           "kaftan_short_sleeve",
           "kaftan_long_sleeve",
@@ -608,7 +596,7 @@ export const STEP_1_GARMENT_CATEGORY_GROUPS: readonly Step1CategoryGroup[] = [
   {
     groupId: "dresses",
     title: "Dresses",
-    helper: "Choose 1 sleeve",
+    helper: "Select one or more sleeves",
     presetIds: [
       "dress_sleeveless",
       "dress_short_sleeve",
@@ -623,7 +611,7 @@ export const STEP_1_GARMENT_CATEGORY_GROUPS: readonly Step1CategoryGroup[] = [
       {
         subGroupId: "standard_dress",
         title: "Standard Dress",
-        helper: "Choose 1 sleeve",
+        helper: "Select one or more sleeves",
         presetIds: [
           "dress_sleeveless",
           "dress_short_sleeve",
@@ -634,7 +622,7 @@ export const STEP_1_GARMENT_CATEGORY_GROUPS: readonly Step1CategoryGroup[] = [
       {
         subGroupId: "long_dress",
         title: "Long Dress",
-        helper: "Choose 1 sleeve",
+        helper: "Select one or more sleeves",
         presetIds: [
           "full_length_gown_sleeveless",
           "full_length_gown_short_sleeve",

@@ -13,8 +13,10 @@ import {
 } from "./DesignStudioBackButton.js";
 import { DesignStudioStepGuide } from "./DesignStudioStepGuide.js";
 import type {
+  CanonicalPhysicalGarmentType,
   CustomDetailDemographic,
   CustomDetailOption,
+  FabricCapacityGarmentSpec,
   FabricGarmentAssignment,
   FabricGarmentType,
 } from "../types.js";
@@ -34,14 +36,20 @@ import {
   STEP_1_GARMENT_CATEGORY_GROUPS,
   STEP_1_SELECTABLE_GARMENT_TYPES,
   findStep1CardPresetForResolution,
+  getStep1GarmentCardPresetById,
   getStep1GarmentDisplayLabel,
   getStep1GarmentPlainDescription,
   getStep1SelectableGarmentTypes,
+  isStep1SelectableGarmentType,
   type GarmentConstructionPricingResolution,
   type Step1GarmentCardPresetId,
   resolveGarmentConstructionPricing,
   resolveGarmentConstructionPricingForOptionId,
 } from "../utils/garmentConstructionPricing.js";
+import {
+  getBaseConstructionForGarmentKey,
+  getStep1BaseGarmentSpecs,
+} from "../utils/garmentLengthVariant.js";
 
 import {
   GARMENT_TYPE_AUDIENCE_SCHEMA_VERSION,
@@ -195,6 +203,7 @@ export interface GarmentTypeStepCategoryPresentation {
 export interface GarmentTypeStepPresentation {
   categories: GarmentTypeStepCategoryPresentation[];
   selectedGarmentTypes: FabricGarmentType[];
+  selectedPresetIds: Step1GarmentCardPresetId[];
   constructionPricing: GarmentConstructionPricingResolution[];
   constructionSubtotalCents: number;
   garmentCount: number;
@@ -210,12 +219,26 @@ export interface GarmentTypeStepProps {
   selectedConstructionByGarment?: Readonly<
     Partial<Record<FabricGarmentType, GarmentConstructionPricingResolution>>
   >;
+  selectedPresetIds?: readonly Step1GarmentCardPresetId[];
+  selectedConstructionByPresetId?: Readonly<
+    Partial<Record<Step1GarmentCardPresetId, GarmentConstructionPricingResolution>>
+  >;
+  selectedBasePresetByGarment?: Readonly<
+    Partial<Record<CanonicalPhysicalGarmentType, Step1GarmentCardPresetId>>
+  >;
   selectedFabricQuantity?: number;
   normalizedCustomDetailCatalog: readonly CustomDetailOption[];
   onGarmentTypesChange: (garmentTypes: FabricGarmentType[]) => void;
   onDemographicsChange: (demographics: CustomDetailDemographic[]) => void;
   onConstructionDefaultsChange: (
     resolutions: GarmentConstructionPricingResolution[],
+  ) => void;
+  onPresetToggle?: (presetId: Step1GarmentCardPresetId) => void;
+  onPresetIdsChange?: (
+    presetIds: Step1GarmentCardPresetId[],
+    constructionByPresetId: Partial<
+      Record<Step1GarmentCardPresetId, GarmentConstructionPricingResolution>
+    >,
   ) => void;
   statusMessage?: string | null;
   orderSummary?: ReactNode;
@@ -232,6 +255,9 @@ export interface GarmentTypeStepProps {
    * (the card stays selected: it is what the customer picked here).
    */
   lengthSwitchNotes?: Readonly<Partial<Record<FabricGarmentType, string>>>;
+  lengthSwitchNotesByPreset?: Readonly<
+    Partial<Record<Step1GarmentCardPresetId, string>>
+  >;
 }
 
 export const formatGarmentTypeStepEuro = (price: number): string =>
@@ -264,13 +290,13 @@ export const updateGarmentTypeDemographics = (
   );
 };
 
-const getAssignmentsForGarments = (
-  garmentTypes: readonly FabricGarmentType[],
+const getAssignmentsForSpecs = (
+  specs: readonly FabricCapacityGarmentSpec[],
 ): FabricGarmentAssignment[] =>
-  garmentTypes.flatMap((garmentType) => {
+  specs.flatMap((spec) => {
     const resolution = FabricCapacityEngine.resolveGarmentAssignment({
-      code: `GARMENT_TYPE_${garmentType.toUpperCase()}`,
-      garmentSpec: createStyleBaseGarmentSpec(garmentType),
+      code: `GARMENT_TYPE_${spec.key.replace(/[^a-z0-9]+/gi, "_").toUpperCase()}`,
+      garmentSpec: spec,
     });
     return resolution.status === "resolved" ? resolution.assignments : [];
   });
@@ -279,16 +305,148 @@ export const getGarmentTypeStepPresentation = ({
   selectedGarmentTypes,
   normalizedCustomDetailCatalog,
   selectedConstructionByGarment,
+  selectedPresetIds,
+  selectedConstructionByPresetId,
+  selectedBasePresetByGarment,
 }: Pick<
   GarmentTypeStepProps,
   | "selectedGarmentTypes"
   | "normalizedCustomDetailCatalog"
   | "selectedConstructionByGarment"
+  | "selectedPresetIds"
+  | "selectedConstructionByPresetId"
+  | "selectedBasePresetByGarment"
 >): GarmentTypeStepPresentation => {
   const selectedSet = new Set(selectedGarmentTypes);
   const canonicalSelection = CANONICAL_PHYSICAL_GARMENT_TYPES.filter((type) =>
     selectedSet.has(type),
   );
+
+  if (selectedPresetIds !== undefined) {
+    const selectionSnapshot = {
+      garmentTypes: canonicalSelection,
+      selectedPresetIds: [...selectedPresetIds],
+      constructionByPresetId: selectedConstructionByPresetId
+        ? { ...selectedConstructionByPresetId }
+        : {},
+      ...(selectedBasePresetByGarment
+        ? { basePresetByGarment: { ...selectedBasePresetByGarment } }
+        : {}),
+      constructionByGarment: selectedConstructionByGarment
+        ? ({ ...selectedConstructionByGarment } as Partial<
+            Record<
+              CanonicalPhysicalGarmentType,
+              GarmentConstructionPricingResolution
+            >
+          >)
+        : {},
+    };
+    const baseSpecs = getStep1BaseGarmentSpecs(selectionSnapshot);
+    const activePresetIdSet = new Set<Step1GarmentCardPresetId>();
+    const activeResolutionByPresetId = new Map<
+      Step1GarmentCardPresetId,
+      GarmentConstructionPricingResolution
+    >();
+    const constructionPricing: GarmentConstructionPricingResolution[] = [];
+
+    for (const spec of baseSpecs) {
+      if (spec.presetId) {
+        const preset = getStep1GarmentCardPresetById(spec.presetId);
+        if (!preset) continue;
+        const canonicalPresetDefault =
+          resolveGarmentConstructionPricingForOptionId(
+            preset.garmentType,
+            preset.optionId,
+            normalizedCustomDetailCatalog,
+          );
+        const saved =
+          selectedConstructionByPresetId?.[preset.id] ??
+          getBaseConstructionForGarmentKey(selectionSnapshot, spec.key);
+        const resolved =
+          reconcileGarmentConstructionResolution(
+            saved,
+            canonicalPresetDefault,
+            normalizedCustomDetailCatalog,
+            { allowLengthSwitch: true },
+          ) || canonicalPresetDefault;
+        activePresetIdSet.add(preset.id);
+        activeResolutionByPresetId.set(preset.id, resolved);
+        constructionPricing.push(resolved);
+      } else {
+        const canonicalDefault = resolveGarmentConstructionPricing(
+          spec.stepOneGarmentType,
+          normalizedCustomDetailCatalog,
+        );
+        const saved = selectedConstructionByGarment?.[spec.stepOneGarmentType];
+        const resolved =
+          reconcileGarmentConstructionResolution(
+            saved,
+            canonicalDefault,
+            normalizedCustomDetailCatalog,
+            { allowLengthSwitch: true },
+          ) || canonicalDefault;
+        constructionPricing.push(resolved);
+      }
+    }
+
+    const selectableSpecs = baseSpecs.filter((spec) =>
+      isStep1SelectableGarmentType(spec.stepOneGarmentType),
+    );
+    const quantitySummary = getCustomerFacingFabricQuantityForAssignments(
+      getAssignmentsForSpecs(selectableSpecs),
+    );
+    const effectiveSelectedGarmentTypes = CANONICAL_PHYSICAL_GARMENT_TYPES.filter(
+      (garmentType) =>
+        baseSpecs.some((spec) => spec.stepOneGarmentType === garmentType),
+    );
+
+    return {
+      categories: STEP_1_GARMENT_CARD_PRESETS.map((preset) => {
+        const fabricUnits = createStyleBaseGarmentSpec(
+          preset.garmentType,
+        ).fabricUnits;
+        const selected = activePresetIdSet.has(preset.id);
+        const activeResolution = activeResolutionByPresetId.get(preset.id) || null;
+        const cardConstructionPricing =
+          selected && activeResolution
+            ? activeResolution
+            : resolveGarmentConstructionPricingForOptionId(
+                preset.garmentType,
+                preset.optionId,
+                normalizedCustomDetailCatalog,
+              );
+        return {
+          presetId: preset.id,
+          garmentType: preset.garmentType,
+          label: preset.label,
+          optionId: preset.optionId,
+          referenceImageVariant: preset.referenceImageVariant,
+          fabricUnits,
+          fabricCapacityUsage: formatGarmentFabricCapacityUsage(fabricUnits),
+          selected,
+          constructionPricing: cardConstructionPricing,
+        };
+      }),
+      selectedGarmentTypes: effectiveSelectedGarmentTypes,
+      selectedPresetIds: [...activePresetIdSet],
+      constructionPricing,
+      constructionSubtotalCents: constructionPricing.reduce(
+        (total, resolution) =>
+          resolution.status === "resolved"
+            ? total + resolution.totalPriceCents
+            : total,
+        0,
+      ),
+      garmentCount: quantitySummary.garmentCount,
+      capacityUnits: quantitySummary.capacityUnits,
+      customerFacingCapacityAmount: formatCustomerFacingFabricCapacityAmount(
+        quantitySummary.capacityUnits,
+      ),
+      fabricQuantity: quantitySummary.fabricQuantity,
+      requiresMultipleFabricAllocations: quantitySummary.fabricQuantity > 1,
+    };
+  }
+
   const constructionPricing = canonicalSelection.map((garmentType) => {
     const canonicalDefault = resolveGarmentConstructionPricing(
       garmentType,
@@ -311,40 +469,47 @@ export const getGarmentTypeStepPresentation = ({
     canonicalSelection,
   );
   const quantitySummary = getCustomerFacingFabricQuantityForAssignments(
-    getAssignmentsForGarments(step1SelectableSelection),
+    getAssignmentsForSpecs(
+      step1SelectableSelection.map(createStyleBaseGarmentSpec),
+    ),
   );
+  const derivedSelectedPresetIds: Step1GarmentCardPresetId[] = [];
+
+  const categories = STEP_1_GARMENT_CARD_PRESETS.map((preset) => {
+    const fabricUnits = createStyleBaseGarmentSpec(preset.garmentType).fabricUnits;
+    const activeResolution = selectedSet.has(preset.garmentType)
+      ? constructionByGarmentMap.get(preset.garmentType) || null
+      : null;
+    const activePreset = activeResolution
+      ? findStep1CardPresetForResolution(preset.garmentType, activeResolution)
+      : null;
+    const selected = activePreset?.id === preset.id;
+    if (selected) derivedSelectedPresetIds.push(preset.id);
+    const cardConstructionPricing =
+      selected && activeResolution
+        ? activeResolution
+        : resolveGarmentConstructionPricingForOptionId(
+            preset.garmentType,
+            preset.optionId,
+            normalizedCustomDetailCatalog,
+          );
+    return {
+      presetId: preset.id,
+      garmentType: preset.garmentType,
+      label: preset.label,
+      optionId: preset.optionId,
+      referenceImageVariant: preset.referenceImageVariant,
+      fabricUnits,
+      fabricCapacityUsage: formatGarmentFabricCapacityUsage(fabricUnits),
+      selected,
+      constructionPricing: cardConstructionPricing,
+    };
+  });
 
   return {
-    categories: STEP_1_GARMENT_CARD_PRESETS.map((preset) => {
-      const fabricUnits = createStyleBaseGarmentSpec(preset.garmentType).fabricUnits;
-      const activeResolution = selectedSet.has(preset.garmentType)
-        ? constructionByGarmentMap.get(preset.garmentType) || null
-        : null;
-      const activePreset = activeResolution
-        ? findStep1CardPresetForResolution(preset.garmentType, activeResolution)
-        : null;
-      const selected = activePreset?.id === preset.id;
-      const cardConstructionPricing =
-        selected && activeResolution
-          ? activeResolution
-          : resolveGarmentConstructionPricingForOptionId(
-              preset.garmentType,
-              preset.optionId,
-              normalizedCustomDetailCatalog,
-            );
-      return {
-        presetId: preset.id,
-        garmentType: preset.garmentType,
-        label: preset.label,
-        optionId: preset.optionId,
-        referenceImageVariant: preset.referenceImageVariant,
-        fabricUnits,
-        fabricCapacityUsage: formatGarmentFabricCapacityUsage(fabricUnits),
-        selected,
-        constructionPricing: cardConstructionPricing,
-      };
-    }),
+    categories,
     selectedGarmentTypes: canonicalSelection,
+    selectedPresetIds: derivedSelectedPresetIds,
     constructionPricing,
     constructionSubtotalCents: constructionPricing.reduce(
       (total, resolution) =>
@@ -367,11 +532,16 @@ export const GarmentTypeStep = ({
   selectedGarmentTypes,
   selectedDemographics,
   selectedConstructionByGarment,
+  selectedPresetIds,
+  selectedConstructionByPresetId,
+  selectedBasePresetByGarment,
   selectedFabricQuantity = 0,
   normalizedCustomDetailCatalog,
   onGarmentTypesChange,
   onDemographicsChange,
   onConstructionDefaultsChange,
+  onPresetToggle,
+  onPresetIdsChange,
   statusMessage = null,
   orderSummary = null,
   idPrefix = "garment-type-step",
@@ -379,12 +549,16 @@ export const GarmentTypeStep = ({
   continueDisabled = false,
   stageBlockers,
   lengthSwitchNotes = {},
+  lengthSwitchNotesByPreset = {},
 }: GarmentTypeStepProps) => {
   void selectedFabricQuantity;
   void STEP_1_SELECTABLE_GARMENT_TYPES;
   const presentation = getGarmentTypeStepPresentation({
     selectedGarmentTypes,
     selectedConstructionByGarment,
+    selectedPresetIds,
+    selectedConstructionByPresetId,
+    selectedBasePresetByGarment,
     normalizedCustomDetailCatalog,
   });
   const hasUnresolvedConstructionPricing = presentation.constructionPricing.some(
@@ -476,12 +650,15 @@ export const GarmentTypeStep = ({
             <p className="mt-1 break-words text-[11px] leading-relaxed text-heritage-ink/60">
               {category.fabricCapacityUsage}
             </p>
-            {category.selected && lengthSwitchNotes[category.garmentType] && (
+            {category.selected &&
+              (lengthSwitchNotesByPreset[category.presetId] ??
+                lengthSwitchNotes[category.garmentType]) && (
               <p
                 data-garment-type-length-switch-note={category.garmentType}
                 className="mt-1 break-words text-[11px] leading-relaxed text-heritage-ink/60"
               >
-                {lengthSwitchNotes[category.garmentType]}
+                {lengthSwitchNotesByPreset[category.presetId] ??
+                  lengthSwitchNotes[category.garmentType]}
               </p>
             )}
             {category.selected && !isResolved && (
@@ -537,6 +714,10 @@ export const GarmentTypeStep = ({
   };
 
   const togglePreset = (presetId: Step1GarmentCardPresetId) => {
+    if (onPresetToggle) {
+      onPresetToggle(presetId);
+      return;
+    }
     const currentConstructionByGarment = Object.fromEntries(
       presentation.constructionPricing.map((resolution) => [
         resolution.garmentType,
@@ -546,6 +727,17 @@ export const GarmentTypeStep = ({
     const nextResult = selectStep1GarmentCardPreset({
       currentSelection: {
         garmentTypes: presentation.selectedGarmentTypes as typeof CANONICAL_PHYSICAL_GARMENT_TYPES[number][],
+        ...(selectedPresetIds !== undefined
+          ? {
+              selectedPresetIds: [...selectedPresetIds],
+              constructionByPresetId: selectedConstructionByPresetId
+                ? { ...selectedConstructionByPresetId }
+                : {},
+              ...(selectedBasePresetByGarment
+                ? { basePresetByGarment: { ...selectedBasePresetByGarment } }
+                : {}),
+            }
+          : {}),
         audienceSelection: {
           schemaVersion: GARMENT_TYPE_AUDIENCE_SCHEMA_VERSION,
           demographics: [...selectedDemographics],
@@ -562,10 +754,21 @@ export const GarmentTypeStep = ({
       normalizedCustomDetailCatalog,
     });
     const nextGarmentTypes = nextResult.selection.garmentTypes;
-    const nextResolutions = nextGarmentTypes.flatMap((garmentType) => {
-      const resolution = nextResult.selection.constructionByGarment[garmentType];
-      return resolution ? [resolution] : [];
-    });
+    const nextResolutions =
+      nextResult.selection.selectedPresetIds !== undefined
+        ? nextResult.selection.selectedPresetIds.flatMap((id) => {
+            const resolution = nextResult.selection.constructionByPresetId?.[id];
+            return resolution ? [resolution] : [];
+          })
+        : nextGarmentTypes.flatMap((garmentType) => {
+            const resolution =
+              nextResult.selection.constructionByGarment[garmentType];
+            return resolution ? [resolution] : [];
+          });
+    onPresetIdsChange?.(
+      nextResult.selection.selectedPresetIds ?? [],
+      nextResult.selection.constructionByPresetId ?? {},
+    );
     onGarmentTypesChange(nextGarmentTypes);
     onConstructionDefaultsChange(nextResolutions);
   };
@@ -995,7 +1198,7 @@ export const GarmentTypeStep = ({
                 Select garment types to view their construction pricing.
               </p>
             ) : (
-              presentation.constructionPricing.map((pricing) => {
+              presentation.constructionPricing.map((pricing, index) => {
                   const garmentType = pricing.garmentType as Exclude<
                     FabricGarmentType,
                     "other"
@@ -1010,7 +1213,7 @@ export const GarmentTypeStep = ({
                     getStep1GarmentPlainDescription(garmentType);
                   return (
                     <div
-                      key={pricing.garmentType}
+                      key={`${activePreset?.id ?? pricing.garmentType}-${index}`}
                       className="flex min-w-0 items-start justify-between gap-3 text-heritage-ink/70"
                     >
                       <div className="min-w-0 flex-1">

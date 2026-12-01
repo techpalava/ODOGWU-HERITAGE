@@ -1,6 +1,7 @@
 import { CUSTOM_DETAIL_SELECTION_GROUP_SUMMARY_TITLE } from "../config/GarmentDetailsConfig.js";
 import { resolveCustomDetailPhysicalComponents } from "../config/CustomDetailPhysicalComponentConfig.js";
 import { getStep1GarmentDisplayLabel } from "./garmentConstructionPricing.js";
+import { getStep1BaseGarmentSpecs } from "./garmentLengthVariant.js";
 import {
   wearerAssignmentLabel,
   wearerNamesReadyForGarmentLabels,
@@ -1215,7 +1216,10 @@ export const projectFutureDesignStudioSummary = (
   input: FutureDesignStudioSummaryInput,
 ): FutureDesignStudioSummary => {
   const blockers: FutureDesignStudioSummaryBlocker[] = [];
-  if (!input.garmentTypeSelection.demographic || input.garmentTypeSelection.garmentTypes.length === 0) {
+  if (
+    !input.garmentTypeSelection.demographic ||
+    getStep1BaseGarmentSpecs(input.garmentTypeSelection).length === 0
+  ) {
     blockers.push({
       code: "GARMENTS_INCOMPLETE",
       section: "garments",
