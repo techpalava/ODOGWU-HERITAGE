@@ -14,6 +14,7 @@ import {
   parseAdditionalGarmentTypeFromKey,
 } from "./designSourceState";
 import { inspectDraftFabricAllocations } from "./fabricAllocationPersistence";
+import { getStep1BaseGarmentSpecs } from "./garmentLengthVariant";
 import { removeGarmentScopedCustomDetailInputs } from "./garmentScopedCustomDetailInputsState";
 import { removeGarmentScopedCustomDetails } from "./garmentScopedCustomDetailsState";
 import { isFutureMeasurementStateV1 } from "./measurementBlueprint";
@@ -386,10 +387,19 @@ export const migrateLegacyAgbadaActiveDraft = (
     nextDesignSource.fabricCapacityComposition.forEach((spec) =>
       survivorKeys.add(spec.key),
     );
-  } else {
-    nextGarmentTypeSelection?.garmentTypes.forEach((garmentType) =>
-      survivorKeys.add(createStyleBaseGarmentSpec(garmentType).key),
-    );
+  } else if (nextGarmentTypeSelection) {
+    if (
+      nextGarmentTypeSelection.selectedPresetIds === undefined ||
+      Array.isArray(nextGarmentTypeSelection.selectedPresetIds)
+    ) {
+      getStep1BaseGarmentSpecs(nextGarmentTypeSelection).forEach((spec) =>
+        survivorKeys.add(spec.key),
+      );
+    } else {
+      nextGarmentTypeSelection.garmentTypes.forEach((garmentType) =>
+        survivorKeys.add(createStyleBaseGarmentSpec(garmentType).key),
+      );
+    }
   }
   Object.keys(nextAdditionalState?.byGarmentKey || {}).forEach((garmentKey) =>
     survivorKeys.add(garmentKey),

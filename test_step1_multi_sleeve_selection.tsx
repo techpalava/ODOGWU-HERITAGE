@@ -114,6 +114,11 @@ import {
   reconcileWearerOrder,
   setWearerFitContext,
 } from "./src/utils/wearerOrder";
+import {
+  resolveDraftAutosaveFabricAllocations,
+  resolveDraftHydrationAllocations,
+} from "./src/utils/fabricAllocationPersistence";
+import { projectTailoringMeasurementReadout } from "./src/utils/tailoringMeasurementProjection";
 import { createDesignStyleStepTestModel } from "./testing/designStyleStepFixtures";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -1418,6 +1423,436 @@ const shirtStyle = {
       assert.equal(subGroup.helper.includes("Choose 1 sleeve"), false);
     }
   }
+}
+
+// =============================================================================
+// 6. Journey 3 Regression: Sibling Sleeves Autosave + Step 1 Deselect + Reload
+// =============================================================================
+{
+  const memory = new Map<string, string>();
+  const storage = {
+    getItem: (key: string) => memory.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      memory.set(key, value);
+    },
+    removeItem: (key: string) => {
+      memory.delete(key);
+    },
+  };
+  const draftRepo = createDesignStudioDraftRepository({
+    storage,
+    legacy: { load: () => null },
+    normalizeDraft: (draft) => reconcileGuestDesignDraftGarmentTypeSelection(draft, catalog),
+    legacySourceVersion: "test-v1",
+  });
+
+  const fabrics: Fabric[] = [
+    {
+      code: "ODG-007",
+      name: "Classic Ivory Shield",
+      description: "Lace fabric",
+      color: "Blue",
+      colorHex: "#1d4ed8",
+      priceMultiplier: 1,
+      stockStatus: "IN_STOCK",
+    },
+    {
+      code: "ODG-009",
+      name: "Ivory Imperial Leaf",
+      description: "Ankara fabric",
+      color: "Brown",
+      colorHex: "#78350f",
+      priceMultiplier: 1,
+      stockStatus: "IN_STOCK",
+    },
+  ];
+  const shirtStyle: StyleCategory = {
+    id: "style-journey3-shirt",
+    name: "Journey 3 Shirt Style",
+    description: "Shirt style for persistence regression",
+    gender: "male",
+    options: [],
+    fabricCapacityComposition: [{ key: "base:shirt", garmentType: "shirt", fabricUnits: 1 }],
+  };
+  const catalogSource = createCatalogDesignSource(shirtStyle.id);
+  const catalogInspection = inspectCustomDetailCatalog(catalog);
+
+  // Build Short Sleeve (base:shirt) + Long Sleeve (base:preset:shirt_long_sleeve)
+  const step1Short = selectStep1GarmentCardPreset({
+    currentSelection: {
+      garmentTypes: [],
+      demographic: "male",
+      audienceSelection: { schemaVersion: 1, demographics: ["male"] },
+      constructionByGarment: {},
+    },
+    presetId: "shirt_short_sleeve",
+    normalizedCustomDetailCatalog: catalog,
+  }).selection;
+  const step1Both = selectStep1GarmentCardPreset({
+    currentSelection: step1Short,
+    presetId: "shirt_long_sleeve",
+    normalizedCustomDetailCatalog: catalog,
+  }).selection;
+
+  const bothOccurrences = buildAuthoritativePhysicalOccurrences({
+    sourceKind: "catalogue",
+    step1GarmentTypeSelection: step1Both,
+    effectiveGarmentTypeSelection: step1Both,
+  });
+
+  // Assign Fabric A (ODG-007) to Short Sleeve and Fabric B (ODG-009) to Long Sleeve
+  let fabricState = FabricAllocationStateEngine.initialize();
+  const assignA = assignFutureFabricToGarment({
+    state: fabricState,
+    garmentTypeSelection: step1Both,
+    fabrics,
+    garmentKey: "base:shirt",
+    fabricCode: "ODG-007",
+    requiredPhysicalOccurrences: bothOccurrences,
+  });
+  assert.equal(assignA.status, "assigned");
+  fabricState = assignA.state;
+  const assignB = assignFutureFabricToGarment({
+    state: fabricState,
+    garmentTypeSelection: step1Both,
+    fabrics,
+    garmentKey: "base:preset:shirt_long_sleeve",
+    fabricCode: "ODG-009",
+    requiredPhysicalOccurrences: bothOccurrences,
+  });
+  assert.equal(assignB.status, "assigned");
+  fabricState = assignB.state;
+
+  // Critical P0 check: autosave allocation validator MUST accept base:preset:shirt_long_sleeve
+  const bothAutosaveAllocations = resolveDraftAutosaveFabricAllocations({
+    preservedInvalidHydratedFabricAllocations: null,
+    hasUnresolvedHydratedFabricIntegrity: false,
+    generatedFabricAllocations: fabricState.fabricAllocations,
+  });
+  assert.equal(
+    bothAutosaveAllocations.blockedByInvalidGeneratedAllocations,
+    false,
+    "Autosave must NOT block when Fabric B is assigned to base:preset:shirt_long_sleeve",
+  );
+  assert.equal(bothAutosaveAllocations.fabricAllocations?.length, 2);
+
+  // Distinct Step 4 details (1 pocket on Short, 2 pockets on Long)
+  let customDetails = createEmptyGarmentScopedCustomDetailsState();
+  customDetails = setGarmentScopedCustomDetailSelection(
+    customDetails,
+    "base:shirt",
+    "shirt_pockets",
+    "shirt_pocket_1",
+  );
+  customDetails = setGarmentScopedCustomDetailSelection(
+    customDetails,
+    "base:preset:shirt_long_sleeve",
+    "shirt_pockets",
+    "shirt_pocket_2",
+  );
+
+  // Distinct Step 6 measurements (74/25 on Short, 78/64 on Long)
+  const bothMeasurementGarments = getMeasurementPhysicalGarments({
+    garmentTypeSelection: step1Both,
+    physicalOccurrences: bothOccurrences,
+  });
+  const bothMeasurementPlan = planMeasurementRequirements({
+    route: "low_risk",
+    garmentTypeSelection: step1Both,
+    physicalGarments: bothMeasurementGarments,
+  });
+  const shortLenReq = bothMeasurementPlan.requirements.find(
+    (req) =>
+      req.garmentKey === "base:shirt" &&
+      req.measurementId === "shirt_length_standard",
+  );
+  const shortSleeveReq = bothMeasurementPlan.requirements.find(
+    (req) =>
+      req.garmentKey === "base:shirt" &&
+      req.measurementId === "sleeve_length_short",
+  );
+  const longLenReq = bothMeasurementPlan.requirements.find(
+    (req) =>
+      req.garmentKey === "base:preset:shirt_long_sleeve" &&
+      req.measurementId === "shirt_length_standard",
+  );
+  const longSleeveReq = bothMeasurementPlan.requirements.find(
+    (req) =>
+      req.garmentKey === "base:preset:shirt_long_sleeve" &&
+      req.measurementId === "sleeve_length_long",
+  );
+  assert.ok(shortLenReq && shortSleeveReq && longLenReq && longSleeveReq);
+
+  let measurementState = setFutureMeasurementRoute(
+    createEmptyFutureMeasurementState(),
+    "low_risk",
+  );
+  measurementState = setFutureMeasurementInput({
+    state: measurementState,
+    requirement: shortLenReq,
+    displayValue: 74,
+  });
+  measurementState = setFutureMeasurementInput({
+    state: measurementState,
+    requirement: shortSleeveReq,
+    displayValue: 25,
+  });
+  measurementState = setFutureMeasurementInput({
+    state: measurementState,
+    requirement: longLenReq,
+    displayValue: 78,
+  });
+  measurementState = setFutureMeasurementInput({
+    state: measurementState,
+    requirement: longSleeveReq,
+    displayValue: 64,
+  });
+
+  // Save full Step 10 snapshot with both sibling sleeves
+  const step10Draft = {
+    journeySchemaVersion: DESIGN_STUDIO_TEN_STAGE_SCHEMA_VERSION,
+    currentStageId: "payment",
+    currentStep: 10,
+    garmentTypeSelection: step1Both,
+    selectedFabricCode: "ODG-007",
+    selectedStyleId: shirtStyle.id,
+    designSource: catalogSource,
+    confirmedStyleId: shirtStyle.id,
+    confirmedDesignSourceKey: catalogSource.sourceKey,
+    priceActivatedFabricCode: "ODG-007",
+    selectedGarment: null,
+    designSelections: {
+      garmentScopedCustomDetails: customDetails,
+    },
+    measurements: {},
+    sizingMode: "manual",
+    futureMeasurementState: measurementState,
+    deliveryMethod: null,
+    deliveryAddress: {
+      addressLine1: "",
+      addressLine2: "",
+      city: "",
+      postalCode: "",
+      countryCode: "",
+    },
+    pickupTime: "",
+    customerName: "Alex Test",
+    customerEmail: "alex.test@example.com",
+    customerPhone: "+31612345678",
+    batchType: "INDIVIDUAL",
+    customGroupCode: "",
+    garmentPieceCount: 2,
+    specialInstructions: "",
+    leftoverFabricChoice: "Return leftover fabric pieces with garment",
+    hasLining: false,
+    pricingBreakdown: {},
+    shippingSnapshot: {},
+    fabricAllocations: bothAutosaveAllocations.fabricAllocations,
+    updatedAt: "2026-12-01T16:00:00.000Z",
+  } as unknown as GuestDesignDraft;
+  const savedBoth = draftRepo.saveFutureDraftV1(step10Draft);
+  assert.equal(savedBoth.status, "saved");
+
+  // Step 1: Deselect Short Sleeve (first-selected sleeve), prune fabrics, save, and hard-reload
+  const afterDeselectShort = selectStep1GarmentCardPreset({
+    currentSelection: step1Both,
+    presetId: "shirt_short_sleeve",
+    normalizedCustomDetailCatalog: catalog,
+  }).selection;
+  const survivingOccurrences = buildAuthoritativePhysicalOccurrences({
+    sourceKind: "catalogue",
+    step1GarmentTypeSelection: afterDeselectShort,
+    effectiveGarmentTypeSelection: afterDeselectShort,
+  });
+  const prunedFabricState = reconcileFutureFabricAllocationState({
+    state: fabricState,
+    garmentTypeSelection: afterDeselectShort,
+    requiredPhysicalOccurrences: survivingOccurrences,
+  });
+  const afterDeselectAutosave = resolveDraftAutosaveFabricAllocations({
+    preservedInvalidHydratedFabricAllocations: null,
+    hasUnresolvedHydratedFabricIntegrity: false,
+    generatedFabricAllocations: prunedFabricState.fabricAllocations,
+  });
+  assert.equal(afterDeselectAutosave.blockedByInvalidGeneratedAllocations, false);
+  const savedAfterDeselect = draftRepo.saveFutureDraftV1({
+    ...step10Draft,
+    currentStageId: "garment_type",
+    currentStep: 1,
+    garmentTypeSelection: afterDeselectShort,
+    selectedFabricCode: "ODG-009",
+    garmentPieceCount: 1,
+    fabricAllocations: afterDeselectAutosave.fabricAllocations,
+    updatedAt: "2026-12-01T16:01:00.000Z",
+  });
+  assert.equal(savedAfterDeselect.status, "saved");
+
+  // Simulate full browser reload from storage
+  const loadedAfterReload = draftRepo.loadFutureDraftV1();
+  assert.equal(loadedAfterReload.status, "loaded", "Reloaded draft must hydrate cleanly");
+  const hydratedDraft = loadedAfterReload.draft!;
+  assert.deepEqual(
+    hydratedDraft.garmentTypeSelection?.selectedPresetIds,
+    ["shirt_long_sleeve"],
+    "Only Long Sleeve must survive reload after Step 1 Short Sleeve deselection",
+  );
+  const hydratedAllocations = resolveDraftHydrationAllocations(hydratedDraft);
+  assert.equal(
+    hydratedAllocations.status,
+    "valid",
+    "Reloaded fabric allocations for surviving base:preset:shirt_long_sleeve must hydrate as valid",
+  );
+  assert.deepEqual(
+    hydratedAllocations.fabricAllocations.map((allocation) => ({
+      fabricCode: allocation.fabricCode,
+      keys: allocation.garmentAssignments.map((assignment) => assignment.garmentKey),
+    })),
+    [{ fabricCode: "ODG-009", keys: ["base:preset:shirt_long_sleeve"] }],
+    "Long Sleeve must retain its OWN Fabric B (ODG-009) across reload",
+  );
+
+  const reloadedCustom = reconcileGarmentScopedCustomDetails({
+    garmentTypeSelection: hydratedDraft.garmentTypeSelection!,
+    style: shirtStyle,
+    catalogInspection,
+    existingState: hydratedDraft.designSelections.garmentScopedCustomDetails,
+  });
+  assert.equal(
+    reloadedCustom.state.selectionsByGarmentKey["base:preset:shirt_long_sleeve"]
+      ?.shirt_pockets,
+    "shirt_pocket_2",
+    "Long Sleeve must retain its OWN Step 4 details across reload",
+  );
+  assert.equal(
+    reloadedCustom.state.selectionsByGarmentKey["base:shirt"],
+    undefined,
+    "Deselected Short Sleeve details must not appear as active after reload",
+  );
+
+  const reloadedMeasurementGarments = getMeasurementPhysicalGarments({
+    garmentTypeSelection: hydratedDraft.garmentTypeSelection!,
+    physicalOccurrences: buildAuthoritativePhysicalOccurrences({
+      sourceKind: "catalogue",
+      step1GarmentTypeSelection: hydratedDraft.garmentTypeSelection!,
+      effectiveGarmentTypeSelection: hydratedDraft.garmentTypeSelection!,
+    }),
+  });
+  const reloadedMeasurementPlan = planMeasurementRequirements({
+    route: "low_risk",
+    garmentTypeSelection: hydratedDraft.garmentTypeSelection!,
+    physicalGarments: reloadedMeasurementGarments,
+  });
+  const reloadedMeasurements = reconcileFutureMeasurementState({
+    state: hydratedDraft.futureMeasurementState as ReturnType<
+      typeof createEmptyFutureMeasurementState
+    >,
+    plan: reloadedMeasurementPlan,
+  });
+  assert.equal(
+    getEnteredMeasurementValue(reloadedMeasurements.entered, longLenReq)?.valueCm,
+    78,
+    "Long Sleeve must retain its OWN shirt_length (78 cm) across reload",
+  );
+  assert.equal(
+    getEnteredMeasurementValue(reloadedMeasurements.entered, longSleeveReq)?.valueCm,
+    64,
+    "Long Sleeve must retain its OWN long_sleeve_length (64 cm) across reload",
+  );
+
+  // Tailoring measurement projection must resolve clean label for base:preset:shirt_long_sleeve
+  const tailoringReadout = projectTailoringMeasurementReadout(reloadedMeasurements);
+  assert.ok(tailoringReadout && tailoringReadout.length === 1);
+  assert.equal(
+    tailoringReadout[0]?.garments[0]?.label.includes("base:preset:"),
+    false,
+    `Tailoring readout must never expose raw key; got "${tailoringReadout[0]?.garments[0]?.label}"`,
+  );
+
+  // Reverse-order check: select Long Sleeve first (owns base:shirt), add Short Sleeve
+  // (owns base:preset:shirt_short_sleeve), assign distinct fabrics, deselect Long Sleeve, reload
+  const longFirst = selectStep1GarmentCardPreset({
+    currentSelection: {
+      garmentTypes: [],
+      demographic: "male",
+      audienceSelection: { schemaVersion: 1, demographics: ["male"] },
+      constructionByGarment: {},
+    },
+    presetId: "shirt_long_sleeve",
+    normalizedCustomDetailCatalog: catalog,
+  }).selection;
+  const longThenShort = selectStep1GarmentCardPreset({
+    currentSelection: longFirst,
+    presetId: "shirt_short_sleeve",
+    normalizedCustomDetailCatalog: catalog,
+  }).selection;
+  const reverseOccurrences = buildAuthoritativePhysicalOccurrences({
+    sourceKind: "catalogue",
+    step1GarmentTypeSelection: longThenShort,
+    effectiveGarmentTypeSelection: longThenShort,
+  });
+  let reverseFabric = FabricAllocationStateEngine.initialize();
+  const revA = assignFutureFabricToGarment({
+    state: reverseFabric,
+    garmentTypeSelection: longThenShort,
+    fabrics,
+    garmentKey: "base:shirt",
+    fabricCode: "ODG-009",
+    requiredPhysicalOccurrences: reverseOccurrences,
+  });
+  assert.equal(revA.status, "assigned");
+  reverseFabric = revA.state;
+  const revB = assignFutureFabricToGarment({
+    state: reverseFabric,
+    garmentTypeSelection: longThenShort,
+    fabrics,
+    garmentKey: "base:preset:shirt_short_sleeve",
+    fabricCode: "ODG-007",
+    requiredPhysicalOccurrences: reverseOccurrences,
+  });
+  assert.equal(revB.status, "assigned");
+  reverseFabric = revB.state;
+
+  const afterDeselectLong = selectStep1GarmentCardPreset({
+    currentSelection: longThenShort,
+    presetId: "shirt_long_sleeve",
+    normalizedCustomDetailCatalog: catalog,
+  }).selection;
+  const survivingShortOccurrences = buildAuthoritativePhysicalOccurrences({
+    sourceKind: "catalogue",
+    step1GarmentTypeSelection: afterDeselectLong,
+    effectiveGarmentTypeSelection: afterDeselectLong,
+  });
+  const prunedReverseFabric = reconcileFutureFabricAllocationState({
+    state: reverseFabric,
+    garmentTypeSelection: afterDeselectLong,
+    requiredPhysicalOccurrences: survivingShortOccurrences,
+  });
+  const reverseAutosave = resolveDraftAutosaveFabricAllocations({
+    preservedInvalidHydratedFabricAllocations: null,
+    hasUnresolvedHydratedFabricIntegrity: false,
+    generatedFabricAllocations: prunedReverseFabric.fabricAllocations,
+  });
+  assert.equal(reverseAutosave.blockedByInvalidGeneratedAllocations, false);
+  const reverseSaved = draftRepo.saveFutureDraftV1({
+    ...step10Draft,
+    garmentTypeSelection: afterDeselectLong,
+    selectedFabricCode: "ODG-007",
+    fabricAllocations: reverseAutosave.fabricAllocations,
+    updatedAt: "2026-12-01T16:02:00.000Z",
+  });
+  assert.equal(reverseSaved.status, "saved");
+  const reverseLoaded = draftRepo.loadFutureDraftV1();
+  assert.equal(reverseLoaded.status, "loaded");
+  const reverseHydration = resolveDraftHydrationAllocations(reverseLoaded.draft!);
+  assert.equal(reverseHydration.status, "valid");
+  assert.deepEqual(
+    reverseHydration.fabricAllocations.map((allocation) => ({
+      fabricCode: allocation.fabricCode,
+      keys: allocation.garmentAssignments.map((assignment) => assignment.garmentKey),
+    })),
+    [{ fabricCode: "ODG-007", keys: ["base:preset:shirt_short_sleeve"] }],
+    "Reverse-order deselection must preserve Short Sleeve on base:preset:shirt_short_sleeve with its own fabric",
+  );
 }
 
 console.log("PASS: Step 1 multi-sleeve selection end-to-end suite (17 cards, persistence, key stability, Steps 2-10, removal, wearers, wording)");
