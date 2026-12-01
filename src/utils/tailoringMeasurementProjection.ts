@@ -7,6 +7,7 @@ import type {
 } from "../types.js";
 import { projectOccurrenceDisplayLabels } from "./occurrenceDisplayLabel.js";
 import { STEP_1_GARMENT_DISPLAY_LABELS } from "./garmentConstructionPricing.js";
+import { parseBaseGarmentTypeFromKey } from "./garmentLengthVariant.js";
 import {
   getMeasurementCustomerLabel,
   getMeasurementDefinition,
@@ -66,6 +67,8 @@ export interface TailoringWearerReadout {
 }
 
 const garmentTypeFromKey = (garmentKey: string): FabricGarmentType | null => {
+  const baseType = parseBaseGarmentTypeFromKey(garmentKey);
+  if (baseType) return baseType;
   const additional = garmentKey.match(/^additional:([^:]+):\d+$/);
   const base = garmentKey.match(/^base:([^:]+)$/);
   const token = additional?.[1] || base?.[1];
