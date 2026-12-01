@@ -722,6 +722,7 @@ export function DesignStudioHandGuide({
   const jumpLabel = `Jump to: ${hint || "Continue"}`;
 
   if (mode === "off-screen") {
+    if (inModal) return null;
     const arrow = offScreenDirection === "up" ? "↑" : "↓";
     return (
       <div

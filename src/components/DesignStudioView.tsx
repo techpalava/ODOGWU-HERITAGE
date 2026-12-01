@@ -12300,6 +12300,7 @@ export default function DesignStudioView({
             null,
             futureSummary,
           )}
+          garmentLabels={yourGarmentsConstructionDisplayLabelByGarmentKey}
           orderLevelCustomDetailsPrice={
             futureFabricAuthoritativePricing?.customDetailsPrice || 0
           }

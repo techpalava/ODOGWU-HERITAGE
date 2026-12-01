@@ -1,4 +1,7 @@
-import { resolveConstructionPhysicalGarmentType } from "./garmentLengthVariant.js";
+import {
+  resolveConstructionPhysicalGarmentType,
+  resolveStep1SiblingSleeveDisplayLabel,
+} from "./garmentLengthVariant.js";
 import { getFabricGarmentLabel } from "../engine/FabricCapacityEngine";
 import type {
   AdditionalGarmentConstructionStateV1,
@@ -132,10 +135,16 @@ export const projectYourGarmentsConstructionDisplayLabels = ({
     if (!readActiveConstructionOptionLabel(resolution, catalogInspection)) {
       return [];
     }
+    const siblingSleeveLabel = resolveStep1SiblingSleeveDisplayLabel(
+      garmentTypeSelection,
+      occurrence.garmentKey,
+      physical.garmentType,
+    );
     return [
       {
         garmentKey: occurrence.garmentKey,
-        conciseLabel: getStep1GarmentDisplayLabel(physical.garmentType),
+        conciseLabel:
+          siblingSleeveLabel ?? getStep1GarmentDisplayLabel(physical.garmentType),
         suffix: readFamilyOrdinalSuffix(
           occurrence.broadLabel,
           occurrence.garmentType,
