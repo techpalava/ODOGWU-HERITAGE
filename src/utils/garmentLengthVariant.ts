@@ -13,6 +13,7 @@ import {
   STEP_1_GARMENT_CARD_PRESETS,
   findStep1CardPresetForResolution,
   getStep1GarmentCardPresetById,
+  getStep1GarmentDisplayLabel,
   getStep1PrimaryPresetIdForGarmentType,
   resolveStep1GarmentCardPresetId,
 } from "./garmentConstructionPricing.js";
@@ -564,4 +565,47 @@ export const isAdditionalKeyOfGarmentLengthVariant = (
 ): boolean => {
   const keyType = parseAdditionalGarmentKeyType(garmentKey);
   return Boolean(keyType && areLengthVariantsOfSameGarment(keyType, garmentType));
+};
+
+/**
+ * When 2+ sibling sleeve presets of the same garment family are active in Step 1,
+ * returns e.g. "Standard Shirt — Short Sleeve" / "Standard Shirt — Long Sleeve"
+ * so Steps 2–7 distinguish siblings consistently without touching single-garment labels.
+ */
+export const resolveStep1SiblingSleeveDisplayLabel = (
+  selection:
+    | (Pick<GarmentTypeStepSelection, "garmentTypes" | "constructionByGarment"> &
+        Partial<
+          Pick<
+            GarmentTypeStepSelection,
+            "selectedPresetIds" | "constructionByPresetId" | "basePresetByGarment"
+          >
+        >)
+    | null
+    | undefined,
+  garmentKey: string,
+  physicalGarmentType?: FabricGarmentType | null,
+): string | null => {
+  if (!selection) return null;
+  const presetId = getStep1PresetIdForBaseGarmentKey(selection, garmentKey);
+  if (!presetId) return null;
+  const preset = getStep1GarmentCardPresetById(presetId);
+  if (!preset) return null;
+  const selectedPresets = getSelectedStep1PresetIds(selection)
+    .map((id) => getStep1GarmentCardPresetById(id))
+    .filter((entry): entry is NonNullable<typeof entry> => Boolean(entry));
+  const siblingCount = selectedPresets.filter(
+    (entry) => entry.garmentType === preset.garmentType,
+  ).length;
+  if (siblingCount < 2) return null;
+  const separatorIndex = preset.label.indexOf(" — ");
+  const suffix =
+    separatorIndex >= 0 ? preset.label.slice(separatorIndex + 3) : null;
+  if (!suffix) return preset.label;
+  const displayType =
+    physicalGarmentType &&
+    areLengthVariantsOfSameGarment(physicalGarmentType, preset.garmentType)
+      ? physicalGarmentType
+      : preset.garmentType;
+  return `${getStep1GarmentDisplayLabel(displayType)} — ${suffix}`;
 };

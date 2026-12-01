@@ -261,6 +261,7 @@ interface DormantFutureCustomDetailsStepProps {
   additionalGarmentNavigationRequestId?: number | null;
   onAdditionalGarmentNavigationHandled?: (requestId: number) => void;
   onViewAdditionalGarment?: (garmentKey: string) => void;
+  garmentLabels?: Readonly<Record<string, string>>;
   onBack: () => void;
   onContinue: () => void;
   orderSummary?: ReactNode;
@@ -727,6 +728,7 @@ export const DormantFutureCustomDetailsStep = ({
   additionalGarmentNavigationRequestId = null,
   onAdditionalGarmentNavigationHandled,
   onViewAdditionalGarment,
+  garmentLabels,
   onBack,
   onContinue,
   orderSummary = null,
@@ -861,8 +863,17 @@ export const DormantFutureCustomDetailsStep = ({
         left.garmentKey.localeCompare(right.garmentKey),
       ),
     ];
-    return projectOccurrenceDisplayLabels(ordered);
-  }, [reconciliation.subjects, constructionBreakdown.rows]);
+    const projected = projectOccurrenceDisplayLabels(ordered);
+    if (!garmentLabels) return projected;
+    const overridden = new Map(projected);
+    projected.forEach((entry, key) => {
+      const customLabel = garmentLabels[key];
+      if (customLabel && customLabel.trim().length > 0) {
+        overridden.set(key, { ...entry, conciseLabel: customLabel });
+      }
+    });
+    return overridden;
+  }, [reconciliation.subjects, constructionBreakdown.rows, garmentLabels]);
   const constructionBreakdownRows = constructionBreakdown.rows.map((row) => ({
     ...row,
     occurrenceLabel:
