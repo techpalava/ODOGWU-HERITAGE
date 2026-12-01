@@ -599,14 +599,39 @@ for (const invalidDisplay of [0, -1, Number.NaN]) {
   assert.equal(rejected.derived.shared.chest_bust_circumference, undefined);
 }
 
-const oneOfSample = planFor("sample_cloth", midLongShirtSelection, shirtGarments);
+const longSleeveShirtSample = planFor("sample_cloth", midLongShirtSelection, shirtGarments);
+assert.equal(
+  [...collectRequiredAlternativeGroups(longSleeveShirtSample.requirements).values()].length,
+  0,
+  "Standard Shirt — Long Sleeve (shirt_std_midlong) requires only Long Sleeve Length in Sample Cloth",
+);
+assert.deepEqual(
+  longSleeveShirtSample.requirements
+    .filter(
+      (requirement) =>
+        requirement.measurementId === "sleeve_length_mid" ||
+        requirement.measurementId === "sleeve_length_long",
+    )
+    .map((requirement) => requirement.measurementId),
+  ["sleeve_length_long"],
+);
+
+const midLongDressSelection: GarmentTypeStepSelection = {
+  garmentTypes: ["dress"],
+  demographic: "female",
+  constructionByGarment: {
+    dress: construction("dress", "dress_std_midlong", "dress_construction"),
+  },
+};
+const midLongDressGarments = [{ garmentKey: "dress:1", garmentType: "dress" as const }];
+const oneOfSample = planFor("sample_cloth", midLongDressSelection, midLongDressGarments);
 const sleeveGroup = [...collectRequiredAlternativeGroups(oneOfSample.requirements).values()];
 assert.equal(sleeveGroup.length, 1);
 assert.equal(sleeveGroup[0]?.length, 2);
 assert.ok(
   sleeveGroup[0]?.every((requirement) => requirement.sampleGeometry === "length_or_opening"),
 );
-const oneOfFilledDirect = fillDirect("sample_cloth", midLongShirtSelection, shirtGarments);
+const oneOfFilledDirect = fillDirect("sample_cloth", midLongDressSelection, midLongDressGarments);
 assert.equal(isFutureMeasurementStageComplete(oneOfFilledDirect.state), true);
 const bothSleeves = oneOfSample.requirements.filter(
   (requirement) =>

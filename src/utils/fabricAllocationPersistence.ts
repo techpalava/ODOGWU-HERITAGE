@@ -17,6 +17,8 @@ import type {
 } from "../types.js";
 import { getCatalogDesignSourceKey } from "./designSourceState.js";
 import {
+  getStep1GarmentCardPresetById,
+  getStep1GarmentCardPresetsForType,
   isCanonicalPhysicalGarmentType,
   isCustomerSelectableGarmentType,
 } from "./garmentConstructionPricing.js";
@@ -114,6 +116,30 @@ const getReservedCanonicalOccurrenceIdentity = (
       allowedCodes: allowedGarmentTypes.flatMap((type) => [
         `ADDITIONAL_${type.toUpperCase()}`,
         `ADDITIONAL_${type.toUpperCase()}_${sequence}`,
+      ]),
+    };
+  }
+
+  const basePresetMatch = garmentKey.match(/^base:preset:([a-z_]+)$/);
+  if (basePresetMatch) {
+    const rawPresetId = basePresetMatch[1];
+    const preset = getStep1GarmentCardPresetById(rawPresetId);
+    if (
+      !preset ||
+      preset.id !== rawPresetId ||
+      !isCanonicalPhysicalGarmentType(preset.garmentType) ||
+      getStep1GarmentCardPresetsForType(preset.garmentType).length <= 1
+    ) {
+      return null;
+    }
+    const allowedGarmentTypes = getLengthVariantGarmentTypes(preset.garmentType);
+    return {
+      sourceRole: "main",
+      garmentType: preset.garmentType,
+      allowedGarmentTypes,
+      allowedCodes: allowedGarmentTypes.flatMap((type) => [
+        `BASE_${type.toUpperCase()}`,
+        `STYLE_BASE_${type.toUpperCase()}`,
       ]),
     };
   }

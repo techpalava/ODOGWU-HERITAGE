@@ -534,7 +534,7 @@ const femaleDemographics = ["female", "unisex"] as const;
 
 export const MEASUREMENT_PROFILES: readonly MeasurementProfile[] = [
   profile("A", "Shirt — Standard Length, Short Sleeve", "SHIRT (SL-SS)", 13, "shirt", allDemographics, ["shirt_std_short"]),
-  profile("B", "Shirt — Standard Length, Mid or Long Sleeve", "SHIRT (SL-MS or LS)", 31, "shirt", allDemographics, ["shirt_std_midlong"]),
+  profile("B", "Shirt — Standard Length, Mid or Long Sleeve", "SHIRT (SL-MS or LS)", 31, "shirt", allDemographics, ["shirt_std_midlong"], { shirt_std_midlong: "sleeve_length_long" }),
   profile("C", "Shirt — Long Length, Short Sleeve", "SHIRT (LL-SS)", 50, "shirt", allDemographics, ["shirt_long_short"]),
   profile("D", "Shirt — Long Length, Mid or Long Sleeve", "SHIRT (LL-MS or LS)", 69, "shirt", allDemographics, ["shirt_long_midlong"], { shirt_long_midlong: "sleeve_length_long" }),
   profile("E", "Dress — Standard Length, Sleeveless or Short Sleeve", "DRESS (SL-SLL or SS)", 89, "dress", femaleDemographics, ["dress_std_sleeveless", "dress_std_short"], { dress_std_sleeveless: "sleeve_length_sleeveless", dress_std_short: "sleeve_length_short" }),

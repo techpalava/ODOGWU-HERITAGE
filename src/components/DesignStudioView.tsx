@@ -6419,6 +6419,7 @@ export default function DesignStudioView({
         fabricTransactionPhysicalOccurrencesRef.current,
     });
     if (next !== current) {
+      futureDraftAutosaveDelayMsRef.current = 0;
       setFabricAllocationState(next);
     }
   }, [
@@ -7446,6 +7447,7 @@ export default function DesignStudioView({
 
   const handleDormantPresetToggle = (presetId: Step1GarmentCardPresetId) => {
     invalidateFutureGarmentRemovalRetention();
+    futureDraftAutosaveDelayMsRef.current = 0;
     const additionalKeys = authoritativePhysicalOccurrencesForDomain
       .filter((occurrence) => occurrence.sourceRole === "additional")
       .map((occurrence) => occurrence.garmentKey);
@@ -7475,6 +7477,7 @@ export default function DesignStudioView({
     garmentTypes: FabricGarmentType[],
   ) => {
     invalidateFutureGarmentRemovalRetention();
+    futureDraftAutosaveDelayMsRef.current = 0;
     const additionalKeys = authoritativePhysicalOccurrencesForDomain
       .filter((occurrence) => occurrence.sourceRole === "additional")
       .map((occurrence) => occurrence.garmentKey);

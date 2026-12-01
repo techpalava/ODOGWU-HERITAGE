@@ -398,18 +398,27 @@ const midLongLowPlan = planMeasurementRequirements({
 });
 assert.equal(
   alternativeMembers(midLongLowPlan, "B_sleeve_length").length,
-  2,
+  0,
+  "Standard Shirt — Long Sleeve (shirt_std_midlong) resolves directly to Long Sleeve Length",
 );
-const midLongShirtBothEmpty = fillVisibleRequired(midLongLowPlan);
-assert.equal(isFutureMeasurementStageComplete(midLongShirtBothEmpty), false);
-const midLongShirtMidOnly = fillAlternative(
-  midLongLowPlan,
-  midLongShirtBothEmpty,
-  "sleeve_length_mid",
-  40,
+assert.equal(
+  midLongLowPlan.requirements.some(
+    (requirement) => requirement.measurementId === "sleeve_length_mid",
+  ),
+  false,
 );
-assert.equal(isFutureMeasurementStageComplete(midLongShirtMidOnly), true);
-assert.equal(isTryOnUnlockedByMeasurements(midLongShirtMidOnly), true);
+assert.equal(
+  midLongLowPlan.requirements.some(
+    (requirement) =>
+      requirement.measurementId === "sleeve_length_long" &&
+      requirement.directInput &&
+      requirement.section === "required",
+  ),
+  true,
+);
+const midLongShirtComplete = fillVisibleRequired(midLongLowPlan);
+assert.equal(isFutureMeasurementStageComplete(midLongShirtComplete), true);
+assert.equal(isTryOnUnlockedByMeasurements(midLongShirtComplete), true);
 
 for (const route of ["medium_risk", "high_risk"] as MeasurementRiskRoute[]) {
   const highOrMidPlan = planMeasurementRequirements({
@@ -462,15 +471,15 @@ assert.deepEqual(
 const additionalMidLongConstructions: AdditionalGarmentConstructionStateV1 = {
   schemaVersion: 1,
   byGarmentKey: {
-    "additional:shirt:1": construction("shirt", "shirt_std_midlong", "shirt_construction"),
+    "additional:dress:1": construction("dress", "dress_std_midlong", "dress_construction"),
   },
 };
 const repeatedMidLongPlan = planMeasurementRequirements({
   route: "low_risk",
-  garmentTypeSelection: midLongShirtSelection,
+  garmentTypeSelection: midLongDressSelection,
   physicalGarments: [
-    { garmentKey: "base:shirt", garmentType: "shirt" },
-    { garmentKey: "additional:shirt:1", garmentType: "shirt" },
+    { garmentKey: "base:dress", garmentType: "dress" },
+    { garmentKey: "additional:dress:1", garmentType: "dress" },
   ],
   additionalGarmentConstructions: additionalMidLongConstructions,
 });
@@ -481,8 +490,8 @@ assert.deepEqual(
     ),
   )].sort(),
   [
-    "additional:shirt:1:B_sleeve_length",
-    "base:shirt:B_sleeve_length",
+    "additional:dress:1:F_sleeve_length",
+    "base:dress:F_sleeve_length",
   ],
 );
 let repeatedMidLongState = fillVisibleRequired(repeatedMidLongPlan);
@@ -497,12 +506,12 @@ assert.equal(
 );
 const baseMid = alternativeMembers(repeatedMidLongPlan).find(
   (requirement) =>
-    requirement.garmentKey === "base:shirt" &&
+    requirement.garmentKey === "base:dress" &&
     requirement.measurementId === "sleeve_length_mid",
 )!;
 const additionalLong = alternativeMembers(repeatedMidLongPlan).find(
   (requirement) =>
-    requirement.garmentKey === "additional:shirt:1" &&
+    requirement.garmentKey === "additional:dress:1" &&
     requirement.measurementId === "sleeve_length_long",
 )!;
 repeatedMidLongState = reconcileFutureMeasurementState({
@@ -547,7 +556,7 @@ const clearedAdditionalSleeve = reconcileFutureMeasurementState({
 });
 assert.equal(isFutureMeasurementStageComplete(clearedAdditionalSleeve), false);
 assert.equal(
-  Boolean(clearedAdditionalSleeve.entered.byGarmentKey["base:shirt"]?.sleeve_length_mid),
+  Boolean(clearedAdditionalSleeve.entered.byGarmentKey["base:dress"]?.sleeve_length_mid),
   true,
 );
 
