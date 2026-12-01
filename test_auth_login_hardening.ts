@@ -17,7 +17,9 @@ import {
   bootstrapFirebaseCustomer,
   hashPin,
   loginWithPin,
+  migrateLegacyPins,
 } from "./src/server/customerAuth";
+import { runLegacyPinMigration } from "./src/scripts/migrateLegacyPins";
 
 import {
   createFakeAuth,
@@ -104,7 +106,7 @@ assert.deepEqual(authErrorResponse(new AuthRateLimitError(30)), {
 }
 
 {
-  // Legacy documents without canonicalEmail are still found by indexed email.
+  // L3: Plaintext-only passcode is rejected on login until migrated to scrypt passcodeHash.
   const { db, table } = createFakeDb();
   const { auth } = createFakeAuth();
   table("customers").set("legacy-doc", {
@@ -112,21 +114,48 @@ assert.deepEqual(authErrorResponse(new AuthRateLimitError(30)), {
     name: "Ada",
     passcode: "4826",
   });
+  await assert.rejects(
+    loginWithPin(db, auth, "ADA@example.test", "4826"),
+    (error: unknown) => error instanceof Error && error.message === "INVALID_CREDENTIALS",
+    "unmigrated plaintext passcode must not be accepted directly at login",
+  );
+
+  // Dry-run migration reports counts without mutating storage or logging secrets/emails.
+  const logs: string[] = [];
+  const drySummary = await runLegacyPinMigration(db, {
+    apply: false,
+    log: (line) => logs.push(line),
+  });
+  assert.deepEqual(drySummary, { scanned: 1, migrated: 1, cleanedStale: 0 });
+  assert.equal(table("customers").get("legacy-doc")!.passcode, "4826");
+  assert.equal(logs.join("\n").includes("ada@example.test"), false);
+  assert.equal(logs.join("\n").includes("4826"), false);
+
+  // Applying migration hashes plaintext passcode and removes it, unblocking login.
+  const applied = await migrateLegacyPins(db, { apply: true });
+  assert.deepEqual(applied, { scanned: 1, migrated: 1, cleanedStale: 0 });
+  const migrated = table("customers").get("legacy-doc")!;
+  assert.equal(migrated.passcode, undefined, "plaintext PIN is deleted");
+  assert.match(migrated.passcodeHash, /^scrypt\$/);
+
   const result = await loginWithPin(db, auth, "ADA@example.test", "4826");
   assert.equal(result.customToken, "custom-token:pin-user-1");
-  const stored = table("customers").get("legacy-doc")!;
-  assert.equal(stored.passcode, undefined, "plaintext PIN is upgraded");
-  assert.match(stored.passcodeHash, /^scrypt\$/);
 
-  // If passcodeHash is already set, a stale plaintext passcode cannot bypass it.
+  // If passcodeHash is already set, a stale plaintext passcode cannot bypass it
+  // and migrateLegacyPins deletes the stale field without overwriting the hash.
+  const originalHash = table("customers").get("legacy-doc")!.passcodeHash;
   table("customers").set("legacy-doc", {
-    ...stored,
+    ...table("customers").get("legacy-doc")!,
     passcode: "1111",
   });
   await assert.rejects(
     loginWithPin(db, auth, "ADA@example.test", "1111"),
     (error: unknown) => error instanceof Error && error.message === "INVALID_CREDENTIALS",
   );
+  const cleaned = await migrateLegacyPins(db, { apply: true });
+  assert.deepEqual(cleaned, { scanned: 1, migrated: 0, cleanedStale: 1 });
+  assert.equal(table("customers").get("legacy-doc")!.passcode, undefined);
+  assert.equal(table("customers").get("legacy-doc")!.passcodeHash, originalHash);
 }
 
 // --- Transactional lockout --------------------------------------------------

@@ -94,7 +94,7 @@ const guidesXfo = headerRules[guidesRuleIndex].headers.find(
 )?.value;
 assert.equal(guidesXfo, "SAMEORIGIN", "/guides/(.*) allows same-origin framing");
 const guidesCsp = headerRules[guidesRuleIndex].headers.find(
-  (h) => h.key === "Content-Security-Policy-Report-Only",
+  (h) => h.key === "Content-Security-Policy",
 )?.value;
 assert.ok(guidesCsp?.includes("frame-ancestors 'self'"), "/guides/(.*) allows frame-ancestors 'self'");
 assert.ok(guidesCsp?.includes("object-src 'self'"), "/guides/(.*) allows object-src 'self' for PDF rendering");

@@ -175,8 +175,14 @@ await step(19, () => assertFails(uploadBytes(ref(other.storage(), "site-feedback
 await step(20, () => assertFails(uploadBytes(ref(anon.storage(), "site-feedback/anon-1/x3/evil.png"), png, meta)));
 await step(21, () => assertFails(uploadBytes(ref(anon.storage(), "site-feedback/anon-1/x4/photo.png"), png, { contentType: "image/gif" })));
 await step(22, () => assertFails(uploadBytes(ref(anon.storage(), "site-feedback/anon-1/x5/photo.png"), new Uint8Array(5 * 1024 * 1024 + 1), meta)));
-// Only admins read it back.
+// Only admins read it back. An anonymous identity cannot act as admin even if a custom admin claim were present.
+const anonWithAdminClaim = env.authenticatedContext("anon-admin-spoof", {
+  admin: true,
+  firebase: { sign_in_provider: "anonymous" },
+});
 await step(23, () => assertFails(getBytes(ref(anon.storage(), "site-feedback/anon-1/withphoto/photo.png"))));
+await step(231, () => assertFails(getBytes(ref(anonWithAdminClaim.storage(), "site-feedback/anon-1/withphoto/photo.png"))));
+await step(232, () => assertFails(uploadBytes(ref(anonWithAdminClaim.storage(), "fabrics/spoof-test.png"), png, meta)));
 await step(24, () => assertSucceeds(getBytes(ref(admin.storage(), "site-feedback/anon-1/withphoto/photo.png"))));
 
 await env.cleanup();
