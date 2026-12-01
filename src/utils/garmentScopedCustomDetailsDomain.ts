@@ -1,4 +1,8 @@
-import { resolveBasePhysicalGarmentType } from "./garmentLengthVariant.js";
+import {
+  getBaseConstructionForGarmentKey,
+  getStep1BaseGarmentSpecs,
+  resolveBasePhysicalGarmentTypeForKey,
+} from "./garmentLengthVariant.js";
 import type {
   CanonicalPhysicalGarmentType,
   CustomDetailDemographic,
@@ -331,10 +335,13 @@ export const resolveCompatibleGarmentScopedCopySources = (
 
 const resolveLockedGroupsForSubject = (
   selection: GarmentTypeStepSelection,
-  parentGarmentType: CanonicalPhysicalGarmentType,
+  parentGarmentKey: string,
   subjectGroups: readonly CustomDetailGarmentGroup[],
 ): CustomDetailSelectionGroup[] => {
-  const construction = selection.constructionByGarment[parentGarmentType];
+  const construction = getBaseConstructionForGarmentKey(
+    selection,
+    parentGarmentKey,
+  );
   return resolveLockedGroupsForConstruction(construction, subjectGroups);
 };
 
@@ -369,64 +376,79 @@ export const resolveFutureCustomDetailPhysicalSubjects = (
   if (!selection.demographic) {
     diagnostics.push({ code: "missing_demographic" });
   }
-  const selectedTypes = new Set(selection.garmentTypes);
+  const baseSpecsByStepOneType = new Map<
+    CanonicalPhysicalGarmentType,
+    ReturnType<typeof getStep1BaseGarmentSpecs>
+  >();
+  for (const spec of getStep1BaseGarmentSpecs(selection)) {
+    const existing = baseSpecsByStepOneType.get(spec.stepOneGarmentType) || [];
+    existing.push(spec);
+    baseSpecsByStepOneType.set(spec.stepOneGarmentType, existing);
+  }
   const subjects: FutureCustomDetailPhysicalSubject[] = [];
 
   FUTURE_CUSTOM_DETAIL_GARMENT_ORDER.forEach((stepOneGarmentType) => {
-    if (!selectedTypes.has(stepOneGarmentType)) return;
-    const parentGarmentKey = createStyleBaseGarmentSpec(stepOneGarmentType).key;
-    // The key and the stored construction keep the Step 1 card; the subject describes the garment
-    // the order now holds (Step 4 may have switched it to the other length).
-    const parentGarmentType = resolveBasePhysicalGarmentType(
-      selection,
-      stepOneGarmentType,
-    );
-    const components = resolveCustomDetailPhysicalComponents({
-      parentGarmentKey,
-      garmentType: parentGarmentType,
-    });
-    if (components.status !== "resolved") {
-      diagnostics.push({
-        code:
-          components.code === "unsupported_garment_type"
-            ? "unsupported_physical_garment"
-            : "invalid_physical_component_configuration",
-        garmentKey: parentGarmentKey,
-        detail: components.code,
-      });
-      return;
-    }
+    const typeSpecs = baseSpecsByStepOneType.get(stepOneGarmentType);
+    if (!typeSpecs || typeSpecs.length === 0) return;
 
-    const construction = selection.constructionByGarment[stepOneGarmentType];
-    if (!construction || construction.status === "unresolved") {
-      diagnostics.push({
-        code: "construction_unresolved",
-        garmentKey: parentGarmentKey,
-        detail:
-          construction?.status === "unresolved"
-            ? construction.code
-            : "missing_construction_resolution",
-      });
-    }
-
-    components.components.forEach((component) => {
-      // Order by the Step 1 card so a garment does not move when its length switches.
-      const parentOrder = GARMENT_ORDER.get(stepOneGarmentType) || 0;
-      subjects.push({
-        garmentKey: component.garmentKey,
+    typeSpecs.forEach((spec, specIndex) => {
+      const parentGarmentKey = spec.key;
+      // The key and the stored construction keep the Step 1 card; the subject describes the garment
+      // the order now holds (Step 4 may have switched it to the other length).
+      const parentGarmentType = resolveBasePhysicalGarmentTypeForKey(
+        selection,
         parentGarmentKey,
-        parentGarmentType,
-        garmentType: component.garmentType,
-        garmentGroups: [...component.garmentGroups],
-        demographic: selection.demographic,
-        order: parentOrder + component.order,
-        componentOrder: component.order,
-        lockedSelectionGroups: resolveLockedGroupsForSubject(
-          selection,
-          stepOneGarmentType,
-          component.garmentGroups,
-        ),
-        designStyleContext: unassignedDesignStyleContext(),
+      );
+      const components = resolveCustomDetailPhysicalComponents({
+        parentGarmentKey,
+        garmentType: parentGarmentType,
+      });
+      if (components.status !== "resolved") {
+        diagnostics.push({
+          code:
+            components.code === "unsupported_garment_type"
+              ? "unsupported_physical_garment"
+              : "invalid_physical_component_configuration",
+          garmentKey: parentGarmentKey,
+          detail: components.code,
+        });
+        return;
+      }
+
+      const construction = getBaseConstructionForGarmentKey(
+        selection,
+        parentGarmentKey,
+      );
+      if (!construction || construction.status === "unresolved") {
+        diagnostics.push({
+          code: "construction_unresolved",
+          garmentKey: parentGarmentKey,
+          detail:
+            construction?.status === "unresolved"
+              ? construction.code
+              : "missing_construction_resolution",
+        });
+      }
+
+      components.components.forEach((component) => {
+        // Order by the Step 1 card so a garment does not move when its length switches.
+        const parentOrder = GARMENT_ORDER.get(stepOneGarmentType) || 0;
+        subjects.push({
+          garmentKey: component.garmentKey,
+          parentGarmentKey,
+          parentGarmentType,
+          garmentType: component.garmentType,
+          garmentGroups: [...component.garmentGroups],
+          demographic: selection.demographic,
+          order: parentOrder + specIndex * 10 + component.order,
+          componentOrder: component.order,
+          lockedSelectionGroups: resolveLockedGroupsForSubject(
+            selection,
+            parentGarmentKey,
+            component.garmentGroups,
+          ),
+          designStyleContext: unassignedDesignStyleContext(),
+        });
       });
     });
   });

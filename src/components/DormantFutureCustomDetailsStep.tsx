@@ -280,6 +280,8 @@ export type AdditionalGarmentCustomDetailsRequest = {
 const money = (amount: number): string => `${PRICING_CURRENCY_SYMBOL}${amount.toFixed(2)}`;
 
 const parentTypeFromKey = (garmentKey: string): FabricGarmentType | null => {
+  const baseGarmentType = parseBaseGarmentTypeFromKey(garmentKey);
+  if (baseGarmentType) return baseGarmentType;
   const additional = garmentKey.match(/^additional:([^:]+):\d+$/);
   const repeatedBase = garmentKey.match(/^base:([^:]+):\d+$/);
   const base = garmentKey.match(/^base:([^:]+)$/);

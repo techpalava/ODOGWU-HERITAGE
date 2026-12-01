@@ -38,9 +38,10 @@ import {
 import { normalizeCustomDetailCatalog } from "./catalogHelpers.js";
 import {
   getBaseGarmentConstruction,
+  getStep1BaseGarmentSpecs,
   isAdditionalKeyOfGarmentLengthVariant,
   parseBaseGarmentTypeFromKey,
-  resolveBasePhysicalGarmentType,
+  resolveBasePhysicalGarmentTypeForKey,
 } from "./garmentLengthVariant.js";
 import {
   getPhysicalGarmentOccurrenceGeneration,
@@ -473,9 +474,9 @@ const resolveBaseOccurrencePhysicalShape = (
   if (!stepOneType || stepOneType !== storedType) {
     return { garmentType: storedType, fabricUnits: storedFabricUnits };
   }
-  const garmentType = resolveBasePhysicalGarmentType(
+  const garmentType = resolveBasePhysicalGarmentTypeForKey(
     constructionSelection,
-    stepOneType,
+    garmentKey,
   );
   return garmentType === storedType
     ? { garmentType, fabricUnits: storedFabricUnits }
@@ -513,19 +514,16 @@ const projectSourceBasePhysicalOccurrences = ({
     }));
   }
 
-  return step1GarmentTypeSelection.garmentTypes.map((garmentType) => {
-    const spec = createStyleBaseGarmentSpec(garmentType);
-    return {
-      garmentKey: spec.key,
-      ...resolveBaseOccurrencePhysicalShape(
-        spec.key,
-        garmentType,
-        spec.fabricUnits,
-        constructionSelection,
-      ),
-      sourceRole: "main" as const,
-    };
-  });
+  return getStep1BaseGarmentSpecs(step1GarmentTypeSelection).map((spec) => ({
+    garmentKey: spec.key,
+    ...resolveBaseOccurrencePhysicalShape(
+      spec.key,
+      spec.stepOneGarmentType,
+      spec.fabricUnits,
+      constructionSelection,
+    ),
+    sourceRole: "main" as const,
+  }));
 };
 
 export const validateRawFabricAssignments = ({
@@ -661,10 +659,9 @@ const sortPhysicalOccurrences = (
   effectiveGarmentTypeSelection: GarmentTypeStepSelection,
 ): PhysicalGarmentOccurrence[] => {
   const baseKeyOrder = new Map(
-    effectiveGarmentTypeSelection.garmentTypes.map((garmentType, index) => [
-      createStyleBaseGarmentSpec(garmentType).key,
-      index,
-    ]),
+    getStep1BaseGarmentSpecs(effectiveGarmentTypeSelection).map(
+      (spec, index) => [spec.key, index],
+    ),
   );
   return [...occurrences].sort((left, right) => {
     const leftIsAdditional =

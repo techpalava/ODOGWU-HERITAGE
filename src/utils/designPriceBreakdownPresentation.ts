@@ -1,11 +1,13 @@
-import { getBaseGarmentConstruction } from "./garmentLengthVariant.js";
+import {
+  getBaseGarmentConstruction,
+  getStep1BaseGarmentSpecs,
+} from "./garmentLengthVariant.js";
 import type {
   AdditionalGarmentConstructionStateV1,
   FabricGarmentAssignment,
   GarmentConstructionPricingResolution,
   GarmentTypeStepSelection,
 } from "../types";
-import { createStyleBaseGarmentSpec } from "../config/StyleFabricCapacityConfig";
 import { getStep1GarmentDisplayLabel } from "./garmentConstructionPricing";
 import { reconcileGarmentTypeStepSelection } from "./garmentTypeStepState";
 import type { CustomDetailCatalogInspection } from "./catalogHelpers";
@@ -122,8 +124,8 @@ export const projectCustomerGarmentConstructionBreakdown = ({
   }).selection;
   const priceBreakdown = resolveCustomerDesignPriceBreakdown(pricing);
   const baseGarmentKeys = new Set(
-    reconciledGarmentTypeSelection.garmentTypes.map(
-      (garmentType) => createStyleBaseGarmentSpec(garmentType).key,
+    getStep1BaseGarmentSpecs(reconciledGarmentTypeSelection).map(
+      (spec) => spec.key,
     ),
   );
   const additionalGarmentKeys = new Set([

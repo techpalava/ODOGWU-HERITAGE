@@ -9,18 +9,28 @@ import type {
   GarmentConstructionPricingResolution,
   GarmentTypeStepSelection,
   GuestDesignDraft,
+  Step1GarmentCardPresetId,
 } from "../types.js";
 import { normalizePhysicalGarmentOccurrenceIdentityState } from "./physicalGarmentOccurrenceIdentity.js";
 import {
   CANONICAL_PHYSICAL_GARMENT_TYPES,
+  STEP_1_GARMENT_CARD_PRESETS,
   findStep1CardPresetForResolution,
   getStep1GarmentCardPresetById,
+  getStep1PrimaryPresetIdForGarmentType,
   resolveGarmentConstructionPricing,
   resolveGarmentConstructionPricingForOptionId,
-  type Step1GarmentCardPresetId,
+  resolveStep1GarmentCardPresetId,
 } from "./garmentConstructionPricing.js";
 import { isClothingPriceSelectionGroup } from "./catalogHelpers.js";
-import { getOptionGarmentLength } from "./garmentLengthVariant.js";
+import {
+  getBaseOwnerPresetIdForGarmentType,
+  getOptionGarmentLength,
+  getSelectedStep1PresetIds,
+  getStep1PresetIdForBaseGarmentKey,
+  parseBaseGarmentTypeFromKey,
+  parseBasePresetIdFromKey,
+} from "./garmentLengthVariant.js";
 import { resolveLegacySleeveConstructionOptionId } from "./sleeveConstruction.js";
 
 const CANONICAL_GARMENT_TYPE_SET = new Set<FabricGarmentType>(
@@ -180,24 +190,299 @@ const clonePersistedResolution = (
   return null;
 };
 
+const orderStep1PresetIds = (
+  presetIds: Iterable<Step1GarmentCardPresetId>,
+): Step1GarmentCardPresetId[] => {
+  const selected = new Set(presetIds);
+  const ordered: Step1GarmentCardPresetId[] = [];
+  for (const garmentType of CANONICAL_PHYSICAL_GARMENT_TYPES) {
+    for (const preset of STEP_1_GARMENT_CARD_PRESETS) {
+      if (preset.garmentType === garmentType && selected.has(preset.id)) {
+        ordered.push(preset.id);
+      }
+    }
+  }
+  return ordered;
+};
+
+const parseStrictSelectedPresetIds = (
+  value: unknown,
+):
+  | { readonly ok: true; readonly presetIds: Step1GarmentCardPresetId[] }
+  | { readonly ok: false; readonly reason: string } => {
+  if (!Array.isArray(value)) {
+    return { ok: false, reason: "invalid_selected_preset_ids_type" };
+  }
+  const resolved: Step1GarmentCardPresetId[] = [];
+  for (const entry of value) {
+    if (typeof entry !== "string") {
+      return { ok: false, reason: "invalid_selected_preset_id_element" };
+    }
+    const presetId = resolveStep1GarmentCardPresetId(entry);
+    if (!presetId) {
+      return { ok: false, reason: `unknown_selected_preset_id:${entry}` };
+    }
+    resolved.push(presetId);
+  }
+  return { ok: true, presetIds: orderStep1PresetIds(resolved) };
+};
+
+const parseStrictConstructionByPresetId = (
+  value: unknown,
+):
+  | {
+      readonly ok: true;
+      readonly constructionByPresetId: Partial<
+        Record<Step1GarmentCardPresetId, GarmentConstructionPricingResolution>
+      >;
+    }
+  | { readonly ok: false; readonly reason: string } => {
+  if (!isRecord(value)) {
+    return { ok: false, reason: "invalid_construction_by_preset_id_type" };
+  }
+  const constructionByPresetId: Partial<
+    Record<Step1GarmentCardPresetId, GarmentConstructionPricingResolution>
+  > = {};
+  for (const [rawKey, rawResolution] of Object.entries(value)) {
+    if (rawResolution === undefined) continue;
+    const presetId = resolveStep1GarmentCardPresetId(rawKey);
+    if (!presetId) {
+      return { ok: false, reason: `unknown_construction_preset_id:${rawKey}` };
+    }
+    const preset = getStep1GarmentCardPresetById(presetId);
+    if (!preset) {
+      return { ok: false, reason: `unknown_construction_preset_id:${rawKey}` };
+    }
+    const cloned = clonePersistedResolution(rawResolution, preset.garmentType);
+    if (!cloned) {
+      return {
+        ok: false,
+        reason: `invalid_construction_by_preset_id_entry:${rawKey}`,
+      };
+    }
+    constructionByPresetId[presetId] = cloned;
+  }
+  return { ok: true, constructionByPresetId };
+};
+
+const parseStrictBasePresetByGarment = (
+  value: unknown,
+):
+  | {
+      readonly ok: true;
+      readonly basePresetByGarment: Partial<
+        Record<CanonicalPhysicalGarmentType, Step1GarmentCardPresetId>
+      >;
+    }
+  | { readonly ok: false; readonly reason: string } => {
+  if (!isRecord(value)) {
+    return { ok: false, reason: "invalid_base_preset_by_garment_type" };
+  }
+  const basePresetByGarment: Partial<
+    Record<CanonicalPhysicalGarmentType, Step1GarmentCardPresetId>
+  > = {};
+  for (const [rawGarmentType, rawPresetId] of Object.entries(value)) {
+    if (rawPresetId === undefined) continue;
+    if (!CANONICAL_GARMENT_TYPE_SET.has(rawGarmentType as FabricGarmentType)) {
+      return {
+        ok: false,
+        reason: `unknown_base_preset_garment_type:${rawGarmentType}`,
+      };
+    }
+    if (typeof rawPresetId !== "string") {
+      return {
+        ok: false,
+        reason: `invalid_base_preset_value:${rawGarmentType}`,
+      };
+    }
+    const preset = getStep1GarmentCardPresetById(rawPresetId);
+    if (!preset || preset.garmentType !== rawGarmentType) {
+      return {
+        ok: false,
+        reason: `mismatched_base_preset:${rawGarmentType}:${rawPresetId}`,
+      };
+    }
+    basePresetByGarment[rawGarmentType as CanonicalPhysicalGarmentType] =
+      preset.id;
+  }
+  return { ok: true, basePresetByGarment };
+};
+
+const pruneBasePresetByGarment = (
+  basePresetByGarment:
+    | Partial<Record<CanonicalPhysicalGarmentType, Step1GarmentCardPresetId>>
+    | undefined,
+  selectedPresetIds: readonly Step1GarmentCardPresetId[],
+):
+  | Partial<Record<CanonicalPhysicalGarmentType, Step1GarmentCardPresetId>>
+  | undefined => {
+  if (!basePresetByGarment) return undefined;
+  const activeGarmentTypes = new Set<CanonicalPhysicalGarmentType>();
+  for (const presetId of selectedPresetIds) {
+    const preset = getStep1GarmentCardPresetById(presetId);
+    if (preset) activeGarmentTypes.add(preset.garmentType);
+  }
+  const pruned: Partial<
+    Record<CanonicalPhysicalGarmentType, Step1GarmentCardPresetId>
+  > = {};
+  let hasEntries = false;
+  for (const garmentType of CANONICAL_PHYSICAL_GARMENT_TYPES) {
+    if (!activeGarmentTypes.has(garmentType)) continue;
+    const owner = basePresetByGarment[garmentType];
+    if (!owner) continue;
+    const primary = getStep1PrimaryPresetIdForGarmentType(garmentType);
+    if (owner !== primary) {
+      pruned[garmentType] = owner;
+      hasEntries = true;
+    }
+  }
+  return hasEntries ? pruned : undefined;
+};
+
+const deriveGarmentTypesFromPresetIds = (
+  presetIds: readonly Step1GarmentCardPresetId[],
+  extraGarmentTypes: readonly CanonicalPhysicalGarmentType[] = [],
+): CanonicalPhysicalGarmentType[] => {
+  const active = new Set<CanonicalPhysicalGarmentType>();
+  for (const presetId of presetIds) {
+    const preset = getStep1GarmentCardPresetById(presetId);
+    if (preset) active.add(preset.garmentType);
+  }
+  for (const extra of extraGarmentTypes) {
+    if (getStep1PrimaryPresetIdForGarmentType(extra) === null) {
+      active.add(extra);
+    }
+  }
+  return CANONICAL_PHYSICAL_GARMENT_TYPES.filter((garmentType) =>
+    active.has(garmentType),
+  );
+};
+
+const projectConstructionByGarment = ({
+  garmentTypes,
+  selectedPresetIds,
+  constructionByPresetId,
+  basePresetByGarment,
+  fallbackConstructionByGarment,
+}: {
+  garmentTypes: readonly CanonicalPhysicalGarmentType[];
+  selectedPresetIds: readonly Step1GarmentCardPresetId[];
+  constructionByPresetId: Partial<
+    Record<Step1GarmentCardPresetId, GarmentConstructionPricingResolution>
+  >;
+  basePresetByGarment?: Partial<
+    Record<CanonicalPhysicalGarmentType, Step1GarmentCardPresetId>
+  >;
+  fallbackConstructionByGarment?: Partial<
+    Record<CanonicalPhysicalGarmentType, GarmentConstructionPricingResolution>
+  >;
+}): GarmentTypeStepSelection["constructionByGarment"] => {
+  const constructionByGarment: GarmentTypeStepSelection["constructionByGarment"] = {};
+  for (const garmentType of garmentTypes) {
+    const typePresets = selectedPresetIds.filter(
+      (presetId) =>
+        getStep1GarmentCardPresetById(presetId)?.garmentType === garmentType,
+    );
+    if (typePresets.length > 0) {
+      const baseOwner = getBaseOwnerPresetIdForGarmentType(
+        { basePresetByGarment },
+        garmentType,
+      );
+      const preferredPresetId =
+        baseOwner && typePresets.includes(baseOwner) ? baseOwner : typePresets[0];
+      const resolution = constructionByPresetId[preferredPresetId];
+      if (resolution) {
+        constructionByGarment[garmentType] = resolution;
+      }
+      continue;
+    }
+    const fallback = fallbackConstructionByGarment?.[garmentType];
+    if (fallback) {
+      constructionByGarment[garmentType] = fallback;
+    }
+  }
+  return constructionByGarment;
+};
+
+export type PersistedGarmentTypeStepSelectionInspection =
+  | { readonly status: "absent" }
+  | { readonly status: "valid" }
+  | { readonly status: "malformed"; readonly reason: string };
+
+/**
+ * Three-way persistence inspection (absent vs valid vs malformed) for
+ * `GarmentTypeStepSelection` multi-sleeve fields.
+ */
+export const inspectPersistedGarmentTypeStepSelection = (
+  value: unknown,
+): PersistedGarmentTypeStepSelectionInspection => {
+  if (value === undefined || value === null) {
+    return { status: "absent" };
+  }
+  if (!isRecord(value)) {
+    return {
+      status: "malformed",
+      reason: "invalid_garment_type_selection_shape",
+    };
+  }
+  if (value.selectedPresetIds !== undefined) {
+    const parsedPresets = parseStrictSelectedPresetIds(value.selectedPresetIds);
+    if ("reason" in parsedPresets) {
+      return { status: "malformed", reason: parsedPresets.reason };
+    }
+  }
+  if (value.constructionByPresetId !== undefined) {
+    const parsedConstructions = parseStrictConstructionByPresetId(
+      value.constructionByPresetId,
+    );
+    if ("reason" in parsedConstructions) {
+      return { status: "malformed", reason: parsedConstructions.reason };
+    }
+    if (
+      value.selectedPresetIds === undefined &&
+      Object.keys(parsedConstructions.constructionByPresetId).length > 0
+    ) {
+      return {
+        status: "malformed",
+        reason: "construction_by_preset_id_without_selected_preset_ids",
+      };
+    }
+  }
+  if (value.basePresetByGarment !== undefined) {
+    const parsedBasePresets = parseStrictBasePresetByGarment(
+      value.basePresetByGarment,
+    );
+    if ("reason" in parsedBasePresets) {
+      return { status: "malformed", reason: parsedBasePresets.reason };
+    }
+  }
+  return { status: "valid" };
+};
+
+export const validateGarmentTypeStepSelectionForStorage = (
+  draft: unknown,
+):
+  | { readonly status: "valid" }
+  | { readonly status: "invalid"; readonly reason: string } => {
+  if (!isRecord(draft) || draft.garmentTypeSelection === undefined) {
+    return { status: "valid" };
+  }
+  const inspected = inspectPersistedGarmentTypeStepSelection(
+    draft.garmentTypeSelection,
+  );
+  if (inspected.status === "malformed") {
+    return {
+      status: "invalid",
+      reason: `malformed_garment_type_selection:${inspected.reason}`,
+    };
+  }
+  return { status: "valid" };
+};
+
 export const normalizePersistedGarmentTypeStepSelection = (
   value: unknown,
 ): GarmentTypeStepSelection => {
   const candidate = isRecord(value) ? value : {};
-  const garmentTypes = normalizeGarmentTypes(candidate.garmentTypes);
-  const persistedConstruction = isRecord(candidate.constructionByGarment)
-    ? candidate.constructionByGarment
-    : {};
-  const constructionByGarment: GarmentTypeStepSelection["constructionByGarment"] = {};
-
-  garmentTypes.forEach((garmentType) => {
-    const resolution = clonePersistedResolution(
-      persistedConstruction[garmentType],
-      garmentType,
-    );
-    if (resolution) constructionByGarment[garmentType] = resolution;
-  });
-
   const versionedDemographics = normalizeVersionedDemographics(
     candidate.audienceSelection,
   );
@@ -213,8 +498,154 @@ export const normalizePersistedGarmentTypeStepSelection = (
       candidate.physicalOccurrenceIdentityState,
     );
 
+  const hasPresetFields =
+    candidate.selectedPresetIds !== undefined ||
+    candidate.constructionByPresetId !== undefined ||
+    candidate.basePresetByGarment !== undefined;
+
+  if (!hasPresetFields) {
+    const garmentTypes = normalizeGarmentTypes(candidate.garmentTypes);
+    const persistedConstruction = isRecord(candidate.constructionByGarment)
+      ? candidate.constructionByGarment
+      : {};
+    const constructionByGarment: GarmentTypeStepSelection["constructionByGarment"] = {};
+
+    garmentTypes.forEach((garmentType) => {
+      const resolution = clonePersistedResolution(
+        persistedConstruction[garmentType],
+        garmentType,
+      );
+      if (resolution) constructionByGarment[garmentType] = resolution;
+    });
+
+    return {
+      garmentTypes,
+      audienceSelection: {
+        schemaVersion: GARMENT_TYPE_AUDIENCE_SCHEMA_VERSION,
+        demographics,
+      },
+      ...(physicalOccurrenceIdentityState
+        ? { physicalOccurrenceIdentityState }
+        : {}),
+      demographic: getGarmentTypeCompatibilityDemographic(demographics),
+      constructionByGarment,
+    };
+  }
+
+  const inspection = inspectPersistedGarmentTypeStepSelection(candidate);
+  if (inspection.status === "malformed") {
+    // Fail closed: malformed preset state must never guess from legacy garmentTypes.
+    return {
+      garmentTypes: [],
+      selectedPresetIds: [],
+      constructionByPresetId: {},
+      audienceSelection: {
+        schemaVersion: GARMENT_TYPE_AUDIENCE_SCHEMA_VERSION,
+        demographics,
+      },
+      ...(physicalOccurrenceIdentityState
+        ? { physicalOccurrenceIdentityState }
+        : {}),
+      demographic: getGarmentTypeCompatibilityDemographic(demographics),
+      constructionByGarment: {},
+    };
+  }
+
+  if (candidate.selectedPresetIds === undefined) {
+    // Only empty `constructionByPresetId: {}` or valid `basePresetByGarment` was present without `selectedPresetIds`.
+    const garmentTypes = normalizeGarmentTypes(candidate.garmentTypes);
+    const persistedConstruction = isRecord(candidate.constructionByGarment)
+      ? candidate.constructionByGarment
+      : {};
+    const constructionByGarment: GarmentTypeStepSelection["constructionByGarment"] = {};
+    garmentTypes.forEach((garmentType) => {
+      const resolution = clonePersistedResolution(
+        persistedConstruction[garmentType],
+        garmentType,
+      );
+      if (resolution) constructionByGarment[garmentType] = resolution;
+    });
+    return {
+      garmentTypes,
+      audienceSelection: {
+        schemaVersion: GARMENT_TYPE_AUDIENCE_SCHEMA_VERSION,
+        demographics,
+      },
+      ...(physicalOccurrenceIdentityState
+        ? { physicalOccurrenceIdentityState }
+        : {}),
+      demographic: getGarmentTypeCompatibilityDemographic(demographics),
+      constructionByGarment,
+    };
+  }
+
+  const parsedPresets = parseStrictSelectedPresetIds(candidate.selectedPresetIds);
+  const selectedPresetIds = parsedPresets.ok ? parsedPresets.presetIds : [];
+  const parsedConstructions =
+    candidate.constructionByPresetId !== undefined
+      ? parseStrictConstructionByPresetId(candidate.constructionByPresetId)
+      : { ok: true as const, constructionByPresetId: {} };
+  const parsedBasePresets =
+    candidate.basePresetByGarment !== undefined
+      ? parseStrictBasePresetByGarment(candidate.basePresetByGarment)
+      : { ok: true as const, basePresetByGarment: undefined };
+
+  const legacyGarmentTypes = normalizeGarmentTypes(candidate.garmentTypes);
+  const garmentTypes = deriveGarmentTypesFromPresetIds(
+    selectedPresetIds,
+    legacyGarmentTypes,
+  );
+  const persistedConstruction = isRecord(candidate.constructionByGarment)
+    ? candidate.constructionByGarment
+    : {};
+  const fallbackConstructionByGarment: GarmentTypeStepSelection["constructionByGarment"] = {};
+  garmentTypes.forEach((garmentType) => {
+    const resolution = clonePersistedResolution(
+      persistedConstruction[garmentType],
+      garmentType,
+    );
+    if (resolution) fallbackConstructionByGarment[garmentType] = resolution;
+  });
+
+  const constructionByPresetId: Partial<
+    Record<Step1GarmentCardPresetId, GarmentConstructionPricingResolution>
+  > = {};
+  for (const presetId of selectedPresetIds) {
+    const preset = getStep1GarmentCardPresetById(presetId);
+    if (!preset) continue;
+    const explicit = parsedConstructions.ok
+      ? parsedConstructions.constructionByPresetId[presetId]
+      : undefined;
+    if (explicit) {
+      constructionByPresetId[presetId] = explicit;
+      continue;
+    }
+    const legacy = fallbackConstructionByGarment[preset.garmentType];
+    if (
+      legacy &&
+      findStep1CardPresetForResolution(preset.garmentType, legacy)?.id === presetId
+    ) {
+      constructionByPresetId[presetId] = legacy;
+    }
+  }
+
+  const basePresetByGarment = pruneBasePresetByGarment(
+    parsedBasePresets.ok ? parsedBasePresets.basePresetByGarment : undefined,
+    selectedPresetIds,
+  );
+  const constructionByGarment = projectConstructionByGarment({
+    garmentTypes,
+    selectedPresetIds,
+    constructionByPresetId,
+    basePresetByGarment,
+    fallbackConstructionByGarment,
+  });
+
   return {
     garmentTypes,
+    selectedPresetIds,
+    constructionByPresetId,
+    ...(basePresetByGarment ? { basePresetByGarment } : {}),
     audienceSelection: {
       schemaVersion: GARMENT_TYPE_AUDIENCE_SCHEMA_VERSION,
       demographics,
@@ -313,6 +744,7 @@ export const reconcileGarmentConstructionResolution = (
 
 export interface GarmentTypeStepPriceChange {
   garmentType: CanonicalPhysicalGarmentType;
+  presetId?: Step1GarmentCardPresetId;
   previousTotalPriceCents: number;
   currentTotalPriceCents: number;
 }
@@ -325,6 +757,8 @@ export interface GarmentTypeStepReconciliationResult {
 
 export interface ReconcileGarmentTypeStepSelectionInput {
   selectedGarmentTypes?: unknown;
+  selectedPresetIds?: unknown;
+  basePresetByGarment?: GarmentTypeStepSelection["basePresetByGarment"];
   selectedDemographics?: unknown;
   selectedDemographic?: unknown;
   normalizedCustomDetailCatalog: readonly CustomDetailOption[];
@@ -333,16 +767,14 @@ export interface ReconcileGarmentTypeStepSelectionInput {
 
 export const reconcileGarmentTypeStepSelection = ({
   selectedGarmentTypes,
+  selectedPresetIds,
+  basePresetByGarment: explicitBasePresetByGarment,
   selectedDemographics,
   selectedDemographic,
   normalizedCustomDetailCatalog,
   persistedSelection,
 }: ReconcileGarmentTypeStepSelectionInput): GarmentTypeStepReconciliationResult => {
   const previous = normalizePersistedGarmentTypeStepSelection(persistedSelection);
-  const garmentTypes =
-    selectedGarmentTypes === undefined
-      ? previous.garmentTypes
-      : normalizeGarmentTypes(selectedGarmentTypes);
   const demographics =
     selectedDemographics !== undefined
       ? normalizeVersionedDemographics({
@@ -356,9 +788,179 @@ export const reconcileGarmentTypeStepSelection = ({
           })()
         : getGarmentTypeSelectedDemographics(previous);
   const demographic = getGarmentTypeCompatibilityDemographic(demographics);
-  const constructionByGarment: GarmentTypeStepSelection["constructionByGarment"] = {};
   const priceChanges: GarmentTypeStepPriceChange[] = [];
   const unresolvedGarmentTypes: CanonicalPhysicalGarmentType[] = [];
+
+  const isPresetMode =
+    selectedPresetIds !== undefined || previous.selectedPresetIds !== undefined;
+
+  if (isPresetMode) {
+    let nextPresetIds: Step1GarmentCardPresetId[];
+    let extraNonPresetGarmentTypes: CanonicalPhysicalGarmentType[] =
+      previous.garmentTypes.filter(
+        (garmentType) =>
+          getStep1PrimaryPresetIdForGarmentType(garmentType) === null,
+      );
+
+    if (selectedPresetIds !== undefined) {
+      const parsed = parseStrictSelectedPresetIds(selectedPresetIds);
+      nextPresetIds = parsed.ok ? parsed.presetIds : [];
+      if (!parsed.ok) {
+        extraNonPresetGarmentTypes = [];
+      }
+    } else if (selectedGarmentTypes !== undefined) {
+      const requestedTypes = normalizeGarmentTypes(selectedGarmentTypes);
+      const requestedTypeSet = new Set(requestedTypes);
+      const keptPresets = (previous.selectedPresetIds ?? []).filter((presetId) => {
+        const preset = getStep1GarmentCardPresetById(presetId);
+        return Boolean(preset && requestedTypeSet.has(preset.garmentType));
+      });
+      const coveredTypes = new Set<CanonicalPhysicalGarmentType>();
+      for (const presetId of keptPresets) {
+        const gt = getStep1GarmentCardPresetById(presetId)?.garmentType;
+        if (gt) coveredTypes.add(gt);
+      }
+      const addedPresets = requestedTypes
+        .filter((garmentType) => !coveredTypes.has(garmentType))
+        .map((garmentType) => getStep1PrimaryPresetIdForGarmentType(garmentType))
+        .filter((presetId): presetId is Step1GarmentCardPresetId =>
+          Boolean(presetId),
+        );
+      nextPresetIds = orderStep1PresetIds([...keptPresets, ...addedPresets]);
+      extraNonPresetGarmentTypes = requestedTypes.filter(
+        (garmentType) =>
+          getStep1PrimaryPresetIdForGarmentType(garmentType) === null,
+      );
+    } else {
+      nextPresetIds = [...(previous.selectedPresetIds ?? [])];
+    }
+
+    const garmentTypes = deriveGarmentTypesFromPresetIds(
+      nextPresetIds,
+      extraNonPresetGarmentTypes,
+    );
+    const nextBasePresetByGarment = pruneBasePresetByGarment(
+      explicitBasePresetByGarment !== undefined
+        ? explicitBasePresetByGarment
+        : previous.basePresetByGarment,
+      nextPresetIds,
+    );
+    const constructionByPresetId: Partial<
+      Record<Step1GarmentCardPresetId, GarmentConstructionPricingResolution>
+    > = {};
+
+    for (const presetId of nextPresetIds) {
+      const preset = getStep1GarmentCardPresetById(presetId);
+      if (!preset) continue;
+      const canonicalPresetDefault =
+        resolveGarmentConstructionPricingForOptionId(
+          preset.garmentType,
+          preset.optionId,
+          normalizedCustomDetailCatalog,
+        );
+      const saved = previous.constructionByPresetId?.[presetId];
+      const current =
+        reconcileGarmentConstructionResolution(
+          saved,
+          canonicalPresetDefault,
+          normalizedCustomDetailCatalog,
+          { allowLengthSwitch: true },
+        ) || canonicalPresetDefault;
+      constructionByPresetId[presetId] = current;
+
+      if (
+        current.status === "unresolved" &&
+        !unresolvedGarmentTypes.includes(preset.garmentType)
+      ) {
+        unresolvedGarmentTypes.push(preset.garmentType);
+      }
+      if (
+        saved?.status === "resolved" &&
+        current.status === "resolved" &&
+        saved.totalPriceCents !== current.totalPriceCents
+      ) {
+        priceChanges.push({
+          garmentType: preset.garmentType,
+          presetId,
+          previousTotalPriceCents: saved.totalPriceCents,
+          currentTotalPriceCents: current.totalPriceCents,
+        });
+      }
+    }
+
+    const fallbackConstructionByGarment: GarmentTypeStepSelection["constructionByGarment"] = {};
+    for (const garmentType of extraNonPresetGarmentTypes) {
+      const canonicalDefault = resolveGarmentConstructionPricing(
+        garmentType,
+        normalizedCustomDetailCatalog,
+      );
+      const saved = previous.constructionByGarment[garmentType];
+      const current =
+        reconcileGarmentConstructionResolution(
+          saved,
+          canonicalDefault,
+          normalizedCustomDetailCatalog,
+          { allowLengthSwitch: true },
+        ) || canonicalDefault;
+      fallbackConstructionByGarment[garmentType] = current;
+      if (
+        current.status === "unresolved" &&
+        !unresolvedGarmentTypes.includes(garmentType)
+      ) {
+        unresolvedGarmentTypes.push(garmentType);
+      }
+      if (
+        saved?.status === "resolved" &&
+        current.status === "resolved" &&
+        saved.totalPriceCents !== current.totalPriceCents
+      ) {
+        priceChanges.push({
+          garmentType,
+          previousTotalPriceCents: saved.totalPriceCents,
+          currentTotalPriceCents: current.totalPriceCents,
+        });
+      }
+    }
+
+    const constructionByGarment = projectConstructionByGarment({
+      garmentTypes,
+      selectedPresetIds: nextPresetIds,
+      constructionByPresetId,
+      basePresetByGarment: nextBasePresetByGarment,
+      fallbackConstructionByGarment,
+    });
+
+    return {
+      selection: {
+        garmentTypes,
+        selectedPresetIds: nextPresetIds,
+        constructionByPresetId,
+        ...(nextBasePresetByGarment
+          ? { basePresetByGarment: nextBasePresetByGarment }
+          : {}),
+        audienceSelection: {
+          schemaVersion: GARMENT_TYPE_AUDIENCE_SCHEMA_VERSION,
+          demographics,
+        },
+        ...(previous.physicalOccurrenceIdentityState
+          ? {
+              physicalOccurrenceIdentityState:
+                previous.physicalOccurrenceIdentityState,
+            }
+          : {}),
+        demographic,
+        constructionByGarment,
+      },
+      priceChanges,
+      unresolvedGarmentTypes,
+    };
+  }
+
+  const garmentTypes =
+    selectedGarmentTypes === undefined
+      ? previous.garmentTypes
+      : normalizeGarmentTypes(selectedGarmentTypes);
+  const constructionByGarment: GarmentTypeStepSelection["constructionByGarment"] = {};
 
   garmentTypes.forEach((garmentType) => {
     const canonicalDefault = resolveGarmentConstructionPricing(
@@ -503,6 +1105,14 @@ export const reconcileGuestDesignDraftGarmentTypeSelection = <
   normalizedCustomDetailCatalog?: readonly CustomDetailOption[],
 ): T => {
   if (draft.garmentTypeSelection === undefined) return draft;
+  // Preserve malformed preset state untouched so storage/load validators fail
+  // closed instead of silently converting corrupt state into an empty draft.
+  if (
+    inspectPersistedGarmentTypeStepSelection(draft.garmentTypeSelection)
+      .status === "malformed"
+  ) {
+    return draft;
+  }
   const normalized = normalizePersistedGarmentTypeStepSelection(
     draft.garmentTypeSelection,
   );
@@ -519,6 +1129,10 @@ export const reconcileGuestDesignDraftGarmentTypeSelection = <
 
 export interface GarmentTypeStepControlledState {
   selectedGarmentTypes: CanonicalPhysicalGarmentType[];
+  selectedPresetIds: Step1GarmentCardPresetId[];
+  constructionByPresetId: Partial<
+    Record<Step1GarmentCardPresetId, GarmentConstructionPricingResolution>
+  >;
   selectedDemographics: CustomDetailDemographic[];
   selectedDemographic: CustomDetailDemographic | null;
   constructionDefaults: GarmentConstructionPricingResolution[];
@@ -526,15 +1140,54 @@ export interface GarmentTypeStepControlledState {
 
 export const getGarmentTypeStepControlledState = (
   selection: GarmentTypeStepSelection,
-): GarmentTypeStepControlledState => ({
-  selectedGarmentTypes: [...selection.garmentTypes],
-  selectedDemographics: getGarmentTypeSelectedDemographics(selection),
-  selectedDemographic: selection.demographic,
-  constructionDefaults: selection.garmentTypes.flatMap((garmentType) => {
-    const resolution = selection.constructionByGarment[garmentType];
-    return resolution ? [resolution] : [];
-  }),
-});
+): GarmentTypeStepControlledState => {
+  const selectedPresetIds = getSelectedStep1PresetIds(selection);
+  const constructionByPresetId: Partial<
+    Record<Step1GarmentCardPresetId, GarmentConstructionPricingResolution>
+  > = {};
+  for (const presetId of selectedPresetIds) {
+    const preset = getStep1GarmentCardPresetById(presetId);
+    if (!preset) continue;
+    const resolution =
+      selection.constructionByPresetId?.[presetId] ??
+      (selection.selectedPresetIds === undefined
+        ? selection.constructionByGarment[preset.garmentType]
+        : undefined);
+    if (resolution) {
+      constructionByPresetId[presetId] = resolution;
+    }
+  }
+  const constructionDefaults: GarmentConstructionPricingResolution[] =
+    selection.selectedPresetIds !== undefined
+      ? [
+          ...selectedPresetIds.flatMap((presetId) => {
+            const resolution = constructionByPresetId[presetId];
+            return resolution ? [resolution] : [];
+          }),
+          ...selection.garmentTypes
+            .filter(
+              (garmentType) =>
+                getStep1PrimaryPresetIdForGarmentType(garmentType) === null,
+            )
+            .flatMap((garmentType) => {
+              const resolution = selection.constructionByGarment[garmentType];
+              return resolution ? [resolution] : [];
+            }),
+        ]
+      : selection.garmentTypes.flatMap((garmentType) => {
+          const resolution = selection.constructionByGarment[garmentType];
+          return resolution ? [resolution] : [];
+        });
+
+  return {
+    selectedGarmentTypes: [...selection.garmentTypes],
+    selectedPresetIds,
+    constructionByPresetId,
+    selectedDemographics: getGarmentTypeSelectedDemographics(selection),
+    selectedDemographic: selection.demographic,
+    constructionDefaults,
+  };
+};
 
 export type GarmentTypeStepSelectionAction =
   | { type: "set_garment_types"; garmentTypes: unknown }
@@ -542,11 +1195,62 @@ export type GarmentTypeStepSelectionAction =
   | { type: "set_demographics"; demographics: unknown }
   | { type: "set_demographic"; demographic: unknown };
 
+const hydrateCurrentPresetState = (
+  normalized: GarmentTypeStepSelection,
+): {
+  presetIds: Step1GarmentCardPresetId[];
+  constructionByPresetId: Partial<
+    Record<Step1GarmentCardPresetId, GarmentConstructionPricingResolution>
+  >;
+  basePresetByGarment: Partial<
+    Record<CanonicalPhysicalGarmentType, Step1GarmentCardPresetId>
+  >;
+} => {
+  if (normalized.selectedPresetIds !== undefined) {
+    return {
+      presetIds: [...normalized.selectedPresetIds],
+      constructionByPresetId: { ...(normalized.constructionByPresetId ?? {}) },
+      basePresetByGarment: { ...(normalized.basePresetByGarment ?? {}) },
+    };
+  }
+  const presetIds: Step1GarmentCardPresetId[] = [];
+  const constructionByPresetId: Partial<
+    Record<Step1GarmentCardPresetId, GarmentConstructionPricingResolution>
+  > = {};
+  const basePresetByGarment: Partial<
+    Record<CanonicalPhysicalGarmentType, Step1GarmentCardPresetId>
+  > = {};
+  for (const garmentType of normalized.garmentTypes) {
+    const legacyResolution = normalized.constructionByGarment[garmentType];
+    const preset = findStep1CardPresetForResolution(
+      garmentType,
+      legacyResolution,
+    );
+    if (!preset) continue;
+    presetIds.push(preset.id);
+    if (legacyResolution) {
+      constructionByPresetId[preset.id] = legacyResolution;
+    }
+    const primary = getStep1PrimaryPresetIdForGarmentType(garmentType);
+    if (primary && preset.id !== primary) {
+      // Preserve `base:<garmentType>` ownership for the existing legacy sleeve so
+      // adding a sibling sleeve later never mutates its occurrence key.
+      basePresetByGarment[garmentType] = preset.id;
+    }
+  }
+  return {
+    presetIds: orderStep1PresetIds(presetIds),
+    constructionByPresetId,
+    basePresetByGarment,
+  };
+};
+
 /**
- * Applies a Step 1 17-card preset click with one-variant-per-garmentType semantics:
- * - Unselected garmentType: selects the garmentType and writes the card's exact construction.
- * - Selected sibling card: keeps garmentTypes deduplicated and replaces constructionByGarment[garmentType].
- * - Already-active card: deselects garmentType cleanly.
+ * Applies a Step 1 17-card preset click with additive independent-preset semantics:
+ * - Unselected preset: adds it to `selectedPresetIds` and resolves its exact construction
+ *   without removing sibling sleeve variants of the same garment type.
+ * - Already-selected preset: removes ONLY that preset while preserving sibling presets
+ *   and their occurrence keys (`base:preset:<presetId>`).
  */
 export const selectStep1GarmentCardPreset = ({
   currentSelection,
@@ -566,54 +1270,226 @@ export const selectStep1GarmentCardPreset = ({
     });
   }
 
-  const isTypeSelected = normalized.garmentTypes.includes(preset.garmentType);
-  const activePreset = isTypeSelected
-    ? findStep1CardPresetForResolution(
-        preset.garmentType,
-        normalized.constructionByGarment[preset.garmentType],
-      )
-    : null;
+  const hydrated = hydrateCurrentPresetState(normalized);
+  const alreadySelected = hydrated.presetIds.includes(preset.id);
 
-  if (isTypeSelected && activePreset?.id === preset.id) {
-    const nextGarmentTypes = normalized.garmentTypes.filter(
-      (garmentType) => garmentType !== preset.garmentType,
+  if (alreadySelected) {
+    const nextPresetIds = hydrated.presetIds.filter((id) => id !== preset.id);
+    const { [preset.id]: _removed, ...remainingConstructionByPresetId } =
+      hydrated.constructionByPresetId;
+    const nextBasePresetByGarment = pruneBasePresetByGarment(
+      hydrated.basePresetByGarment,
+      nextPresetIds,
     );
-    const { [preset.garmentType]: _removed, ...remainingConstruction } =
-      normalized.constructionByGarment;
     return reconcileGarmentTypeStepSelection({
       persistedSelection: {
         ...normalized,
-        constructionByGarment: remainingConstruction,
+        selectedPresetIds: nextPresetIds,
+        constructionByPresetId: remainingConstructionByPresetId,
+        ...(nextBasePresetByGarment
+          ? { basePresetByGarment: nextBasePresetByGarment }
+          : { basePresetByGarment: undefined }),
       },
-      selectedGarmentTypes: nextGarmentTypes,
+      selectedPresetIds: nextPresetIds,
+      basePresetByGarment: nextBasePresetByGarment,
       normalizedCustomDetailCatalog,
     });
   }
 
-  const nextGarmentTypes = isTypeSelected
-    ? normalized.garmentTypes
-    : CANONICAL_PHYSICAL_GARMENT_TYPES.filter(
-        (garmentType) =>
-          garmentType === preset.garmentType ||
-          normalized.garmentTypes.includes(garmentType),
-      );
+  const hasExistingPresetForType = hydrated.presetIds.some(
+    (id) => getStep1GarmentCardPresetById(id)?.garmentType === preset.garmentType,
+  );
+  const nextBasePresetByGarment: Partial<
+    Record<CanonicalPhysicalGarmentType, Step1GarmentCardPresetId>
+  > = { ...hydrated.basePresetByGarment };
+  if (!hasExistingPresetForType) {
+    const primary = getStep1PrimaryPresetIdForGarmentType(preset.garmentType);
+    if (primary && preset.id !== primary) {
+      nextBasePresetByGarment[preset.garmentType] = preset.id;
+    } else {
+      delete nextBasePresetByGarment[preset.garmentType];
+    }
+  }
+
+  const nextPresetIds = orderStep1PresetIds([...hydrated.presetIds, preset.id]);
   const nextPresetResolution = resolveGarmentConstructionPricingForOptionId(
     preset.garmentType,
     preset.optionId,
     normalizedCustomDetailCatalog,
   );
+  const nextConstructionByPresetId: Partial<
+    Record<Step1GarmentCardPresetId, GarmentConstructionPricingResolution>
+  > = {
+    ...hydrated.constructionByPresetId,
+    [preset.id]: nextPresetResolution,
+  };
+  const prunedBasePresetByGarment = pruneBasePresetByGarment(
+    nextBasePresetByGarment,
+    nextPresetIds,
+  );
+
   return reconcileGarmentTypeStepSelection({
     persistedSelection: {
       ...normalized,
-      garmentTypes: nextGarmentTypes,
-      constructionByGarment: {
-        ...normalized.constructionByGarment,
-        [preset.garmentType]: nextPresetResolution,
-      },
+      selectedPresetIds: nextPresetIds,
+      constructionByPresetId: nextConstructionByPresetId,
+      ...(prunedBasePresetByGarment
+        ? { basePresetByGarment: prunedBasePresetByGarment }
+        : { basePresetByGarment: undefined }),
     },
-    selectedGarmentTypes: nextGarmentTypes,
+    selectedPresetIds: nextPresetIds,
+    basePresetByGarment: prunedBasePresetByGarment,
     normalizedCustomDetailCatalog,
   });
+};
+
+/**
+ * Updates construction resolution for a single Step 1 base occurrence key
+ * (`base:<garmentType>` or `base:preset:<presetId>`) without overwriting
+ * sibling sleeve variants of the same garment type.
+ */
+export const updateStep1BaseConstructionForGarmentKey = ({
+  currentSelection,
+  garmentKey,
+  resolution,
+  normalizedCustomDetailCatalog,
+}: {
+  currentSelection: GarmentTypeStepSelection;
+  garmentKey: string;
+  resolution: GarmentConstructionPricingResolution;
+  normalizedCustomDetailCatalog: readonly CustomDetailOption[];
+}): GarmentTypeStepReconciliationResult => {
+  const normalized = normalizePersistedGarmentTypeStepSelection(currentSelection);
+  if (normalized.selectedPresetIds !== undefined) {
+    const presetId =
+      parseBasePresetIdFromKey(garmentKey) ??
+      getStep1PresetIdForBaseGarmentKey(normalized, garmentKey);
+    if (presetId && normalized.selectedPresetIds.includes(presetId)) {
+      const nextConstructionByPresetId: Partial<
+        Record<Step1GarmentCardPresetId, GarmentConstructionPricingResolution>
+      > = {
+        ...(normalized.constructionByPresetId ?? {}),
+        [presetId]: resolution,
+      };
+      return reconcileGarmentTypeStepSelection({
+        persistedSelection: {
+          ...normalized,
+          constructionByPresetId: nextConstructionByPresetId,
+        },
+        selectedPresetIds: normalized.selectedPresetIds,
+        basePresetByGarment: normalized.basePresetByGarment,
+        normalizedCustomDetailCatalog,
+      });
+    }
+  }
+  const garmentType = parseBaseGarmentTypeFromKey(garmentKey);
+  if (!garmentType || !normalized.garmentTypes.includes(garmentType)) {
+    return reconcileGarmentTypeStepSelection({
+      persistedSelection: normalized,
+      normalizedCustomDetailCatalog,
+    });
+  }
+  return reconcileGarmentTypeStepSelection({
+    persistedSelection: {
+      ...normalized,
+      constructionByGarment: {
+        ...normalized.constructionByGarment,
+        [garmentType]: resolution,
+      },
+    },
+    normalizedCustomDetailCatalog,
+  });
+};
+
+/**
+ * Removes a single Step 1 base occurrence (`base:<garmentType>` or
+ * `base:preset:<presetId>`) without affecting sibling sleeve variants or
+ * mutating surviving siblings' occurrence keys.
+ */
+export const removeStep1BaseOccurrence = ({
+  currentSelection,
+  garmentKey,
+  normalizedCustomDetailCatalog,
+}: {
+  currentSelection: GarmentTypeStepSelection;
+  garmentKey: string;
+  normalizedCustomDetailCatalog?: readonly CustomDetailOption[];
+}): GarmentTypeStepSelection => {
+  const normalized = normalizePersistedGarmentTypeStepSelection(currentSelection);
+  if (normalized.selectedPresetIds !== undefined) {
+    const presetId =
+      parseBasePresetIdFromKey(garmentKey) ??
+      getStep1PresetIdForBaseGarmentKey(normalized, garmentKey);
+    if (presetId && normalized.selectedPresetIds.includes(presetId)) {
+      const nextPresetIds = normalized.selectedPresetIds.filter(
+        (id) => id !== presetId,
+      );
+      const { [presetId]: _removed, ...remainingConstructionByPresetId } =
+        normalized.constructionByPresetId ?? {};
+      const nextBasePresetByGarment = pruneBasePresetByGarment(
+        normalized.basePresetByGarment,
+        nextPresetIds,
+      );
+      const extraNonPreset = normalized.garmentTypes.filter(
+        (garmentType) =>
+          getStep1PrimaryPresetIdForGarmentType(garmentType) === null,
+      );
+      const nextGarmentTypes = deriveGarmentTypesFromPresetIds(
+        nextPresetIds,
+        extraNonPreset,
+      );
+      const nextConstructionByGarment = projectConstructionByGarment({
+        garmentTypes: nextGarmentTypes,
+        selectedPresetIds: nextPresetIds,
+        constructionByPresetId: remainingConstructionByPresetId,
+        basePresetByGarment: nextBasePresetByGarment,
+        fallbackConstructionByGarment: normalized.constructionByGarment,
+      });
+      const updated: GarmentTypeStepSelection = {
+        ...normalized,
+        garmentTypes: nextGarmentTypes,
+        selectedPresetIds: nextPresetIds,
+        constructionByPresetId: remainingConstructionByPresetId,
+        ...(nextBasePresetByGarment
+          ? { basePresetByGarment: nextBasePresetByGarment }
+          : { basePresetByGarment: undefined }),
+        constructionByGarment: nextConstructionByGarment,
+      };
+      if (!nextBasePresetByGarment) {
+        delete updated.basePresetByGarment;
+      }
+      return normalizedCustomDetailCatalog
+        ? reconcileGarmentTypeStepSelection({
+            persistedSelection: updated,
+            selectedPresetIds: nextPresetIds,
+            basePresetByGarment: nextBasePresetByGarment,
+            normalizedCustomDetailCatalog,
+          }).selection
+        : updated;
+    }
+  }
+
+  const targetType = parseBaseGarmentTypeFromKey(garmentKey);
+  if (!targetType || !normalized.garmentTypes.includes(targetType)) {
+    return normalized;
+  }
+  const nextGarmentTypes = normalized.garmentTypes.filter(
+    (garmentType) => garmentType !== targetType,
+  );
+  const { [targetType]: _removed, ...remainingConstruction } =
+    normalized.constructionByGarment;
+  const updated: GarmentTypeStepSelection = {
+    ...normalized,
+    garmentTypes: nextGarmentTypes,
+    constructionByGarment: remainingConstruction,
+  };
+  return normalizedCustomDetailCatalog
+    ? reconcileGarmentTypeStepSelection({
+        persistedSelection: updated,
+        selectedGarmentTypes: nextGarmentTypes,
+        normalizedCustomDetailCatalog,
+      }).selection
+    : updated;
 };
 
 export const reduceGarmentTypeStepSelection = (

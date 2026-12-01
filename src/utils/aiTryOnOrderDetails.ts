@@ -1,5 +1,6 @@
 import { SEED_CUSTOM_DETAIL_CATALOG } from "../config/GarmentDetailsConfig.js";
 import { STEP_1_GARMENT_DISPLAY_LABELS } from "./garmentConstructionPricing.js";
+import { getBaseConstructionForGarmentKey } from "./garmentLengthVariant.js";
 import type {
   CanonicalPhysicalGarmentType,
   CustomDetailSelectionGroup,
@@ -186,7 +187,12 @@ export const buildAiTryOnOrderDetails = (
     const optionIds: string[] = [];
     const construction =
       source.additionalGarmentConstructions?.[occurrence.garmentKey] ||
-      source.garmentTypeSelection?.constructionByGarment?.[occurrence.garmentType];
+      (source.garmentTypeSelection
+        ? getBaseConstructionForGarmentKey(
+            source.garmentTypeSelection,
+            occurrence.garmentKey,
+          )
+        : undefined);
     if (construction?.status === "resolved") {
       construction.components.forEach((component) => optionIds.push(component.optionId));
     }

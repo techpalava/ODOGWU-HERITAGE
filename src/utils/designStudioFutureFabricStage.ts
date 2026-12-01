@@ -1,6 +1,7 @@
 import {
   areLengthVariantsOfSameGarment,
-  resolveBasePhysicalGarmentType,
+  getStep1BaseGarmentSpecs,
+  resolveBasePhysicalGarmentTypeForKey,
 } from "./garmentLengthVariant.js";
 import { createStyleBaseGarmentSpec, getFabricGarmentSelectionsForComposition } from "../config/StyleFabricCapacityConfig.js";
 import { FabricAllocationStateEngine } from "../engine/FabricAllocationStateEngine.js";
@@ -452,12 +453,15 @@ export interface FutureFabricStageCompletion {
 export const getFutureFabricCapacityComposition = (
   selection: GarmentTypeStepSelection,
 ): FabricCapacityGarmentSpec[] =>
-  selection.garmentTypes.map((garmentType) => {
+  getStep1BaseGarmentSpecs(selection).map((spec) => {
     // Keyed by the Step 1 card; sized by the length the Main Garment option chose in Step 4.
-    const physicalType = resolveBasePhysicalGarmentType(selection, garmentType);
+    const physicalType = resolveBasePhysicalGarmentTypeForKey(
+      selection,
+      spec.key,
+    );
     return {
       ...createStyleBaseGarmentSpec(physicalType),
-      key: createStyleBaseGarmentSpec(garmentType).key,
+      key: spec.key,
     };
   });
 
@@ -1872,6 +1876,15 @@ export const isFutureFabricStep1BulkAssignment = (
   }
   if (!isStep1SelectableGarmentType(assignment.garmentType)) {
     return false;
+  }
+  const selectableSpecs = getStep1BaseGarmentSpecs(garmentTypeSelection).filter(
+    (spec) => isStep1SelectableGarmentType(spec.stepOneGarmentType),
+  );
+  if (
+    assignment.garmentKey &&
+    selectableSpecs.some((spec) => spec.key === assignment.garmentKey)
+  ) {
+    return true;
   }
   return getStep1SelectableGarmentTypes(
     garmentTypeSelection.garmentTypes,
@@ -3698,12 +3711,9 @@ export const getGarmentTypeStepSelectedFabricQuantity = ({
   fabricAllocationState: FabricAllocationState;
 }): number => {
   const stepOneGarmentKeys = new Set(
-    resolveRequiredAssignments({
-      ...garmentTypeSelection,
-      garmentTypes: getStep1SelectableGarmentTypes(
-        garmentTypeSelection.garmentTypes,
-      ),
-    }).map((assignment) => assignment.garmentKey),
+    getStep1BaseGarmentSpecs(garmentTypeSelection)
+      .filter((spec) => isStep1SelectableGarmentType(spec.stepOneGarmentType))
+      .map((spec) => spec.key),
   );
   if (stepOneGarmentKeys.size === 0) {
     return 0;

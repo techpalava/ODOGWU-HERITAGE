@@ -1,4 +1,8 @@
-import { resolveConstructionPhysicalGarmentType } from "./garmentLengthVariant.js";
+import {
+  getBaseConstructionForGarmentKey,
+  getStep1BaseGarmentSpecs,
+  resolveConstructionPhysicalGarmentType,
+} from "./garmentLengthVariant.js";
 import type {
   CanonicalPhysicalGarmentType,
   CustomDetailOption,
@@ -138,13 +142,15 @@ export const resolveLockedGarmentConstructionBridge = ({
     persistedSelection: garmentTypeSelection,
     normalizedCustomDetailCatalog: normalizedCatalog,
   });
-  const resolutions = reconciliation.selection.garmentTypes.flatMap(
-    (garmentType) => {
-      const resolution =
-        reconciliation.selection.constructionByGarment[garmentType];
-      return resolution ? [resolution] : [];
-    },
-  );
+  const baseSpecs = getStep1BaseGarmentSpecs(reconciliation.selection);
+  const resolvedSpecs = baseSpecs.flatMap((spec) => {
+    const resolution = getBaseConstructionForGarmentKey(
+      reconciliation.selection,
+      spec.key,
+    );
+    return resolution ? [{ spec, resolution }] : [];
+  });
+  const resolutions = resolvedSpecs.map(({ resolution }) => resolution);
   const lockedSelectionGroups = new Set<CustomDetailSelectionGroup>();
   resolutions.forEach((resolution) => {
     if (resolution.status === "resolved") {
@@ -156,7 +162,7 @@ export const resolveLockedGarmentConstructionBridge = ({
     }
   });
 
-  const readOnlyConstructionRows = resolutions.flatMap((resolution) => {
+  const readOnlyConstructionRows = resolvedSpecs.flatMap(({ spec, resolution }) => {
     if (resolution.status !== "resolved") return [];
     const components = deduplicateGarmentComponents(resolution.components);
     const priceCents = components.reduce(
@@ -164,13 +170,13 @@ export const resolveLockedGarmentConstructionBridge = ({
       0,
     );
     const garmentType = resolveConstructionPhysicalGarmentType(
-      resolution.garmentType,
+      spec.stepOneGarmentType,
       resolution,
     );
     const garmentLabel = getStep1GarmentDisplayLabel(garmentType);
     return [
       {
-        garmentKey: `base:${resolution.garmentType}`,
+        garmentKey: spec.key,
         garmentType,
         garmentLabel,
         label: `${garmentLabel} construction`,
