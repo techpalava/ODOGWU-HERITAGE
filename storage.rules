@@ -6,9 +6,11 @@ service firebase.storage {
       return request.auth != null;
     }
 
-    // Matches the custom claim already enforced by the Firestore rules.
+    // Matches the custom claim and non-anonymous sign-in check enforced by Firestore rules.
     function isAdmin() {
-      return isAuthenticated() && request.auth.token.admin == true;
+      return isAuthenticated()
+        && request.auth.token.firebase.sign_in_provider != "anonymous"
+        && request.auth.token.admin == true;
     }
 
     function isOwner(uid) {

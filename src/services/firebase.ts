@@ -19,6 +19,12 @@
  */
 
 import { initializeApp } from "firebase/app";
+import {
+  initializeAppCheck,
+  ReCaptchaEnterpriseProvider,
+  ReCaptchaV3Provider,
+  type AppCheck,
+} from "firebase/app-check";
 import { getFirestore } from "firebase/firestore";
 import { getStorage } from "firebase/storage";
 import { getAuth } from "firebase/auth";
@@ -29,6 +35,11 @@ import {
   resolveFirebaseClientConfiguration,
   resolveFirebaseRuntimeMode,
 } from "../utils/firebaseClientConfiguration.js";
+import {
+  initializeResolvedFirebaseAppCheck,
+  readFirebaseAppCheckEnvironmentVariables,
+  resolveFirebaseAppCheckConfig,
+} from "../utils/firebaseAppCheck.js";
 
 const viteEnv = import.meta.env;
 const runtimeMode = resolveFirebaseRuntimeMode({
@@ -61,6 +72,33 @@ emitFirebaseClientConfigurationDiagnostic(
 const app = initializeApp(
   resolvedFirebaseClientConfiguration.firebaseOptions,
 );
+const resolvedAppCheckConfig = resolveFirebaseAppCheckConfig({
+  runtimeMode,
+  variables: readFirebaseAppCheckEnvironmentVariables({
+    VITE_FIREBASE_APP_CHECK_SITE_KEY: viteEnv?.VITE_FIREBASE_APP_CHECK_SITE_KEY,
+    VITE_FIREBASE_APP_CHECK_PROVIDER: viteEnv?.VITE_FIREBASE_APP_CHECK_PROVIDER,
+    VITE_FIREBASE_APP_CHECK_DEBUG_TOKEN:
+      viteEnv?.VITE_FIREBASE_APP_CHECK_DEBUG_TOKEN,
+  }),
+});
+const appCheck = initializeResolvedFirebaseAppCheck({
+  app,
+  config: resolvedAppCheckConfig,
+  sdk: {
+    initializeAppCheck: (targetApp, options) =>
+      initializeAppCheck(
+        targetApp as Parameters<typeof initializeAppCheck>[0],
+        options as Parameters<typeof initializeAppCheck>[1],
+      ),
+    createReCaptchaV3Provider: (siteKey) => new ReCaptchaV3Provider(siteKey),
+    createReCaptchaEnterpriseProvider: (siteKey) =>
+      new ReCaptchaEnterpriseProvider(siteKey),
+  },
+  globalScope:
+    typeof window !== "undefined"
+      ? (window as unknown as Record<string, unknown>)
+      : null,
+}) as AppCheck | null;
 const db =
   resolvedFirebaseClientConfiguration.firestoreDatabaseId === null
     ? getFirestore(app)
@@ -71,5 +109,5 @@ const db =
 const auth = getAuth(app);
 const storage = getStorage(app);
 
-export { app, db, auth, storage };
+export { app, appCheck, db, auth, storage };
 export const firebaseClientConfiguration = resolvedFirebaseClientConfiguration;

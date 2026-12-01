@@ -11,7 +11,6 @@ import {
   hashPin,
   validateLoginPin,
   validateRegisterPin,
-  verifyLegacyPlaintextPin,
   verifyPin,
 } from "./src/server/customerAuth";
 
@@ -385,21 +384,55 @@ assert.doesNotMatch(customerMatchBlock, /"orderStatus"/);
 assert.doesNotMatch(customerMatchBlock, /"method"/);
 assert.match(customerMatchBlock, /"measurementProfiles"/);
 
-// L3: Constant-time legacy plaintext PIN helper
-assert.equal(verifyLegacyPlaintextPin("4826", "4826"), true);
-assert.equal(verifyLegacyPlaintextPin("4826", "4827"), false);
-assert.equal(verifyLegacyPlaintextPin("4826", ""), false);
-assert.equal(verifyLegacyPlaintextPin("4826", undefined), false);
+// L3: Plaintext PIN login fallback is completely removed from customerAuth
 const customerAuthSource = readFileSync("src/server/customerAuth.ts", "utf8");
 assert.doesNotMatch(
   customerAuthSource,
   /\.passcode\s*===\s*pin/,
-  "customerAuth must not compare plaintext PIN with non-constant ===",
+  "customerAuth must not compare plaintext PIN with ===",
+);
+assert.doesNotMatch(
+  customerAuthSource,
+  /verifyLegacyPlaintextPin/,
+  "plaintext PIN login fallback must be retired from customerAuth",
 );
 
-// L1: vercel.json CSP report-only includes Google profile image and payment hosts
-const vercelConfig = readFileSync("vercel.json", "utf8");
-assert.match(vercelConfig, /https:\/\/lh3\.googleusercontent\.com/);
-assert.match(vercelConfig, /https:\/\/www\.paypal\.com/);
+// L1 & L2: vercel.json enforces Content-Security-Policy (no Report-Only) and narrows static HTML ACAO without adding CORS to /api/*
+const vercelConfigText = readFileSync("vercel.json", "utf8");
+const vercelConfig = JSON.parse(vercelConfigText) as {
+  headers: Array<{ source: string; headers: Array<{ key: string; value: string }> }>;
+};
+assert.doesNotMatch(
+  vercelConfigText,
+  /Content-Security-Policy-Report-Only/,
+  "CSP must be enforcing rather than Report-Only",
+);
+const globalRule = vercelConfig.headers.find((rule) => rule.source === "/(.*)");
+assert.ok(globalRule, "global /(.*) header rule must exist");
+const globalCsp = globalRule.headers.find(
+  (h) => h.key === "Content-Security-Policy",
+)?.value;
+assert.ok(globalCsp, "global /(.*) rule must set enforcing Content-Security-Policy");
+assert.match(globalCsp, /https:\/\/lh3\.googleusercontent\.com/);
+assert.match(globalCsp, /https:\/\/www\.paypal\.com/);
+assert.match(globalCsp, /https:\/\/www\.google\.com/);
+assert.match(globalCsp, /https:\/\/www\.gstatic\.com/);
+assert.equal(
+  globalRule.headers.some((h) => h.key === "Access-Control-Allow-Origin"),
+  false,
+  "global /(.*) rule must not set Access-Control-Allow-Origin on /api/*",
+);
+const rootRule = vercelConfig.headers.find((rule) => rule.source === "/");
+assert.equal(
+  rootRule?.headers.find((h) => h.key === "Access-Control-Allow-Origin")?.value,
+  "https://odogwu-heritage.vercel.app",
+);
+
+// Storage rules isAdmin() parity with Firestore rules (reject anonymous providers)
+const storageRules = readFileSync("storage.rules", "utf8");
+assert.match(
+  storageRules,
+  /function isAdmin\(\)\s*\{[\s\S]*?request\.auth\.token\.firebase\.sign_in_provider != "anonymous"[\s\S]*?request\.auth\.token\.admin == true;/,
+);
 
 console.log("PASS: Firebase identity and Firestore rule security checks");
