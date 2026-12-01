@@ -71,9 +71,10 @@ const getFocusableElements = (container: HTMLElement): HTMLElement[] =>
   );
 
 const getCandidateLabel = (candidate: Step1FabricAssignmentCandidate): string =>
-  candidate.garmentType === "other"
+  candidate.garmentLabel ??
+  (candidate.garmentType === "other"
     ? "Other Garment"
-    : getGarmentTypeStepLabel(candidate.garmentType);
+    : getGarmentTypeStepLabel(candidate.garmentType));
 
 export const Step1FabricAssignmentDialog = ({
   displayFabric,

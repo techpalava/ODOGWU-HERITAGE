@@ -116,6 +116,7 @@ import {
   resolveFabricSelectionScrollMarginTopPx,
 } from "../utils/fabricSelectionHighlight";
 import { projectOccurrenceDisplayLabels } from "../utils/occurrenceDisplayLabel";
+import { resolveStep1SiblingSleeveDisplayLabel } from "../utils/garmentLengthVariant";
 import {
   buildStep1FabricAssignmentCandidates,
   commitStep1FabricAssignment,
@@ -629,14 +630,37 @@ export const DormantFutureFabricStep = ({
     garmentKey: assignment.garmentKey,
     garmentType: assignment.garmentType,
   }));
-  const occurrenceRosterSignature = occurrenceRoster
-    .map((entry) => `${entry.garmentKey}:${entry.garmentType}`)
-    .join("|");
+  const getStep2GarmentLabel = (
+    garmentKey: string,
+    garmentType: FabricGarmentType,
+  ): string =>
+    resolveStep1SiblingSleeveDisplayLabel(
+      garmentTypeSelection,
+      garmentKey,
+      garmentType,
+    ) ?? getFutureGarmentLabel(garmentType);
+  const occurrenceRosterSignature = [
+    ...occurrenceRoster.map((entry) => `${entry.garmentKey}:${entry.garmentType}`),
+    ...(garmentTypeSelection.selectedPresetIds ?? []),
+    JSON.stringify(garmentTypeSelection.basePresetByGarment ?? null),
+  ].join("|");
   const occurrenceConciseLabels = useMemo<ReadonlyMap<string, string>>(
     () =>
       new Map(
         [...projectOccurrenceDisplayLabels(occurrenceRoster)].map(
-          ([garmentKey, labels]) => [garmentKey, labels.conciseLabel],
+          ([garmentKey, labels]) => {
+            const rosterEntry = occurrenceRoster.find(
+              (entry) => entry.garmentKey === garmentKey,
+            );
+            const siblingLabel = rosterEntry
+              ? resolveStep1SiblingSleeveDisplayLabel(
+                  garmentTypeSelection,
+                  garmentKey,
+                  rosterEntry.garmentType,
+                )
+              : null;
+            return [garmentKey, siblingLabel ?? labels.conciseLabel];
+          },
         ),
       ),
     // The roster signature is the stable identity; `occurrenceRoster` itself is
@@ -1659,7 +1683,10 @@ export const DormantFutureFabricStep = ({
           ({ assignment }) => assignment.garmentKey === garmentKey,
         );
         return target
-          ? getFutureGarmentLabel(target.assignment.garmentType)
+          ? getStep2GarmentLabel(
+              target.assignment.garmentKey,
+              target.assignment.garmentType,
+            )
           : null;
       })
       .filter((label): label is string => Boolean(label));
@@ -1713,7 +1740,10 @@ export const DormantFutureFabricStep = ({
           )
         : null;
     const nextUnassignedLabel = nextTarget
-      ? getFutureGarmentLabel(nextTarget.assignment.garmentType)
+      ? getStep2GarmentLabel(
+          nextTarget.assignment.garmentKey,
+          nextTarget.assignment.garmentType,
+        )
       : null;
     step1AssignmentTriggerRef.current = null;
     step1AssignmentScrollYRef.current = null;
@@ -2477,7 +2507,8 @@ export const DormantFutureFabricStep = ({
         );
         if (assignedTarget) {
           setAssignmentAnnouncement(
-            `${fabric.name} assigned to ${getFutureGarmentLabel(
+            `${fabric.name} assigned to ${getStep2GarmentLabel(
+              assignedTarget.assignment.garmentKey,
               assignedTarget.assignment.garmentType,
             )}.`,
           );
@@ -2758,7 +2789,10 @@ export const DormantFutureFabricStep = ({
             halfCapacityBlockedGarmentLabels:
               hasReusableHalfCapacity && relevantReuseTargets.length > 0
                 ? relevantReuseTargets.map((target) =>
-                    getFutureGarmentLabel(target.assignment.garmentType),
+                    getStep2GarmentLabel(
+                      target.assignment.garmentKey,
+                      target.assignment.garmentType,
+                    ),
                   )
                 : undefined,
           },
@@ -2796,7 +2830,10 @@ export const DormantFutureFabricStep = ({
         : cardPresentation.action === "cancel"
         ? singleCancelLabel || undefined
         : currentTarget
-          ? getFutureGarmentLabel(currentTarget.assignment.garmentType)
+          ? getStep2GarmentLabel(
+              currentTarget.assignment.garmentKey,
+              currentTarget.assignment.garmentType,
+            )
           : undefined;
     const handleCatalogueRemove = (event?: { currentTarget: HTMLElement }) => {
       if (
@@ -3595,7 +3632,10 @@ export const DormantFutureFabricStep = ({
               : assigned
                 ? "This fabric is no longer in the catalogue."
                 : null;
-            const garmentLabel = getFutureGarmentLabel(assignment.garmentType);
+            const garmentLabel = getStep2GarmentLabel(
+              assignment.garmentKey,
+              assignment.garmentType,
+            );
             const selectionNumber = assigned
               ? fabricAllocationState.fabricAllocations.findIndex(
                   (allocation) =>
@@ -4032,7 +4072,8 @@ export const DormantFutureFabricStep = ({
                   </span>
                 </button>
               ) : activeCatalogueTarget ? (
-                `Choosing fabric for: ${getFutureGarmentLabel(
+                `Choosing fabric for: ${getStep2GarmentLabel(
+                  activeCatalogueTarget.assignment.garmentKey,
                   activeCatalogueTarget.assignment.garmentType,
                 )}`
               ) : (
@@ -4096,11 +4137,13 @@ export const DormantFutureFabricStep = ({
                     : changeFabricPresentation
                       ? `Select a replacement Fabric for Fabric Selection ${changeFabricPresentation.fabricSelectionNumber}. ${FABRIC_CHANGE_SWAP_FREE_COPY}`
                       : activeCatalogueTarget
-                        ? `Select a fabric card to assign it to ${getFutureGarmentLabel(
+                        ? `Select a fabric card to assign it to ${getStep2GarmentLabel(
+                            activeCatalogueTarget.assignment.garmentKey,
                             activeCatalogueTarget.assignment.garmentType,
                           )}.`
                         : unassignedStep1Targets.length === 1
-                          ? `Select a fabric card to assign it to ${getFutureGarmentLabel(
+                          ? `Select a fabric card to assign it to ${getStep2GarmentLabel(
+                              unassignedStep1Targets[0]!.assignment.garmentKey,
                               unassignedStep1Targets[0]!.assignment.garmentType,
                             )}.`
                           : unassignedStep1Targets.length > 1
@@ -4191,7 +4234,8 @@ export const DormantFutureFabricStep = ({
               Fabric Selection Limit
             </h3>
             <p className="mt-2 text-sm text-heritage-ink/70">
-              {getFutureGarmentLabel(
+              {getStep2GarmentLabel(
+                fabricAllocationState.pendingFabricGarment.garmentKey,
                 fabricAllocationState.pendingFabricGarment.garmentType,
               )} needs another fabric allocation.
             </p>
@@ -4394,19 +4438,19 @@ export const DormantFutureFabricStep = ({
       partialAssignmentPresentations.length > 0 ? (
         <PartialFabricCapacityAssignmentDialog
           garmentLabel={
-            targets.find(
-              ({ assignment }) =>
-                assignment.garmentKey ===
-                pendingPartialFabricAssignment.garmentKey,
-            )
-              ? getFutureGarmentLabel(
-                  targets.find(
-                    ({ assignment }) =>
-                      assignment.garmentKey ===
-                      pendingPartialFabricAssignment.garmentKey,
-                  )!.assignment.garmentType,
-                )
-              : pendingPartialFabricAssignment.garmentKey
+            (() => {
+              const target = targets.find(
+                ({ assignment }) =>
+                  assignment.garmentKey ===
+                  pendingPartialFabricAssignment.garmentKey,
+              );
+              return target
+                ? getStep2GarmentLabel(
+                    target.assignment.garmentKey,
+                    target.assignment.garmentType,
+                  )
+                : pendingPartialFabricAssignment.garmentKey;
+            })()
           }
           fabricNameByCode={fabricNameByCode}
           fabricByCode={fabricByCode}
@@ -4510,7 +4554,8 @@ export const DormantFutureFabricStep = ({
                   className="mt-1 break-words font-serif text-2xl font-bold text-heritage-green sm:text-3xl"
                 >
                   {activeCatalogueTarget
-                    ? `Choose a fabric for ${getFutureGarmentLabel(
+                    ? `Choose a fabric for ${getStep2GarmentLabel(
+                        activeCatalogueTarget.assignment.garmentKey,
                         activeCatalogueTarget.assignment.garmentType,
                       )}`
                     : "Select a fabric"}
