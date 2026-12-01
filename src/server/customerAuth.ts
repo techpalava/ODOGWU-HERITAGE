@@ -61,27 +61,6 @@ export function verifyPin(pin: string, storedHash?: string): boolean {
   return actual.length === expected.length && timingSafeEqual(actual, expected);
 }
 
-/**
- * Constant-time legacy plaintext PIN comparison used only when a pre-migration
- * customer document has not yet been upgraded to `passcodeHash`.
- */
-export function verifyLegacyPlaintextPin(
-  pin: string,
-  storedPasscode?: string,
-): boolean {
-  if (typeof storedPasscode !== "string" || storedPasscode.length === 0) {
-    return false;
-  }
-  const actualDigest = createHash("sha256").update(pin, "utf8").digest();
-  const expectedDigest = createHash("sha256")
-    .update(storedPasscode, "utf8")
-    .digest();
-  return (
-    actualDigest.length === expectedDigest.length &&
-    timingSafeEqual(actualDigest, expectedDigest)
-  );
-}
-
 export function validateLoginPin(pin: unknown): pin is string {
   return typeof pin === "string" && /^(?:\d{4}|\d{6})$/.test(pin);
 }
@@ -246,34 +225,74 @@ async function migrateOwnedOrders(
   return migratedCount;
 }
 
-async function migrateLegacyPins(db: Firestore) {
+export type LegacyPinMigrationSummary = {
+  scanned: number;
+  migrated: number;
+  cleanedStale: number;
+};
+
+/**
+ * Upgrades any remaining customer documents that still hold a plaintext
+ * `passcode` field: hashes to `passcodeHash` when absent, and deletes
+ * `passcode` (including stale leftover fields alongside an existing hash).
+ */
+export async function migrateLegacyPins(
+  db: Firestore,
+  options: { apply?: boolean } = {},
+): Promise<LegacyPinMigrationSummary> {
+  const apply = options.apply ?? true;
   // Only documents that still hold a plaintext string `passcode`.
   const customers = await db
     .collection("customers")
     .where("passcode", ">=", "")
     .get();
-  const legacyCustomers = customers.docs.filter((document) => {
-    const customer = document.data() as StoredCustomer;
-    return Boolean(customer.passcode && !customer.passcodeHash);
-  });
+  const toMigrate: DocumentSnapshot[] = [];
+  const toCleanStale: DocumentSnapshot[] = [];
 
-  for (let offset = 0; offset < legacyCustomers.length; offset += 400) {
-    const batch = db.batch();
-    for (const customerDocument of legacyCustomers.slice(offset, offset + 400)) {
-      const customer = customerDocument.data() as StoredCustomer;
-      batch.set(
-        customerDocument.ref,
-        {
-          passcodeHash: hashPin(customer.passcode!),
-          passcode: FieldValue.delete(),
-        },
-        { merge: true },
-      );
+  for (const document of customers.docs) {
+    const customer = document.data() as StoredCustomer;
+    if (typeof customer.passcode !== "string") continue;
+    if (customer.passcodeHash) {
+      toCleanStale.push(document);
+    } else if (customer.passcode.length > 0) {
+      toMigrate.push(document);
+    } else {
+      toCleanStale.push(document);
     }
-    await batch.commit();
   }
 
-  return legacyCustomers.length;
+  const allTargets = [
+    ...toMigrate.map((docSnap) => ({ docSnap, hashPlaintext: true })),
+    ...toCleanStale.map((docSnap) => ({ docSnap, hashPlaintext: false })),
+  ];
+
+  if (apply) {
+    for (let offset = 0; offset < allTargets.length; offset += 400) {
+      const batch = db.batch();
+      for (const target of allTargets.slice(offset, offset + 400)) {
+        const customer = target.docSnap.data() as StoredCustomer;
+        batch.set(
+          target.docSnap.ref,
+          target.hashPlaintext
+            ? {
+                passcodeHash: hashPin(customer.passcode!),
+                passcode: FieldValue.delete(),
+              }
+            : {
+                passcode: FieldValue.delete(),
+              },
+          { merge: true },
+        );
+      }
+      await batch.commit();
+    }
+  }
+
+  return {
+    scanned: customers.docs.length,
+    migrated: toMigrate.length,
+    cleanedStale: toCleanStale.length,
+  };
 }
 
 /**
@@ -414,9 +433,7 @@ export async function loginWithPin(
       : 0;
     if (lockedUntil > Date.now()) return "PIN_LOCKED" as const;
 
-    const matches = latest.passcodeHash
-      ? verifyPin(pin, latest.passcodeHash)
-      : verifyLegacyPlaintextPin(pin, latest.passcode);
+    const matches = verifyPin(pin, latest.passcodeHash);
     if (matches) return { status: "MATCHED" as const, latest };
 
     const failedAttempts = (latest.authFailedAttempts || 0) + 1;

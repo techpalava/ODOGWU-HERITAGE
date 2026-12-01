@@ -1551,6 +1551,207 @@ try {
     await assertFails(stale.commit());
   });
 
+  const validPublicGroupRecord = (
+    groupId = PUBLIC_GROUP_ID,
+    overrides: Record<string, unknown> = {},
+  ) => ({
+    batchId: groupId,
+    ownerUid: OWNER_UID,
+    organizerId: OWNER_UID,
+    organizer: "Public Batch Owner",
+    batchName: "Public Heritage Group",
+    occasion: "Festival",
+    description: "Open community order.",
+    country: "Netherlands",
+    city: "Eindhoven",
+    preferredDeliveryMonth: "November 2026",
+    expectedParticipants: 10,
+    maxParticipants: 25,
+    visibility: "PUBLIC",
+    currentMembers: 1,
+    closingDate: "2026-10-30",
+    deliveryWindow: "November 2026",
+    status: "OPEN",
+    ...overrides,
+  });
+
+  await runCase("M3: PUBLIC customGroups create enforces shape, bounds, and currentMembers == 1", async () => {
+    const owner = signedIn(OWNER_UID);
+    await assertSucceeds(
+      setDoc(customGroupReference(owner, PUBLIC_GROUP_ID), validPublicGroupRecord()),
+    );
+    await assertFails(
+      setDoc(
+        customGroupReference(owner, "pub_bad_members"),
+        validPublicGroupRecord("pub_bad_members", { currentMembers: 2 }),
+      ),
+    );
+    await assertFails(
+      setDoc(
+        customGroupReference(owner, "pub_bad_cap"),
+        validPublicGroupRecord("pub_bad_cap", { maxParticipants: 1001 }),
+      ),
+    );
+    await assertFails(
+      setDoc(
+        customGroupReference(owner, "pub_bad_expected"),
+        validPublicGroupRecord("pub_bad_expected", { expectedParticipants: 30, maxParticipants: 25 }),
+      ),
+    );
+    await assertFails(
+      setDoc(
+        customGroupReference(owner, "pub_extra_key"),
+        validPublicGroupRecord("pub_extra_key", { injectedAdminFlag: true }),
+      ),
+    );
+    await assertFails(
+      setDoc(
+        customGroupReference(owner, "pub_bad_status"),
+        validPublicGroupRecord("pub_bad_status", { status: "HACKED" }),
+      ),
+    );
+    await assertFails(
+      setDoc(
+        customGroupReference(signedIn(OTHER_UID), "pub_wrong_owner"),
+        validPublicGroupRecord("pub_wrong_owner", { ownerUid: OWNER_UID }),
+      ),
+    );
+  });
+
+  await runCase("M3: PUBLIC customGroups non-owner currentMembers update requires exact +1 within capacity", async () => {
+    await seedPrivateGroup(
+      PUBLIC_GROUP_ID,
+      validPublicGroupRecord(PUBLIC_GROUP_ID, {
+        expectedParticipants: 2,
+        currentMembers: 2,
+        maxParticipants: 3,
+      }),
+    );
+    const joiner = signedIn(OTHER_UID);
+    // Exact +1 within maxParticipants succeeds.
+    await assertSucceeds(
+      setDoc(
+        customGroupReference(joiner, PUBLIC_GROUP_ID),
+        { currentMembers: 3 },
+        { merge: true },
+      ),
+    );
+    // Overflow past maxParticipants is denied.
+    await assertFails(
+      setDoc(
+        customGroupReference(joiner, PUBLIC_GROUP_ID),
+        { currentMembers: 4 },
+        { merge: true },
+      ),
+    );
+    // Decrement, jump by +2, non-int, or altering another field are denied.
+    await assertFails(
+      setDoc(
+        customGroupReference(joiner, PUBLIC_GROUP_ID),
+        { currentMembers: 2 },
+        { merge: true },
+      ),
+    );
+    await assertFails(
+      setDoc(
+        customGroupReference(joiner, PUBLIC_GROUP_ID),
+        { currentMembers: 0 },
+        { merge: true },
+      ),
+    );
+    await assertFails(
+      setDoc(
+        customGroupReference(joiner, PUBLIC_GROUP_ID),
+        { currentMembers: "3" },
+        { merge: true },
+      ),
+    );
+    await assertFails(
+      setDoc(
+        customGroupReference(joiner, PUBLIC_GROUP_ID),
+        { currentMembers: 3, batchName: "Hijacked" },
+        { merge: true },
+      ),
+    );
+    // Anonymous and unauthenticated users cannot increment.
+    await assertFails(
+      setDoc(
+        customGroupReference(anonymous(), PUBLIC_GROUP_ID),
+        { currentMembers: 3 },
+        { merge: true },
+      ),
+    );
+    // Owner valid shape update succeeds; invalid shape or changing ownerUid fails.
+    const owner = signedIn(OWNER_UID);
+    await assertSucceeds(
+      setDoc(
+        customGroupReference(owner, PUBLIC_GROUP_ID),
+        { batchName: "Renamed Public Group" },
+        { merge: true },
+      ),
+    );
+    await assertFails(
+      setDoc(
+        customGroupReference(owner, PUBLIC_GROUP_ID),
+        { ownerUid: OTHER_UID },
+        { merge: true },
+      ),
+    );
+    await assertFails(
+      setDoc(
+        customGroupReference(owner, PUBLIC_GROUP_ID),
+        { unexpectedKey: true },
+        { merge: true },
+      ),
+    );
+  });
+
+  await runCase("L4: customers self-update allows profile/measurements and denies orderStatus, method, and privilege fields", async () => {
+    const customerId = "owner@example.test";
+    await testEnvironment.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), "customers", customerId), {
+        ownerUid: OWNER_UID,
+        canonicalEmail: customerId,
+        email: customerId,
+        name: "Owner Customer",
+        phone: "+31600000000",
+        role: "Customer",
+        orderStatus: "Fresh Passport Activation",
+        method: "gmail",
+      });
+    });
+    const ownerRef = doc(signedIn(OWNER_UID).firestore(), "customers", customerId);
+    const otherRef = doc(signedIn(OTHER_UID).firestore(), "customers", customerId);
+    const adminRef = doc(admin().firestore(), "customers", customerId);
+
+    // Owner can update allowed profile and measurement fields.
+    await assertSucceeds(
+      setDoc(
+        ownerRef,
+        {
+          name: "Updated Owner",
+          phone: "+31611111111",
+          location: "Eindhoven",
+          biometricConsent: true,
+        },
+        { merge: true },
+      ),
+    );
+    // Owner cannot alter workflow or privilege fields.
+    await assertFails(setDoc(ownerRef, { orderStatus: "Shipped" }, { merge: true }));
+    await assertFails(setDoc(ownerRef, { method: "email-code" }, { merge: true }));
+    await assertFails(setDoc(ownerRef, { role: "Super Administrator" }, { merge: true }));
+    await assertFails(setDoc(ownerRef, { passcodeHash: "scrypt$fake$hash" }, { merge: true }));
+    await assertFails(setDoc(ownerRef, { ownerUid: OTHER_UID }, { merge: true }));
+    await assertFails(setDoc(ownerRef, { email: "spoof@example.test" }, { merge: true }));
+    // Another signed-in customer cannot update this document.
+    await assertFails(setDoc(otherRef, { name: "Attacker" }, { merge: true }));
+    // Admin retains workflow update authority.
+    await assertSucceeds(
+      setDoc(adminRef, { orderStatus: "In Production", method: "gmail" }, { merge: true }),
+    );
+  });
+
   await runCase("representative unrelated collection rules are unchanged", async () => {
     const publicFabric = doc(
       testEnvironment.unauthenticatedContext().firestore(),
@@ -1566,8 +1767,8 @@ try {
     await assertFails(setDoc(publicFabric, { name: "Tampered fabric" }));
   });
 
-  assert.equal(passed, 59);
-  console.log(`Firestore emulator security matrix passed (${passed}/59).`);
+  assert.equal(passed, 62);
+  console.log(`Firestore emulator security matrix passed (${passed}/62).`);
 } finally {
   await testEnvironment.cleanup();
 }
