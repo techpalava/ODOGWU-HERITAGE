@@ -14,6 +14,10 @@ import { isValidUploadedDesignDraftSource } from "../utils/designSourceState";
 import { normalizeGuestDesignDraft } from "./guestOrderSessionService";
 import { auth, db } from "./firebase";
 import {
+  inspectPersistedGarmentTypeStepSelection,
+  validateGarmentTypeStepSelectionForStorage,
+} from "../utils/garmentTypeStepState";
+import {
   inspectPersistedDesignStyleDraft,
   validateDesignStyleDraftFieldForStorage,
 } from "../utils/designStyleDraftPersistence";
@@ -235,6 +239,10 @@ export const normalizeAuthenticatedFutureDraft = (
   if (designStyleDraftValidation.status === "invalid") {
     return { draft: null, reason: designStyleDraftValidation.reason };
   }
+  const garmentTypeValidation = validateGarmentTypeStepSelectionForStorage(value);
+  if (garmentTypeValidation.status === "invalid") {
+    return { draft: null, reason: garmentTypeValidation.reason };
+  }
   try {
     const json = JSON.stringify(value);
     if (new TextEncoder().encode(json).byteLength > MAX_DRAFT_JSON_BYTES) {
@@ -252,6 +260,14 @@ export const normalizeAuthenticatedFutureDraft = (
       return {
         draft: null,
         reason: normalizedDesignStyleDraftValidation.reason,
+      };
+    }
+    const normalizedGarmentTypeValidation =
+      validateGarmentTypeStepSelectionForStorage(normalized);
+    if (normalizedGarmentTypeValidation.status === "invalid") {
+      return {
+        draft: null,
+        reason: normalizedGarmentTypeValidation.reason,
       };
     }
     const normalizedForbidden = inspectForbiddenDraftContent(normalized);
@@ -359,7 +375,14 @@ export const isPristineFutureDesignDraft = (
   draft: GuestDesignDraft,
 ): boolean => {
   if (draft.currentStageId !== "garment_type") return false;
+  if (
+    inspectPersistedGarmentTypeStepSelection(draft.garmentTypeSelection)
+      .status === "malformed"
+  ) {
+    return false;
+  }
   if (draft.garmentTypeSelection?.garmentTypes.length) return false;
+  if (draft.garmentTypeSelection?.selectedPresetIds?.length) return false;
   if (draft.fabricAllocations?.length) return false;
   if (
     draft.selectedFabricCode !== null ||

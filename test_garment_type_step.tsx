@@ -931,8 +931,16 @@ for (const presetId of expectedPresetIdsAll) {
   assert.equal(count, 1, `Card ${presetId} must render exactly once`);
 }
 
-// 3. Shirts & Dresses show "Choose 1 sleeve" helper, sub-group headers, and gold-bordered family cards
-assert.ok(allGarmentsMarkup.includes("Choose 1 sleeve"), "Shirts/Dresses helper text present");
+// 3. Shirts & Dresses show "Select one or more sleeves" helper, sub-group headers, and gold-bordered family cards
+assert.ok(
+  allGarmentsMarkup.includes("Select one or more sleeves"),
+  "Shirts/Dresses helper text present",
+);
+assert.equal(
+  allGarmentsMarkup.includes("Choose 1 sleeve"),
+  false,
+  "Old single-sleeve helper copy must not appear",
+);
 assert.ok(allGarmentsMarkup.includes("Standard Shirt"), "Standard Shirt sub-group header");
 assert.ok(allGarmentsMarkup.includes("Long Shirt"), "Long Shirt sub-group header");
 assert.ok(allGarmentsMarkup.includes("Standard Dress"), "Standard Dress sub-group header");

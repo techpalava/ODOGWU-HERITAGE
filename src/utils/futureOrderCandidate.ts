@@ -31,6 +31,10 @@ import {
   validateFinalPhysicalOccurrenceAssignmentParity,
   validateRawFabricAssignments,
 } from "./designSourceState.js";
+import {
+  getBaseConstructionForGarmentKey,
+  getStep1BaseGarmentSpecs,
+} from "./garmentLengthVariant.js";
 import { projectActiveFutureMeasurementState } from "./measurementBlueprint.js";
 import { canonicalWearerDisplayName, isWearerOrderStateV2 } from "./wearerOrder.js";
 import { formatCustomerVisibleKaftanText } from "./optionalShortsPresentation.js";
@@ -723,9 +727,11 @@ const buildPricing = ({
       input.materialPricing.allocationLines.some(
         (line) => moneyToCents(line.materialPrice) === null,
       )) ||
-    input.garmentTypeSelection.garmentTypes.some((garmentType) => {
-      const construction =
-        input.garmentTypeSelection.constructionByGarment[garmentType];
+    getStep1BaseGarmentSpecs(input.garmentTypeSelection).some((spec) => {
+      const construction = getBaseConstructionForGarmentKey(
+        input.garmentTypeSelection,
+        spec.key,
+      );
       return construction?.status === "resolved" &&
         (!isMoneyCents(construction.totalPriceCents) ||
           construction.components.some(

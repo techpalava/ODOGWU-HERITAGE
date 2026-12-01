@@ -7,6 +7,7 @@ import type {
 } from "../types";
 import type { Batch } from "../types";
 import { getStep1GarmentDisplayLabel } from "./garmentConstructionPricing";
+import { getStep1BaseGarmentSpecs } from "./garmentLengthVariant";
 import {
   getDesignStudioStepCounter,
   DESIGN_STUDIO_STAGE_IDS,
@@ -104,8 +105,8 @@ export const isDesignStudioStageId = (
 export const getSavedStudioOrderGate = (
   draft: Pick<GuestDesignDraft, "garmentTypeSelection"> | null | undefined,
 ): SavedStudioOrderSaveGate => {
-  const garmentTypes = draft?.garmentTypeSelection?.garmentTypes;
-  if (!garmentTypes || garmentTypes.length === 0) {
+  const selection = draft?.garmentTypeSelection;
+  if (!selection || getStep1BaseGarmentSpecs(selection).length === 0) {
     return { ok: false, reason: SAVED_STUDIO_ORDER_GARMENT_GATE_REASON };
   }
   return { ok: true };

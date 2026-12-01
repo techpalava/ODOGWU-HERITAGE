@@ -1,4 +1,7 @@
-import { getBaseGarmentConstruction } from "./garmentLengthVariant.js";
+import {
+  getBaseGarmentConstruction,
+  getStep1BaseGarmentSpecs,
+} from "./garmentLengthVariant.js";
 import {
   ADDITIONAL_CLOTHES_COST_SECTION_ORDER,
   CUSTOM_DETAIL_SELECTION_GROUP_SUMMARY_TITLE,
@@ -9,7 +12,6 @@ import {
 import { resolveAdditionalGarmentPolicyCandidates } from "../config/AdditionalGarmentPolicy";
 import {
   applyLegacyStyleFabricCapacityConfig,
-  createStyleBaseGarmentSpec,
   getStyleBaseFabricCapacityComposition,
 } from "../config/StyleFabricCapacityConfig";
 import type {
@@ -228,7 +230,7 @@ const getRelevantParentSectionOrder = ({
   const baseComposition =
     styleComposition.length > 0
       ? styleComposition
-      : garmentTypeSelection.garmentTypes.map(createStyleBaseGarmentSpec);
+      : getStep1BaseGarmentSpecs(garmentTypeSelection);
   const policyTypes = resolveAdditionalGarmentPolicyCandidates(
     baseComposition,
     normalizedStyle,

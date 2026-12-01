@@ -12,6 +12,11 @@ import {
   DESIGN_STUDIO_TEN_STAGE_SCHEMA_VERSION,
   getDesignStudioStepCounter,
 } from "./designSourceJourney.js";
+import { findStep1CardPresetForResolution } from "./garmentConstructionPricing.js";
+import {
+  getBaseConstructionForGarmentKey,
+  getStep1BaseGarmentSpecs,
+} from "./garmentLengthVariant.js";
 import { reconcileGarmentTypeStepSelection } from "./garmentTypeStepState.js";
 
 export type GarmentTypeStageBlockerCode =
@@ -45,12 +50,16 @@ export interface DormantDesignStudioJourneyState {
 export const getGarmentTypeStageCompletion = (
   selection: GarmentTypeStepSelection,
 ): DormantGarmentTypeStageCompletion => {
-  const unresolvedGarmentTypes = selection.garmentTypes.filter(
-    (garmentType) =>
-      selection.constructionByGarment[garmentType]?.status !== "resolved",
-  );
+  const baseSpecs = getStep1BaseGarmentSpecs(selection);
+  const unresolvedSet = new Set<FabricGarmentType>();
+  for (const spec of baseSpecs) {
+    if (getBaseConstructionForGarmentKey(selection, spec.key)?.status !== "resolved") {
+      unresolvedSet.add(spec.stepOneGarmentType);
+    }
+  }
+  const unresolvedGarmentTypes = [...unresolvedSet];
   const blockers: GarmentTypeStageBlocker[] = [];
-  if (selection.garmentTypes.length === 0) {
+  if (baseSpecs.length === 0) {
     blockers.push({ code: "GARMENT_REQUIRED" });
   }
   if (!selection.demographic) {
@@ -208,6 +217,33 @@ export const acceptDormantGarmentConstructionDefaults = ({
   resolutions: readonly GarmentConstructionPricingResolution[];
   normalizedCustomDetailCatalog: readonly CustomDetailOption[];
 }): GarmentTypeStepSelection => {
+  if (currentSelection.selectedPresetIds !== undefined) {
+    const constructionByPresetId: NonNullable<
+      GarmentTypeStepSelection["constructionByPresetId"]
+    > = { ...(currentSelection.constructionByPresetId ?? {}) };
+    for (const resolution of resolutions) {
+      const matchedPreset = findStep1CardPresetForResolution(
+        resolution.garmentType,
+        resolution,
+      );
+      if (
+        matchedPreset &&
+        currentSelection.selectedPresetIds.includes(matchedPreset.id)
+      ) {
+        constructionByPresetId[matchedPreset.id] = resolution;
+      }
+    }
+    return reconcileGarmentTypeStepSelection({
+      persistedSelection: {
+        ...currentSelection,
+        constructionByPresetId,
+      },
+      selectedPresetIds: currentSelection.selectedPresetIds,
+      basePresetByGarment: currentSelection.basePresetByGarment,
+      normalizedCustomDetailCatalog,
+    }).selection;
+  }
+
   const resolutionByGarment = new Map(
     resolutions.map((resolution) => [resolution.garmentType, resolution]),
   );

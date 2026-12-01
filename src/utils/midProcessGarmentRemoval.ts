@@ -1,5 +1,7 @@
-import { parseBaseGarmentTypeFromKey } from "./garmentLengthVariant.js";
-import { createStyleBaseGarmentSpec } from "../config/StyleFabricCapacityConfig";
+import {
+  getStep1BaseGarmentSpecs,
+  parseBaseGarmentTypeFromKey,
+} from "./garmentLengthVariant.js";
 import { FabricAllocationStateEngine } from "../engine/FabricAllocationStateEngine";
 import type {
   AdditionalGarmentConstructionStateV1,
@@ -39,6 +41,7 @@ import { removeGarmentScopedCustomDetails } from "./garmentScopedCustomDetailsSt
 import {
   getGarmentTypeSelectedDemographics,
   reconcileGarmentTypeStepSelection,
+  removeStep1BaseOccurrence,
 } from "./garmentTypeStepState";
 import {
   isCanonicalPhysicalGarmentType,
@@ -481,22 +484,23 @@ const clearShippingQuote = (
   quoteReference: null,
 });
 
-const removeStep1GarmentType = ({
+const removeStep1GarmentOccurrence = ({
   state,
-  garmentType,
+  garmentKey,
   normalizedCustomDetailCatalog,
 }: {
   state: GarmentTypeStepSelection;
-  garmentType: FabricGarmentType;
+  garmentKey: string;
   normalizedCustomDetailCatalog: readonly CustomDetailOption[];
 }): GarmentTypeStepSelection =>
   reconcileGarmentTypeStepSelection({
-    selectedGarmentTypes: state.garmentTypes.filter(
-      (candidate) => candidate !== garmentType,
-    ),
+    persistedSelection: removeStep1BaseOccurrence({
+      currentSelection: state,
+      garmentKey,
+      normalizedCustomDetailCatalog,
+    }),
     selectedDemographics: getGarmentTypeSelectedDemographics(state),
     normalizedCustomDetailCatalog,
-    persistedSelection: state,
   }).selection;
 
 const getSuggestedSurvivorKey = (
@@ -613,9 +617,8 @@ export const removeFuturePhysicalGarmentOccurrence = (
     : 0;
   const catalogueMembershipCount =
     authority.sourceKind === "catalogue"
-      ? input.garmentTypeSelection.garmentTypes.filter(
-          (garmentType) =>
-            createStyleBaseGarmentSpec(garmentType).key === target.garmentKey,
+      ? getStep1BaseGarmentSpecs(input.garmentTypeSelection).filter(
+          (spec) => spec.key === target.garmentKey,
         ).length
       : 0;
   const membershipCount =
@@ -684,11 +687,14 @@ export const removeFuturePhysicalGarmentOccurrence = (
       );
   } else if (uploadedSource) {
     if (
+      getStep1BaseGarmentSpecs(input.garmentTypeSelection).some(
+        (spec) => spec.key === target.garmentKey,
+      ) ||
       input.garmentTypeSelection.garmentTypes.includes(targetStepOneGarmentType)
     ) {
-      nextGarmentTypeSelection = removeStep1GarmentType({
+      nextGarmentTypeSelection = removeStep1GarmentOccurrence({
         state: input.garmentTypeSelection,
-        garmentType: targetStepOneGarmentType,
+        garmentKey: target.garmentKey,
         normalizedCustomDetailCatalog: input.normalizedCustomDetailCatalog,
       });
     }
@@ -710,9 +716,9 @@ export const removeFuturePhysicalGarmentOccurrence = (
         composition: nextComposition,
       });
   } else {
-    nextGarmentTypeSelection = removeStep1GarmentType({
+    nextGarmentTypeSelection = removeStep1GarmentOccurrence({
       state: input.garmentTypeSelection,
-      garmentType: targetStepOneGarmentType,
+      garmentKey: target.garmentKey,
       normalizedCustomDetailCatalog: input.normalizedCustomDetailCatalog,
     });
   }
