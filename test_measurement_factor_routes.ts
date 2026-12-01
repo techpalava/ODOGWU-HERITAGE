@@ -172,40 +172,81 @@ const dressLowFilled = fillRequired("E", "low_risk");
 assert.equal(isFutureMeasurementStageComplete(dressLowFilled.state), true);
 assert.equal(isTryOnUnlockedByMeasurements(dressLowFilled.state), true);
 
-const midLongShirtLowFilled = fillRequired("B", "low_risk");
-assert.equal(isFutureMeasurementStageComplete(midLongShirtLowFilled.state), false);
-assert.equal(isTryOnUnlockedByMeasurements(midLongShirtLowFilled.state), false);
-const midSleeve = midLongShirtLowFilled.plan.requirements.find(
+const longSleeveShirtLowFilled = fillRequired("B", "low_risk");
+assert.equal(isFutureMeasurementStageComplete(longSleeveShirtLowFilled.state), true);
+assert.equal(isTryOnUnlockedByMeasurements(longSleeveShirtLowFilled.state), true);
+assert.equal(
+  longSleeveShirtLowFilled.plan.requirements.some(
+    (requirement) => requirement.measurementId === "sleeve_length_mid",
+  ),
+  false,
+  "Profile B (shirt_std_midlong) resolves directly to Long Sleeve Length without Mid Sleeve Length.",
+);
+assert.equal(
+  longSleeveShirtLowFilled.plan.requirements.some(
+    (requirement) =>
+      requirement.measurementId === "sleeve_length_long" &&
+      requirement.directInput &&
+      requirement.section === "required",
+  ),
+  true,
+);
+
+const midLongDressLowFilled = fillRequired("F", "low_risk");
+assert.equal(isFutureMeasurementStageComplete(midLongDressLowFilled.state), false);
+assert.equal(isTryOnUnlockedByMeasurements(midLongDressLowFilled.state), false);
+const midSleeve = midLongDressLowFilled.plan.requirements.find(
   (requirement) => requirement.measurementId === "sleeve_length_mid",
 );
 assert.ok(midSleeve);
 assert.equal(midSleeve.directInput, false);
 assert.equal(midSleeve.section, "required");
-assert.equal(midSleeve.alternativeGroup, "B_sleeve_length");
+assert.equal(midSleeve.alternativeGroup, "F_sleeve_length");
 assert.equal(midSleeve.inputSource, "route_marker");
-const midLongShirtOneSleeve = reconcileFutureMeasurementState({
+const midLongDressOneSleeve = reconcileFutureMeasurementState({
   state: setFutureMeasurementInput({
-    state: midLongShirtLowFilled.state,
+    state: midLongDressLowFilled.state,
     requirement: midSleeve,
     displayValue: 40,
   }),
-  plan: midLongShirtLowFilled.plan,
+  plan: midLongDressLowFilled.plan,
 });
-assert.equal(isFutureMeasurementStageComplete(midLongShirtOneSleeve), true);
-assert.equal(isTryOnUnlockedByMeasurements(midLongShirtOneSleeve), true);
+assert.equal(isFutureMeasurementStageComplete(midLongDressOneSleeve), true);
+assert.equal(isTryOnUnlockedByMeasurements(midLongDressOneSleeve), true);
 assert.equal(
-  midLongShirtLowFilled.plan.requirements.some(
+  midLongDressLowFilled.plan.requirements.some(
     (requirement) =>
       requirement.measurementId === "sleeve_length_long" &&
       !requirement.directInput &&
       requirement.section === "required" &&
-      requirement.alternativeGroup === "B_sleeve_length",
+      requirement.alternativeGroup === "F_sleeve_length",
   ),
   true,
   "Unresolved sleeve alternatives stay a required one-of group, not two independent required rows.",
 );
 
-for (const profileId of ["B", "F", "H"] as const) {
+for (const route of ["medium_risk", "high_risk"] as const) {
+  const planB = planFor("B", route);
+  assert.equal(
+    planB.requirements.some((requirement) => requirement.measurementId === "sleeve_length_mid"),
+    false,
+    `Profile B ${route} excludes Mid Sleeve Length`,
+  );
+  assert.equal(
+    planB.requirements.some(
+      (requirement) =>
+        requirement.measurementId === "sleeve_length_long" &&
+        requirement.inputSource === "calculated_average_factor",
+    ),
+    true,
+    `Profile B ${route} estimates Long Sleeve Length from height`,
+  );
+  const filledB = fillRequired("B", route);
+  assert.equal(isFutureMeasurementStageComplete(filledB.state), true);
+  assert.equal(isTryOnUnlockedByMeasurements(filledB.state), true);
+}
+
+for (const profileId of ["F", "H"] as const) {
   for (const route of ["medium_risk", "high_risk"] as const) {
     const plan = planFor(profileId, route);
     const sleeveOneOf = plan.requirements.filter(
@@ -585,27 +626,14 @@ for (const requirement of fredPlan.requirements.filter((item) => item.directInpu
 }
 fredState = reconcileFutureMeasurementState({ state: fredState, plan: fredPlan });
 assert.equal(
-  fredState.calculationStatus,
-  "incomplete",
-  "Profile B High Risk stays incomplete until mid/long sleeve one-of is satisfied",
+  fredPlan.requirements.some(
+    (candidate) =>
+      candidate.garmentKey === "fred:shirt:1" &&
+      candidate.measurementId === "sleeve_length_mid",
+  ),
+  false,
+  "Profile B shirt_std_midlong excludes Mid Sleeve Length",
 );
-const fredMidSleeve = fredPlan.requirements.find(
-  (candidate) =>
-    candidate.garmentKey === "fred:shirt:1" &&
-    candidate.measurementId === "sleeve_length_mid" &&
-    candidate.alternativeGroup === "B_sleeve_length",
-)!;
-assert.equal(fredMidSleeve.inputSource, "route_marker");
-assert.equal(fredMidSleeve.section, "required");
-assert.equal(fredMidSleeve.directInput, false);
-const fredLongSleeve = fredPlan.requirements.find(
-  (candidate) =>
-    candidate.garmentKey === "fred:shirt:1" &&
-    candidate.measurementId === "sleeve_length_long" &&
-    candidate.alternativeGroup === "B_sleeve_length",
-)!;
-assert.equal(fredLongSleeve.inputSource, "route_marker");
-assert.equal(fredLongSleeve.section, "required");
 assert.equal(
   fredPlan.requirements.some(
     (candidate) =>
@@ -613,14 +641,9 @@ assert.equal(
       candidate.measurementId === "sleeve_length_long" &&
       candidate.inputSource === "calculated_average_factor",
   ),
-  false,
+  true,
+  "Profile B High Risk derives Long Sleeve Length from height",
 );
-fredState = setFutureMeasurementInput({
-  state: fredState,
-  requirement: fredMidSleeve,
-  displayValue: 15.5,
-});
-fredState = reconcileFutureMeasurementState({ state: fredState, plan: fredPlan });
 assert.equal(fredState.calculationStatus, "complete");
 assert.equal(fredState.entered.shared.chest_bust_circumference?.provenance, "customer_entered");
 assert.equal(fredState.entered.shared.belly_circumference?.provenance, "customer_entered");
@@ -631,12 +654,8 @@ assert.equal(
   "customer_entered",
 );
 assert.equal(
-  fredState.entered.byGarmentKey["fred:shirt:1"]?.sleeve_length_mid?.provenance,
-  "customer_entered",
-);
-assert.equal(
-  fredState.derived.byGarmentKey["fred:shirt:1"]?.sleeve_length_long,
-  undefined,
+  fredState.derived.byGarmentKey["fred:shirt:1"]?.sleeve_length_long?.provenance,
+  "calculated_average_factor",
 );
 
 const fredAutomaticRows = [

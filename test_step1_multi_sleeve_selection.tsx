@@ -14,6 +14,9 @@ import type {
 } from "./src/types";
 import { GarmentTypeStep, getGarmentTypeStepPresentation } from "./src/components/GarmentTypeStep";
 import { DormantFutureCustomDetailsStep } from "./src/components/DormantFutureCustomDetailsStep";
+import { DormantFutureFabricStep } from "./src/components/DormantFutureFabricStep";
+import { Step1FabricAssignmentDialog } from "./src/components/Step1FabricAssignmentDialog";
+import { buildStep1FabricAssignmentCandidates } from "./src/utils/step1FabricAssignmentPopup";
 import { inspectCustomDetailCatalog, normalizeCustomDetailCatalog } from "./src/utils/catalogHelpers";
 import {
   STEP_1_GARMENT_CARD_PRESETS,
@@ -26,6 +29,7 @@ import {
   getStep1BaseGarmentSpecs,
   parseBaseGarmentTypeFromKey,
   parseBasePresetIdFromKey,
+  resolveStep1SiblingSleeveDisplayLabel,
 } from "./src/utils/garmentLengthVariant";
 import {
   inspectPersistedGarmentTypeStepSelection,
@@ -1426,7 +1430,236 @@ const shirtStyle = {
 }
 
 // =============================================================================
-// 6. Journey 3 Regression: Sibling Sleeves Autosave + Step 1 Deselect + Reload
+// 6. P1 Regressions: Step 2 Sibling Sleeve Labels & Step 6 Long Sleeve Only
+// =============================================================================
+{
+  const singleShirtSelection = selectStep1GarmentCardPreset({
+    currentSelection: {
+      garmentTypes: [],
+      demographic: "male",
+      audienceSelection: { schemaVersion: 1, demographics: ["male"] },
+      constructionByGarment: {},
+    },
+    presetId: "shirt_short_sleeve",
+    normalizedCustomDetailCatalog: catalog,
+  }).selection;
+
+  const bothShirtsSelection = selectStep1GarmentCardPreset({
+    currentSelection: singleShirtSelection,
+    presetId: "shirt_long_sleeve",
+    normalizedCustomDetailCatalog: catalog,
+  }).selection;
+
+  const reverseLongFirst = selectStep1GarmentCardPreset({
+    currentSelection: {
+      garmentTypes: [],
+      demographic: "male",
+      audienceSelection: { schemaVersion: 1, demographics: ["male"] },
+      constructionByGarment: {},
+    },
+    presetId: "shirt_long_sleeve",
+    normalizedCustomDetailCatalog: catalog,
+  }).selection;
+  const reverseBothShirts = selectStep1GarmentCardPreset({
+    currentSelection: reverseLongFirst,
+    presetId: "shirt_short_sleeve",
+    normalizedCustomDetailCatalog: catalog,
+  }).selection;
+
+  // Single garment preserves plain label (returns null from sibling disambiguator)
+  assert.equal(
+    resolveStep1SiblingSleeveDisplayLabel(singleShirtSelection, "base:shirt", "shirt"),
+    null,
+    "Single shirt must keep existing plain Step 2 label",
+  );
+
+  // Sibling shirts disambiguate cleanly in both Short-first and Long-first order
+  assert.equal(
+    resolveStep1SiblingSleeveDisplayLabel(bothShirtsSelection, "base:shirt", "shirt"),
+    "Standard Shirt — Short Sleeve",
+  );
+  assert.equal(
+    resolveStep1SiblingSleeveDisplayLabel(
+      bothShirtsSelection,
+      "base:preset:shirt_long_sleeve",
+      "shirt",
+    ),
+    "Standard Shirt — Long Sleeve",
+  );
+  assert.equal(
+    resolveStep1SiblingSleeveDisplayLabel(reverseBothShirts, "base:shirt", "shirt"),
+    "Standard Shirt — Long Sleeve",
+  );
+  assert.equal(
+    resolveStep1SiblingSleeveDisplayLabel(
+      reverseBothShirts,
+      "base:preset:shirt_short_sleeve",
+      "shirt",
+    ),
+    "Standard Shirt — Short Sleeve",
+  );
+
+  // Step 4 length switch on a sibling shirt keeps the sleeve label aligned with physical length
+  assert.equal(
+    resolveStep1SiblingSleeveDisplayLabel(
+      bothShirtsSelection,
+      "base:preset:shirt_long_sleeve",
+      "kaftan",
+    ),
+    "Long Shirt — Long Sleeve",
+  );
+
+  const testFabrics: Fabric[] = [
+    {
+      code: "ODG-007",
+      name: "Classic Ivory Shield",
+      description: "Lace",
+      color: "Blue",
+      colorHex: "#1d4ed8",
+      priceMultiplier: 1,
+      stockStatus: "IN_STOCK",
+    },
+    {
+      code: "ODG-009",
+      name: "Ivory Imperial Leaf",
+      description: "Ankara",
+      color: "Brown",
+      colorHex: "#78350f",
+      priceMultiplier: 1,
+      stockStatus: "IN_STOCK",
+    },
+  ];
+  const emptyFabricState = FabricAllocationStateEngine.initialize();
+
+  // Assign Fabric to Garments modal candidates carry explicit sibling sleeve labels
+  const siblingCandidates = buildStep1FabricAssignmentCandidates({
+    garmentTypeSelection: bothShirtsSelection,
+    fabricAllocationState: emptyFabricState,
+    fabricCode: "ODG-007",
+    fabrics: testFabrics,
+  });
+  assert.deepEqual(
+    siblingCandidates.map((candidate) => [candidate.garmentKey, candidate.garmentLabel]),
+    [
+      ["base:shirt", "Standard Shirt — Short Sleeve"],
+      ["base:preset:shirt_long_sleeve", "Standard Shirt — Long Sleeve"],
+    ],
+  );
+  const singleCandidate = buildStep1FabricAssignmentCandidates({
+    garmentTypeSelection: singleShirtSelection,
+    fabricAllocationState: emptyFabricState,
+    fabricCode: "ODG-007",
+    fabrics: testFabrics,
+  });
+  assert.equal(singleCandidate[0]?.garmentLabel, undefined);
+
+  const modalMarkup = renderToStaticMarkup(
+    createElement(Step1FabricAssignmentDialog, {
+      displayFabric: testFabrics[0],
+      currentFabric: testFabrics[0],
+      candidates: siblingCandidates,
+      selectedGarmentKeys: [],
+      selectedCount: 0,
+      selectedCapacityUnits: 0,
+      maxCapacityUnits: 2,
+      canAssignSelected: false,
+      canUseForAll: true,
+      groupingCapacityStatus: null,
+      selectedCapacityMessage: null,
+      remainingCapacityMessage: null,
+      errorMessage: null,
+      onToggleGarmentKey: () => undefined,
+      onAssignSelected: () => undefined,
+      onUseForAll: () => undefined,
+      onCancel: () => undefined,
+    }),
+  );
+  assert.equal(
+    modalMarkup.includes("Standard Shirt — Short Sleeve"),
+    true,
+    "Assign Fabric to Garments modal must show Short Sleeve label",
+  );
+  assert.equal(
+    modalMarkup.includes("Standard Shirt — Long Sleeve"),
+    true,
+    "Assign Fabric to Garments modal must show Long Sleeve label",
+  );
+
+  // DormantFutureFabricStep cards clearly distinguish Short vs Long Sleeve
+  const step2Completion = getFutureFabricStageCompletion({
+    garmentTypeSelection: bothShirtsSelection,
+    fabricAllocationState: emptyFabricState,
+    fabrics: testFabrics,
+  });
+  const step2Markup = renderToStaticMarkup(
+    createElement(DormantFutureFabricStep, {
+      garmentTypeSelection: bothShirtsSelection,
+      fabricAllocationState: emptyFabricState,
+      completion: step2Completion,
+      requiredFabricQuantity: 1,
+      selectedFabricQuantity: 0,
+      constructionPrice: 135,
+      fabrics: testFabrics,
+      onAssignFabricToGarment: () => undefined,
+      onAssignSameFabricProduct: () => undefined,
+      onAssignGarmentToExistingAllocation: () => undefined,
+      onRemoveFabricFromGarment: () => undefined,
+      onUseSameFabricForGarment: () => undefined,
+      onUseSameFabric: () => undefined,
+      onChooseAnotherFabric: () => undefined,
+      onCancelPendingFabric: () => undefined,
+      onChangeFabricAllocationProduct: () => undefined,
+      onContinue: () => undefined,
+      onBack: () => undefined,
+    }),
+  );
+  assert.equal(
+    step2Markup.includes("Standard Shirt — Short Sleeve"),
+    true,
+    "Step 2 garment card must render Standard Shirt — Short Sleeve",
+  );
+  assert.equal(
+    step2Markup.includes("Standard Shirt — Long Sleeve"),
+    true,
+    "Step 2 garment card must render Standard Shirt — Long Sleeve",
+  );
+
+  // Step 6 Measurements: Standard Shirt — Long Sleeve asks ONLY for Long Sleeve Length (zero Mid Sleeve Length)
+  const bothMeasurementGarments = getMeasurementPhysicalGarments({
+    garmentTypeSelection: bothShirtsSelection,
+  });
+  for (const route of ["low_risk", "medium_risk", "high_risk", "sample_cloth"] as const) {
+    const plan = planMeasurementRequirements({
+      route,
+      garmentTypeSelection: bothShirtsSelection,
+      physicalGarments: bothMeasurementGarments,
+    });
+    const longSleeveRequirements = plan.requirements.filter(
+      (req) => req.garmentKey === "base:preset:shirt_long_sleeve",
+    );
+    assert.equal(
+      longSleeveRequirements.some((req) => req.measurementId === "sleeve_length_mid"),
+      false,
+      `Long Sleeve shirt must NEVER show Mid Sleeve Length on route=${route}`,
+    );
+    assert.equal(
+      longSleeveRequirements.some((req) => req.measurementId === "sleeve_length_long"),
+      true,
+      `Long Sleeve shirt must include Long Sleeve Length on route=${route}`,
+    );
+    const shortSleeveRequirements = plan.requirements.filter(
+      (req) => req.garmentKey === "base:shirt",
+    );
+    assert.equal(
+      shortSleeveRequirements.some((req) => req.measurementId === "sleeve_length_short"),
+      true,
+      `Short Sleeve shirt must include Short Sleeve Length on route=${route}`,
+    );
+  }
+}
+
+// =============================================================================
+// 7. Journey 3 Regression: Sibling Sleeves Autosave + Step 1 Deselect + Reload
 // =============================================================================
 {
   const memory = new Map<string, string>();
@@ -1466,6 +1699,7 @@ const shirtStyle = {
       stockStatus: "IN_STOCK",
     },
   ];
+
   const shirtStyle: StyleCategory = {
     id: "style-journey3-shirt",
     name: "Journey 3 Shirt Style",
