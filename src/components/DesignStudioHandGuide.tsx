@@ -343,8 +343,9 @@ export function DesignStudioHandGuide({
 
     const rect = targetEl.getBoundingClientRect();
     const isNeutralGroup =
-      resolved.matchedSelector === '[data-hand-guide-target="measurement-option-group"]' &&
-      !forceContinueHint;
+      (resolved.matchedSelector === '[data-hand-guide-target="measurement-option-group"]' &&
+        !forceContinueHint) ||
+      resolved.modalActive;
     const isDiagonalPay =
       resolved.matchedSelector === '[data-hand-guide-target="payment-pay-button"]';
 

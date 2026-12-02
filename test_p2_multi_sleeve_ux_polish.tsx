@@ -147,4 +147,34 @@ const indexCss = fs.readFileSync(path.join(process.cwd(), "src/index.css"), "utf
 assert.ok(indexCss.includes("Playfair+Display:ital,wght@0,400"));
 assert.ok(!indexCss.includes("Playfair+Display:ital,wght="));
 
+// 7. Step 6 MeasurementStep overrides occurrenceLabels with garmentLabels
+const measurementStepSrc = fs.readFileSync(
+  path.join(process.cwd(), "src/components/DormantFutureMeasurementStep.tsx"),
+  "utf8",
+);
+assert.ok(measurementStepSrc.includes("baseOccurrenceLabels = projectOccurrenceDisplayLabels(physicalGarments)"));
+assert.ok(measurementStepSrc.includes("const customLabel = garmentLabels[key]"));
+
+// 8. Step 8/10 Summary uses resolveStep1SiblingSleeveDisplayLabel
+const summarySrc = fs.readFileSync(
+  path.join(process.cwd(), "src/utils/designStudioFutureSummary.ts"),
+  "utf8",
+);
+assert.ok(summarySrc.includes("resolveStep1SiblingSleeveDisplayLabel("));
+
+// 9. Step 10 in-place garment removal refreshes futurePaymentReviewHandoff
+const studioViewSrc = fs.readFileSync(
+  path.join(process.cwd(), "src/components/DesignStudioView.tsx"),
+  "utf8",
+);
+assert.ok(studioViewSrc.includes("setFuturePaymentReviewRemovalRefreshNonce"));
+assert.ok(studioViewSrc.includes("if (futurePaymentReviewRemovalRefreshNonce === 0) return;"));
+
+// 10. Guided modals anchor hand guide above target (top-center) to avoid covering buttons below
+const handGuideSrc = fs.readFileSync(
+  path.join(process.cwd(), "src/components/DesignStudioHandGuide.tsx"),
+  "utf8",
+);
+assert.ok(handGuideSrc.includes("resolved.modalActive;"));
+
 console.log("test_p2_multi_sleeve_ux_polish.tsx passed");
