@@ -79,6 +79,8 @@ export const FABRIC_GARMENT_CAPACITY_UNITS: Readonly<
   kaftan: 1,
   full_length_gown: 2,
   agbada: 2,
+  suit_jacket: 2,
+  waistcoat: 1,
   other: 1,
 };
 
@@ -132,6 +134,8 @@ export const STYLE_BASE_GARMENT_TYPES: readonly FabricGarmentType[] = [
   "kaftan",
   "full_length_gown",
   "agbada",
+  "suit_jacket",
+  "waistcoat",
 ];
 
 export const createStyleBaseGarmentSpec = (
@@ -282,6 +286,8 @@ const BASE_CUSTOM_DETAIL_GROUPS: Readonly<
   kaftan: ["shirt", "neck"],
   full_length_gown: ["dress", "neck"],
   agbada: ["shirt", "neck", "trousers"],
+  suit_jacket: ["suit_jacket"],
+  waistcoat: ["waistcoat"],
   other: [],
 };
 

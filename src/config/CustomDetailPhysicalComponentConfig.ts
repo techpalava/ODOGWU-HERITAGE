@@ -94,6 +94,59 @@ export const CUSTOM_DETAIL_PHYSICAL_COMPONENTS_BY_GARMENT: Readonly<
       keyStrategy: "child",
     },
   ],
+  suit_jacket: [
+    {
+      componentId: "suit_jacket_construction",
+      garmentType: "suit_jacket",
+      garmentGroups: ["suit_jacket"],
+      order: 10,
+      keyStrategy: "parent",
+    },
+    {
+      componentId: "suit_jacket_lapel",
+      garmentType: "suit_jacket",
+      garmentGroups: ["suit_jacket"],
+      order: 20,
+      keyStrategy: "parent",
+    },
+    {
+      componentId: "suit_jacket_vents",
+      garmentType: "suit_jacket",
+      garmentGroups: ["suit_jacket"],
+      order: 30,
+      keyStrategy: "parent",
+    },
+    {
+      componentId: "suit_jacket_pockets",
+      garmentType: "suit_jacket",
+      garmentGroups: ["suit_jacket"],
+      order: 40,
+      keyStrategy: "parent",
+    },
+    {
+      componentId: "suit_jacket_lining",
+      garmentType: "suit_jacket",
+      garmentGroups: ["suit_jacket"],
+      order: 50,
+      keyStrategy: "parent",
+    },
+  ],
+  waistcoat: [
+    {
+      componentId: "waistcoat_construction",
+      garmentType: "waistcoat",
+      garmentGroups: ["waistcoat"],
+      order: 10,
+      keyStrategy: "parent",
+    },
+    {
+      componentId: "waistcoat_pockets",
+      garmentType: "waistcoat",
+      garmentGroups: ["waistcoat"],
+      order: 20,
+      keyStrategy: "parent",
+    },
+  ],
 };
 
 const CANONICAL_PHYSICAL_GARMENT_TYPE_SET = new Set<string>(

@@ -168,6 +168,8 @@ const CUSTOM_DETAIL_GARMENT_GROUPS = new Set<CustomDetailGarmentGroup>([
   "bum_shorts",
   "trousers",
   "skirt",
+  "suit_jacket",
+  "waistcoat",
   "personalized",
 ]);
 const CUSTOM_DETAIL_SELECTION_GROUPS = new Set<CustomDetailSelectionGroup>([
@@ -185,6 +187,13 @@ const CUSTOM_DETAIL_SELECTION_GROUPS = new Set<CustomDetailSelectionGroup>([
   "trouser_pockets",
   "skirt_length",
   "skirt_pockets",
+  "suit_jacket_construction",
+  "suit_jacket_lapel",
+  "suit_jacket_vents",
+  "suit_jacket_pockets",
+  "suit_jacket_lining",
+  "waistcoat_construction",
+  "waistcoat_pockets",
   "shirt_additional",
   "dress_additional",
   "neck_additional",

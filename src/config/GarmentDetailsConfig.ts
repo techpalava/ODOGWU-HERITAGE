@@ -69,6 +69,13 @@ export const CUSTOM_DETAIL_SELECTION_GROUP_ORDER: Readonly<
   trouser_pockets: 110,
   standard_shorts_fastening: 120,
   standard_shorts_pockets: 130,
+  suit_jacket_construction: 140,
+  suit_jacket_lapel: 150,
+  suit_jacket_vents: 160,
+  suit_jacket_pockets: 170,
+  suit_jacket_lining: 180,
+  waistcoat_construction: 190,
+  waistcoat_pockets: 200,
 };
 
 export const CUSTOM_DETAIL_OPTION_ORDER: Readonly<Record<string, number>> = {
@@ -183,6 +190,27 @@ export const CUSTOM_DETAIL_SELECTION_GROUP_PRESENTATION: Readonly<
   },
   skirt_pockets: {
     title: "Pockets",
+  },
+  suit_jacket_construction: {
+    title: "Suit Jacket Construction",
+  },
+  suit_jacket_lapel: {
+    title: "Suit Jacket Lapel",
+  },
+  suit_jacket_vents: {
+    title: "Suit Jacket Vents",
+  },
+  suit_jacket_pockets: {
+    title: "Suit Jacket Pockets",
+  },
+  suit_jacket_lining: {
+    title: "Suit Jacket Lining",
+  },
+  waistcoat_construction: {
+    title: "Waistcoat Construction",
+  },
+  waistcoat_pockets: {
+    title: "Waistcoat Pockets",
   },
 };
 

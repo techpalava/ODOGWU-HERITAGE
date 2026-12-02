@@ -73,6 +73,8 @@ export function getFabricGarmentLabel(
     case "long_skirt": return "Long Skirt";
     case "standard_shorts": return "Nikka / Standard Shorts";
     case "bum_shorts": return "Bum Shorts";
+    case "suit_jacket": return "Suit Jacket";
+    case "waistcoat": return "Waistcoat";
     case "agbada": return "Agbada";
     case "other": return "Other Garment";
   }

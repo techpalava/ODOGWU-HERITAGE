@@ -22,7 +22,8 @@ export const MEASUREMENT_ROUTE_MARKER_STYLE = {
 
 export type MeasurementProfileId =
   | "A" | "B" | "C" | "D" | "E" | "F" | "G"
-  | "H" | "I" | "J" | "K" | "L" | "M";
+  | "H" | "I" | "J" | "K" | "L" | "M"
+  | "N" | "O";
 
 export type CanonicalMeasurementId =
   | "head_circumference"
@@ -546,6 +547,9 @@ export const MEASUREMENT_PROFILES: readonly MeasurementProfile[] = [
   profile("K", "Bum Shorts", "BUM SHORTS", 223, "bum_shorts", allDemographics, []),
   profile("L", "Standard-Length Skirt", "SKIRTS — STANDARD", 238, "skirt", femaleDemographics, ["skirt_std"]),
   profile("M", "Long Skirt", "SKIRTS — LONG", 253, "skirt", femaleDemographics, ["skirt_long"]),
+  /** Manual-only suit garments: Critical measurement + On-Site + Sample Cloth only. No height-derived factors. */
+  profile("N", "Suit Jacket — Manual Critical", "SUIT JACKET (MANUAL)", 1, "suit_jacket", allDemographics, [], { total_height: null, shoulder_length: null, chest_bust_circumference: null, waist_circumference: null }),
+  profile("O", "Waistcoat — Manual Critical", "WAISTCOAT (MANUAL)", 1, "waistcoat", allDemographics, [], { total_height: null, shoulder_length: null }),
 ] as const;
 
 export const EXPECTED_MEASUREMENT_SOURCE_MARKER_COUNTS: Readonly<

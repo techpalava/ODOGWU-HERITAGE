@@ -285,7 +285,9 @@ service cloud.firestore {
           "dress",
           "kaftan",
           "full_length_gown",
-          "agbada"
+          "agbada",
+          "suit_jacket",
+          "waistcoat"
         ])
         && data.demographics is list
         && data.demographics.hasOnly(["male", "female"])
@@ -312,7 +314,9 @@ service cloud.firestore {
           "dress",
           "kaftan",
           "full_length_gown",
-          "agbada"
+          "agbada",
+          "suit_jacket",
+          "waistcoat"
         ])
         && data.adaptability.demographics is list
         && data.adaptability.demographics.hasOnly(["male", "female"])
@@ -345,7 +349,9 @@ service cloud.firestore {
           "dress",
           "kaftan",
           "full_length_gown",
-          "agbada"
+          "agbada",
+          "suit_jacket",
+          "waistcoat"
         ])
         && (
           (data.status == "known" && data.garmentTypes.size() > 0)
