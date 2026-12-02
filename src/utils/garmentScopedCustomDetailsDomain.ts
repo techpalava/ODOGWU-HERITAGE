@@ -70,6 +70,8 @@ const FUTURE_CUSTOM_DETAIL_GARMENT_ORDER: readonly CanonicalPhysicalGarmentType[
   "kaftan",
   "full_length_gown",
   "agbada",
+  "suit_jacket",
+  "waistcoat",
 ];
 
 const GARMENT_ORDER = new Map(
@@ -90,6 +92,8 @@ const CONSTRUCTION_GROUP_GARMENT_GROUP: Readonly<
   bum_shorts_fastening: "bum_shorts",
   trouser_fastening: "trousers",
   skirt_length: "skirt",
+  suit_jacket_construction: "suit_jacket",
+  waistcoat_construction: "waistcoat",
 };
 
 const compareSelectionGroups = (

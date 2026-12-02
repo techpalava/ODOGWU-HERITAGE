@@ -58,6 +58,17 @@ const DEFAULT_CUSTOM_DETAILS_BY_GARMENT_TYPE: Readonly<
     trouser_fastening: "trouser_rope",
     trouser_pockets: "trouser_pocket_none",
   },
+  suit_jacket: {
+    suit_jacket_construction: "suit_jacket_single_breasted",
+    suit_jacket_lapel: "suit_jacket_lapel_notch",
+    suit_jacket_vents: "suit_jacket_vent_single",
+    suit_jacket_pockets: "suit_jacket_pocket_flap",
+    suit_jacket_lining: "suit_jacket_lining_full",
+  },
+  waistcoat: {
+    waistcoat_construction: "waistcoat_single_breasted",
+    waistcoat_pockets: "waistcoat_pocket_welt",
+  },
 };
 
 /**

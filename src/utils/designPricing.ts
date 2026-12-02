@@ -242,6 +242,14 @@ export const CONSTRUCTION_SEWING_COST_MAP = {
     standard: 5.31,
     long: 5.94,
   },
+  suit_jacket: {
+    singleBreasted: 12.5,
+    doubleBreasted: 13.75,
+  },
+  waistcoat: {
+    singleBreasted: 5.63,
+    doubleBreasted: 6.25,
+  },
 } as const;
 
 export const getConstructionSewingCost = (
@@ -287,6 +295,14 @@ export const getConstructionSewingCost = (
     trouser_belt: CONSTRUCTION_SEWING_COST_MAP.trouser.belt,
     skirt_std: CONSTRUCTION_SEWING_COST_MAP.skirt.standard,
     skirt_long: CONSTRUCTION_SEWING_COST_MAP.skirt.long,
+    suit_jacket_single_breasted:
+      CONSTRUCTION_SEWING_COST_MAP.suit_jacket.singleBreasted,
+    suit_jacket_double_breasted:
+      CONSTRUCTION_SEWING_COST_MAP.suit_jacket.doubleBreasted,
+    waistcoat_single_breasted:
+      CONSTRUCTION_SEWING_COST_MAP.waistcoat.singleBreasted,
+    waistcoat_double_breasted:
+      CONSTRUCTION_SEWING_COST_MAP.waistcoat.doubleBreasted,
   };
 
   return getSelectedCustomDetailOptionIds(details).reduce(
