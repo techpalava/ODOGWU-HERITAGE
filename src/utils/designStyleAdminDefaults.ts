@@ -123,6 +123,8 @@ export const ADAPTABLE_DESIGN_STYLE_GARMENT_TYPES: readonly CanonicalPhysicalGar
     "kaftan",
     "full_length_gown",
     "agbada",
+    "suit_jacket",
+    "waistcoat",
   ];
 
 export const deriveFeaturesMaleAndFemale = (

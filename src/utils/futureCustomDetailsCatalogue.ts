@@ -74,6 +74,8 @@ const PARENT_SECTIONS_BY_GARMENT: Readonly<
   kaftan: ["shirt", "neck"],
   full_length_gown: ["dress", "neck"],
   agbada: ["shirt", "neck", "trousers"],
+  suit_jacket: [],
+  waistcoat: [],
 };
 
 const ADDITIONAL_COST_PARENT_SECTION: Readonly<

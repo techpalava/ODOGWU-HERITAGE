@@ -52,6 +52,8 @@ const GARMENT_TYPE_LABELS: Readonly<Record<CanonicalPhysicalGarmentType, string>
   dress: "Short Dress",
   full_length_gown: "Full-Length Gown",
   agbada: "Agbada",
+  suit_jacket: "Suit Jacket",
+  waistcoat: "Waistcoat",
 };
 
 const defaultGalleryStore = (): AiTryOnGalleryStore | null => {

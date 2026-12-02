@@ -8,6 +8,7 @@ import {
   MEASUREMENT_BLUEPRINT_VERSION,
   MEASUREMENT_DEFINITIONS,
   MEASUREMENT_FORMULA_VERSION,
+  MEASUREMENT_PROFILELESS_GARMENT_TYPES,
   MEASUREMENT_PROFILES,
   SQUARE_NECK_OPTION_IDS,
   type CanonicalMeasurementId,
@@ -758,10 +759,18 @@ export const resolveHydratedMeasurementPhysicalGarments = ({
   });
 };
 
+/** Agbada, Other, Suit Jacket and Waistcoat have no measurement profile. */
+export const isMeasurementProfilelessGarmentType = (
+  garmentType: FabricGarmentType,
+): boolean =>
+  (MEASUREMENT_PROFILELESS_GARMENT_TYPES as readonly FabricGarmentType[]).includes(
+    garmentType,
+  );
+
 const getMeasurementProfilesForPhysicalGarment = (
   garmentType: FabricGarmentType,
 ): readonly MeasurementProfile[] => {
-  if (garmentType === "agbada" || garmentType === "other") {
+  if (isMeasurementProfilelessGarmentType(garmentType)) {
     return [];
   }
   const measurementFamily =
@@ -849,7 +858,7 @@ export const resolveMeasurementProfile = ({
   additionalGarmentConstructions?: AdditionalGarmentConstructionStateV1;
 }): MeasurementProfileResolution => {
   const { garmentKey, garmentType } = garment;
-  if (["agbada", "other"].includes(garmentType)) {
+  if (isMeasurementProfilelessGarmentType(garmentType)) {
     return { status: "unmapped", garmentKey, garmentType, code: "measurement_profile_unmapped" };
   }
   const demographic = garmentTypeSelection.demographic;

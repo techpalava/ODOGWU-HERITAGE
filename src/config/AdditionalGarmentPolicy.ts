@@ -72,7 +72,7 @@ export const resolveGarmentPolicyDemographic = (
 
 /** Long Skirt is currently authorized only as a base garment. */
 export const isAdditionalGarmentType = (garmentType: FabricGarmentType): boolean =>
-  garmentType !== "other" && garmentType !== "long_skirt";
+  garmentType !== "other" && garmentType !== "long_skirt" && garmentType !== "suit_jacket" && garmentType !== "waistcoat";
 
 export const resolveAdditionalGarmentPolicyCandidates = (
   mainComposition: readonly FabricCapacityGarmentSpec[],
@@ -131,6 +131,8 @@ export const ADDITIONAL_GARMENT_DISPLAY_ORDER: Readonly<
   trouser: 80,
   standard_shorts: 90,
   other: 100,
+  suit_jacket: 110,
+  waistcoat: 115,
 };
 
 export const sortAdditionalGarmentPolicyCandidates = <

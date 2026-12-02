@@ -94,6 +94,8 @@ export const CUSTOM_DETAIL_PHYSICAL_COMPONENTS_BY_GARMENT: Readonly<
       keyStrategy: "child",
     },
   ],
+  suit_jacket: parentComponent("suit_jacket", "suit_jacket", ["suit_jacket"]),
+  waistcoat: parentComponent("waistcoat", "waistcoat", ["waistcoat"]),
 };
 
 const CANONICAL_PHYSICAL_GARMENT_TYPE_SET = new Set<string>(
