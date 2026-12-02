@@ -41,6 +41,7 @@ import {
 } from "./designPricing.js";
 import { projectAuthoritativePhysicalOccurrences, resolveOccurrenceConstruction } from "./designSourceState.js";
 import { projectOccurrenceDisplayLabels, projectPersonGarmentLabels } from "./occurrenceDisplayLabel.js";
+import { resolveStep1SiblingSleeveDisplayLabel } from "./garmentLengthVariant.js";
 import { formatCustomerVisibleKaftanText } from "./optionalShortsPresentation.js";
 import type { DesignStyleStepOccurrencePresentation } from "./designStyleStepRuntime.js";
 import {
@@ -505,6 +506,11 @@ const mapGarments = ({
       garmentKey,
       garmentType,
       label:
+        resolveStep1SiblingSleeveDisplayLabel(
+          garmentTypeSelection,
+          garmentKey,
+          garmentType,
+        ) ||
         occurrenceLabels.get(garmentKey)?.conciseLabel ||
         getStep1GarmentDisplayLabel(garmentType),
       role: allocationAssignment?.sourceRole || sourceRole,

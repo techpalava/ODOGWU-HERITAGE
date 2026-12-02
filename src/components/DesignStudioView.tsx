@@ -958,6 +958,10 @@ export default function DesignStudioView({
     useState<string | null>(null);
   const [futurePaymentReviewHandoff, setFuturePaymentReviewHandoff] =
     useState<FutureOrderV2PaymentReviewHandoff | null>(null);
+  const [
+    futurePaymentReviewRemovalRefreshNonce,
+    setFuturePaymentReviewRemovalRefreshNonce,
+  ] = useState(0);
   const [futureOrderV2AddToCartStatus, setFutureOrderV2AddToCartStatus] =
     useState<"idle" | "added" | "already_present">("idle");
   const futureOrderV2PreparationRef =
@@ -8971,6 +8975,27 @@ export default function DesignStudioView({
       promptOrderFeedbackAfterSuccessfulContinue(fromStageId, "payment");
     }
   };
+  useEffect(() => {
+    if (futurePaymentReviewRemovalRefreshNonce === 0) return;
+    if (futureStageId !== "payment" || futurePaymentReviewConfirmed) return;
+    futureOrderV2PreparationRef.current = null;
+    futureOrderV2PreparationPrivateCapabilityRef.current = null;
+    futureOrderV2PreparationPersonalizedAuthorityRef.current = null;
+    futureOrderV2PreparationInFlightRef.current = false;
+    futureOrderV2PaymentAttemptRef.current = null;
+    futureOrderV2PaymentInFlightRef.current = false;
+    const nextResult = buildCurrentFutureOrderCandidateV2();
+    if (nextResult.status !== "valid") {
+      setFuturePaymentReviewHandoff(null);
+      setFuturePaymentReviewTransitionBlockers(nextResult.blockers);
+      navigateToFutureStage("shipping", getValidationNavigationTarget());
+      return;
+    }
+    setFuturePaymentReviewTransitionBlockers([]);
+    setFuturePaymentReviewHandoff(
+      createFutureOrderV2PaymentReviewHandoff(nextResult.candidate),
+    );
+  }, [futurePaymentReviewRemovalRefreshNonce]);
   const handlePrepareFutureOrderV2 = async (): Promise<FutureOrderV2PaymentReviewHandoff | null> => {
     if (futureOrderV2PreparationInFlightRef.current) return null;
     if (!(await ensureCurrentAppVersion())) return null;
@@ -11050,6 +11075,9 @@ export default function DesignStudioView({
         futureGarmentRemovalDialogRequestRef.current = null;
         setFutureGarmentRemovalDialogRequest(null);
         setFutureGarmentRemovalDialogError(null);
+        if (futureStageId === "payment" && !futurePaymentReviewConfirmed) {
+          setFuturePaymentReviewRemovalRefreshNonce((current) => current + 1);
+        }
         setFutureGarmentRemovalAnnouncement({
           kind: "success",
           message: `${request.target.occurrenceLabel} was removed from your order.`,

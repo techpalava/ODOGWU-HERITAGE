@@ -787,7 +787,20 @@ export const DormantFutureMeasurementStep = ({
   onBack,
   onContinue,
 }: DormantFutureMeasurementStepProps) => {
-  const occurrenceLabels = projectOccurrenceDisplayLabels(physicalGarments);
+  const baseOccurrenceLabels = projectOccurrenceDisplayLabels(physicalGarments);
+  const occurrenceLabels = garmentLabels
+    ? new Map(
+        Array.from(baseOccurrenceLabels.entries()).map(([key, entry]) => {
+          const customLabel = garmentLabels[key];
+          return [
+            key,
+            customLabel && customLabel.trim().length > 0
+              ? { ...entry, conciseLabel: customLabel }
+              : entry,
+          ] as const;
+        }),
+      )
+    : baseOccurrenceLabels;
   const resolveDisplayGarmentLabel = (
     garmentType?: string,
     garmentKey?: string,
