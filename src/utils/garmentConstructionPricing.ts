@@ -38,20 +38,24 @@ export const CANONICAL_PHYSICAL_GARMENT_TYPES: readonly CanonicalPhysicalGarment
   ...STYLE_BASE_GARMENT_TYPES,
 ] as CanonicalPhysicalGarmentType[];
 
-/** Customer-selectable Step 1 garment keys. Agbada remains canonical/internal only. */
+/**
+ * Customer-selectable Step 1 garment keys. Agbada, Suit Jacket and Waistcoat
+ * remain canonical/internal only (Suits are Phase 1 scaffolding, fail-closed).
+ */
 export type CustomerSelectableGarmentType = Exclude<
   CanonicalPhysicalGarmentType,
-  "agbada"
+  "agbada" | "suit_jacket" | "waistcoat"
 >;
 
 /**
  * Authoritative customer-facing garment picker list for Design Studio.
  * Agbada remains canonical/internal but is hidden from NEW customer selection.
+ * Suit Jacket and Waistcoat are canonical/internal only in Phase 1 (fail-closed pricing).
  * Excludes `other` (not a customer base garment card).
  */
 export const CUSTOMER_SELECTABLE_GARMENT_TYPES: readonly CanonicalPhysicalGarmentType[] =
   CANONICAL_PHYSICAL_GARMENT_TYPES.filter(
-    (garmentType) => garmentType !== "agbada",
+    (garmentType) => garmentType !== "agbada" && garmentType !== "suit_jacket" && garmentType !== "waistcoat",
   );
 
 const customerSelectableGarmentTypeRank = (
@@ -127,6 +131,8 @@ export const orderByStep1GarmentDisplayOrder = <T>(
 /**
  * The Step 1 catalogue owns the customer-facing name of a physical garment.
  * Stable garment IDs intentionally remain separate from this presentation data.
+ * Suit Jacket and Waistcoat are internal-only in Phase 1 (fail-closed pricing),
+ * but their display labels are defined for consistency in other contexts.
  */
 export const STEP_1_GARMENT_DISPLAY_LABELS: Readonly<
   Record<CanonicalPhysicalGarmentType, string>
@@ -141,6 +147,8 @@ export const STEP_1_GARMENT_DISPLAY_LABELS: Readonly<
   kaftan: "Long Shirt",
   full_length_gown: "Long Dress",
   agbada: "Long Shirt (Agbada)",
+  suit_jacket: "Suit Jacket",
+  waistcoat: "Waistcoat",
 };
 
 /**

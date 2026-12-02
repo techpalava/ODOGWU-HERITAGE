@@ -27,6 +27,7 @@ import {
   getOrderAwareFabricStockPresentation,
 } from "./fabricStockAvailability";
 import type { FabricStockPresentation } from "./fabricStockPresentation";
+import { resolveStep1SiblingSleeveDisplayLabel } from "./garmentLengthVariant";
 
 export const STEP1_FABRIC_ASSIGNMENT_TITLE = "Assign Fabric to Garments";
 export const STEP1_FABRIC_ASSIGNMENT_DESCRIPTION =
@@ -82,6 +83,7 @@ export type PendingStep1FabricAssignment = {
 export type Step1FabricAssignmentCandidate = {
   garmentKey: string;
   garmentType: FabricGarmentType;
+  garmentLabel?: string;
   fabricUnits: 1 | 2;
   capacityUsageCopy: string;
   individuallyAssignable: boolean;
@@ -496,9 +498,15 @@ export const buildStep1FabricAssignmentCandidates = ({
       garmentTypeSelection,
       fabricAllocationState,
     }).requiredFabricQuantity;
+    const siblingLabel = resolveStep1SiblingSleeveDisplayLabel(
+      garmentTypeSelection,
+      assignment.garmentKey,
+      assignment.garmentType,
+    );
     return {
       garmentKey: assignment.garmentKey,
       garmentType: assignment.garmentType,
+      ...(siblingLabel ? { garmentLabel: siblingLabel } : {}),
       fabricUnits: assignment.fabricUnits,
       capacityUsageCopy: getGarmentFabricCapacityUsageCopy(assignment.garmentType),
       individuallyAssignable,

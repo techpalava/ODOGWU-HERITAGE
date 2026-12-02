@@ -1292,17 +1292,42 @@ assert.equal(
 }
 
 {
-  const midLongShirtSelection: GarmentTypeStepSelection = {
+  const longSleeveShirtSelection: GarmentTypeStepSelection = {
     garmentTypes: ["shirt"],
     demographic: "male",
     constructionByGarment: {
       shirt: construction("shirt", "shirt_std_midlong", "shirt_construction"),
     },
   };
+  const longSleeveShirtPlan = planMeasurementRequirements({
+    route: "low_risk",
+    garmentTypeSelection: longSleeveShirtSelection,
+    physicalGarments: [{ garmentKey: "base:shirt", garmentType: "shirt" }],
+  });
+  const shirtSleeveIds = longSleeveShirtPlan.requirements
+    .filter(
+      (requirement) =>
+        requirement.measurementId === "sleeve_length_mid" ||
+        requirement.measurementId === "sleeve_length_long",
+    )
+    .map((requirement) => requirement.measurementId);
+  assert.deepEqual(
+    shirtSleeveIds,
+    ["sleeve_length_long"],
+    "Standard Shirt — Long Sleeve (shirt_std_midlong) must require only Long Sleeve Length, never Mid Sleeve Length",
+  );
+
+  const midLongDressSelection: GarmentTypeStepSelection = {
+    garmentTypes: ["dress"],
+    demographic: "female",
+    constructionByGarment: {
+      dress: construction("dress", "dress_std_midlong", "dress_construction"),
+    },
+  };
   const midLongPlan = planMeasurementRequirements({
     route: "low_risk",
-    garmentTypeSelection: midLongShirtSelection,
-    physicalGarments: [{ garmentKey: "base:shirt", garmentType: "shirt" }],
+    garmentTypeSelection: midLongDressSelection,
+    physicalGarments: [{ garmentKey: "base:dress", garmentType: "dress" }],
   });
   const emptyMidLong = reconcileFutureMeasurementState({
     state: createEmptyFutureMeasurementState("low_risk", "inch"),

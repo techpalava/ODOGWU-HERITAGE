@@ -43,6 +43,7 @@ import {
   projectOccurrenceDisplayLabels,
   projectPersonGarmentLabels,
 } from "./occurrenceDisplayLabel.js";
+import { resolveStep1SiblingSleeveDisplayLabel } from "./garmentLengthVariant.js";
 import { wearerAssignmentLabel } from "./wearerOrder.js";
 
 /**
@@ -249,7 +250,14 @@ const buildTarget = ({
     occurrences.map((occurrence) => ({
       garmentKey: occurrence.garmentKey,
       garmentType: occurrence.garmentType,
-      label: familyLabels.get(occurrence.garmentKey)?.conciseLabel || occurrence.garmentType,
+      label:
+        resolveStep1SiblingSleeveDisplayLabel(
+          input.garmentTypeSelection,
+          occurrence.garmentKey,
+          occurrence.garmentType,
+        ) ||
+        familyLabels.get(occurrence.garmentKey)?.conciseLabel ||
+        occurrence.garmentType,
     })),
   );
   const previewableGarments: AiTryOnPreviewableGarment[] = [];

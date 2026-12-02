@@ -49,6 +49,8 @@ export type CustomDetailGarmentGroup =
   | "bum_shorts"
   | "trousers"
   | "skirt"
+  | "suit_jacket"
+  | "waistcoat"
   | "personalized";
 
 export type CustomDetailSelectionGroup =
@@ -216,6 +218,8 @@ export type FabricGarmentType =
  | "kaftan"
  | "full_length_gown"
  | "agbada"
+ | "suit_jacket"
+ | "waistcoat"
   | "other";
 
 export type CanonicalPhysicalGarmentType = Exclude<

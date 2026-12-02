@@ -168,6 +168,8 @@ const CUSTOM_DETAIL_GARMENT_GROUPS = new Set<CustomDetailGarmentGroup>([
   "bum_shorts",
   "trousers",
   "skirt",
+  "suit_jacket",
+  "waistcoat",
   "personalized",
 ]);
 const CUSTOM_DETAIL_SELECTION_GROUPS = new Set<CustomDetailSelectionGroup>([

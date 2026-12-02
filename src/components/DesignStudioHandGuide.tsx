@@ -343,8 +343,9 @@ export function DesignStudioHandGuide({
 
     const rect = targetEl.getBoundingClientRect();
     const isNeutralGroup =
-      resolved.matchedSelector === '[data-hand-guide-target="measurement-option-group"]' &&
-      !forceContinueHint;
+      (resolved.matchedSelector === '[data-hand-guide-target="measurement-option-group"]' &&
+        !forceContinueHint) ||
+      resolved.modalActive;
     const isDiagonalPay =
       resolved.matchedSelector === '[data-hand-guide-target="payment-pay-button"]';
 
@@ -722,6 +723,7 @@ export function DesignStudioHandGuide({
   const jumpLabel = `Jump to: ${hint || "Continue"}`;
 
   if (mode === "off-screen") {
+    if (inModal) return null;
     const arrow = offScreenDirection === "up" ? "↑" : "↓";
     return (
       <div

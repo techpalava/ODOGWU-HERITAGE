@@ -13,6 +13,8 @@ import {
   STEP_1_GARMENT_CARD_PRESETS,
   findStep1CardPresetForResolution,
   getStep1GarmentCardPresetById,
+  getStep1GarmentDisplayLabel,
+  getStep1PresetSleeveShortLabel,
   getStep1PrimaryPresetIdForGarmentType,
   resolveStep1GarmentCardPresetId,
 } from "./garmentConstructionPricing.js";
@@ -388,6 +390,44 @@ export const getStep1PresetIdForBaseGarmentKey = (
       selection.constructionByGarment[baseGarmentType],
     )?.id ?? null
   );
+};
+
+/**
+ * Resolves a sleeve-disambiguated customer label (e.g. "Standard Shirt — Short Sleeve",
+ * "Standard Shirt — Long Sleeve") for a Step 1 base garment key whenever 2+ sibling
+ * sleeve variants of the same garment type are selected in Step 1.
+ *
+ * Returns `null` when the garment type has only a single Step 1 base selection or is
+ * not a Step 1 base occurrence, preserving existing single-garment labels cleanly.
+ */
+export const resolveStep1SiblingSleeveDisplayLabel = (
+  selection: Pick<
+    GarmentTypeStepSelection,
+    | "garmentTypes"
+    | "constructionByGarment"
+    | "selectedPresetIds"
+    | "constructionByPresetId"
+    | "basePresetByGarment"
+  >,
+  garmentKey: string,
+  physicalGarmentType?: FabricGarmentType,
+): string | null => {
+  const presetId = getStep1PresetIdForBaseGarmentKey(selection, garmentKey);
+  if (!presetId) return null;
+  const preset = getStep1GarmentCardPresetById(presetId);
+  if (!preset || !preset.label.includes(" — ")) return null;
+
+  const baseSpecs = getStep1BaseGarmentSpecs(selection);
+  const siblingCountForType = baseSpecs.filter(
+    (spec) => spec.stepOneGarmentType === preset.garmentType,
+  ).length;
+  if (siblingCountForType < 2) return null;
+
+  if (physicalGarmentType && physicalGarmentType !== preset.garmentType) {
+    const sleeve = getStep1PresetSleeveShortLabel(preset);
+    return `${getStep1GarmentDisplayLabel(physicalGarmentType)} — ${sleeve}`;
+  }
+  return preset.label;
 };
 
 /**

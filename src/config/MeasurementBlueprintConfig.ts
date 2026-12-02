@@ -534,7 +534,7 @@ const femaleDemographics = ["female", "unisex"] as const;
 
 export const MEASUREMENT_PROFILES: readonly MeasurementProfile[] = [
   profile("A", "Shirt — Standard Length, Short Sleeve", "SHIRT (SL-SS)", 13, "shirt", allDemographics, ["shirt_std_short"]),
-  profile("B", "Shirt — Standard Length, Mid or Long Sleeve", "SHIRT (SL-MS or LS)", 31, "shirt", allDemographics, ["shirt_std_midlong"]),
+  profile("B", "Shirt — Standard Length, Mid or Long Sleeve", "SHIRT (SL-MS or LS)", 31, "shirt", allDemographics, ["shirt_std_midlong"], { shirt_std_midlong: "sleeve_length_long" }),
   profile("C", "Shirt — Long Length, Short Sleeve", "SHIRT (LL-SS)", 50, "shirt", allDemographics, ["shirt_long_short"]),
   profile("D", "Shirt — Long Length, Mid or Long Sleeve", "SHIRT (LL-MS or LS)", 69, "shirt", allDemographics, ["shirt_long_midlong"], { shirt_long_midlong: "sleeve_length_long" }),
   profile("E", "Dress — Standard Length, Sleeveless or Short Sleeve", "DRESS (SL-SLL or SS)", 89, "dress", femaleDemographics, ["dress_std_sleeveless", "dress_std_short"], { dress_std_sleeveless: "sleeve_length_sleeveless", dress_std_short: "sleeve_length_short" }),
@@ -546,6 +546,32 @@ export const MEASUREMENT_PROFILES: readonly MeasurementProfile[] = [
   profile("K", "Bum Shorts", "BUM SHORTS", 223, "bum_shorts", allDemographics, []),
   profile("L", "Standard-Length Skirt", "SKIRTS — STANDARD", 238, "skirt", femaleDemographics, ["skirt_std"]),
   profile("M", "Long Skirt", "SKIRTS — LONG", 253, "skirt", femaleDemographics, ["skirt_long"]),
+] as const;
+
+/**
+ * Garments that have NO measurement profile. They never resolve to a profile
+ * (Profiles A–M are source-workbook rows for the garments above), so no
+ * Average Factor / height-derived measurement exists for them and Low / Medium /
+ * High / Critical (Height Only) planning fails closed with
+ * `measurement_profile_unmapped`. Suit Jacket and Waistcoat join Agbada and
+ * Other here for Phase 1: no invented factors, no invented required sets.
+ */
+export const MEASUREMENT_PROFILELESS_GARMENT_TYPES = [
+  "agbada",
+  "other",
+  "suit_jacket",
+  "waistcoat",
+] as const satisfies readonly FabricGarmentType[];
+
+/**
+ * Measurement methods that plan WITHOUT a measurement profile. On-Site Physical
+ * is measured by the tailor and needs no profile rows. Every method that reads
+ * profile rows (Low / Medium / High / Critical Height Only and Sample Cloth)
+ * reports `measurement_profile_unmapped` (or calculation pending) for
+ * profileless garments until a source-workbook profile is approved.
+ */
+export const PROFILELESS_GARMENT_MEASUREMENT_METHODS = [
+  "onsite_physical",
 ] as const;
 
 export const EXPECTED_MEASUREMENT_SOURCE_MARKER_COUNTS: Readonly<

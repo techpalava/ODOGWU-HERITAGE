@@ -43,6 +43,8 @@ export const MONOGRAM_PREVIEW_SILHOUETTE_BY_GARMENT_TYPE = {
   kaftan: "long_shirt",
   full_length_gown: "long_dress",
   agbada: "agbada",
+  suit_jacket: "long_shirt",
+  waistcoat: "shirt",
 } as const satisfies Record<
   CanonicalPhysicalGarmentType,
   MonogramPreviewSilhouette

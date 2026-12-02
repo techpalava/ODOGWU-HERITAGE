@@ -27,6 +27,7 @@ import {
   type PhysicalGarmentOccurrence,
 } from "./src/utils/designSourceState";
 import { DESIGN_STUDIO_NINE_STAGE_SCHEMA_VERSION } from "./src/utils/designSourceJourney";
+import { migrateLegacyAgbadaActiveDraft } from "./src/utils/legacyAgbadaActiveDraftMigration";
 import { createRevision342FabricHydrationFixture } from "./testing/revision342FabricHydrationFixture";
 
 class MemoryStorage implements Storage {
@@ -1108,5 +1109,339 @@ const trueEmptyHydration = resolveDraftHydrationAllocations(
 assert.equal(trueEmptyHydration.status, "valid");
 assert.equal(trueEmptyHydration.hasValidModernAllocations, true);
 assert.deepEqual(trueEmptyHydration.fabricAllocations, []);
+
+// =============================================================================
+// PR #1677 Multi-Sleeve `base:preset:<presetId>` Persistence & Fail-Closed Tests
+// =============================================================================
+const validSiblingShirtPreset = inspectReservedOccurrenceCase({
+  garmentKey: "base:preset:shirt_long_sleeve",
+  code: "BASE_SHIRT",
+  garmentType: "shirt",
+  fabricUnits: 1,
+  garmentSpec: {
+    key: "base:preset:shirt_long_sleeve",
+    garmentType: "shirt",
+    fabricUnits: 1,
+  },
+});
+assert.equal(
+  validSiblingShirtPreset.inspection.status,
+  "valid",
+  "Canonical sibling sleeve key base:preset:shirt_long_sleeve must pass strict fabric persistence validation.",
+);
+if (validSiblingShirtPreset.inspection.status === "valid") {
+  assert.equal(
+    validSiblingShirtPreset.inspection.fabricAllocations[0]?.garmentAssignments[0]
+      ?.sourceRole,
+    "main",
+    "Role-less base:preset:<presetId> must normalize to canonical main role.",
+  );
+}
+
+const validPrimaryPresetAsSibling = inspectReservedOccurrenceCase({
+  garmentKey: "base:preset:shirt_short_sleeve",
+  code: "STYLE_BASE_SHIRT",
+  garmentType: "shirt",
+  fabricUnits: 1,
+  sourceRole: "main",
+});
+assert.equal(
+  validPrimaryPresetAsSibling.inspection.status,
+  "valid",
+  "Primary sleeve preset must also be valid as base:preset:shirt_short_sleeve when Long Sleeve owns base:shirt.",
+);
+
+const validSiblingDressLengthSwitched = inspectReservedOccurrenceCase({
+  garmentKey: "base:preset:dress_long_sleeve",
+  code: "BASE_FULL_LENGTH_GOWN",
+  garmentType: "full_length_gown",
+  fabricUnits: 2,
+  sourceRole: "main",
+  garmentSpec: {
+    key: "base:preset:dress_long_sleeve",
+    garmentType: "full_length_gown",
+    fabricUnits: 2,
+  },
+});
+assert.equal(
+  validSiblingDressLengthSwitched.inspection.status,
+  "valid",
+  "Step 4 length-switched sibling preset (dress -> full_length_gown, 2 units) must pass validation.",
+);
+
+const validSiblingLongDressPreset = inspectReservedOccurrenceCase({
+  garmentKey: "base:preset:full_length_gown_mid_sleeve",
+  code: "STYLE_BASE_FULL_LENGTH_GOWN",
+  garmentType: "full_length_gown",
+  fabricUnits: 2,
+  sourceRole: "main",
+});
+assert.equal(
+  validSiblingLongDressPreset.inspection.status,
+  "valid",
+  "Canonical Long Dress sibling sleeve key must pass validation with 2 fabric units.",
+);
+
+// Fail-closed negative checks for malformed/unauthorized `base:preset:*` keys
+assertReservedOccurrenceRejected(
+  "unknown base:preset:<id> must be rejected fail-closed",
+  {
+    garmentKey: "base:preset:unknown_sleeve",
+    code: "BASE_SHIRT",
+    garmentType: "shirt",
+    fabricUnits: 1,
+    sourceRole: "main",
+  },
+);
+assertReservedOccurrenceRejected(
+  "legacy combined preset alias must not be accepted as a base:preset key",
+  {
+    garmentKey: "base:preset:dress_mid_or_long",
+    code: "BASE_DRESS",
+    garmentType: "dress",
+    fabricUnits: 1,
+    sourceRole: "main",
+  },
+);
+assertReservedOccurrenceRejected(
+  "single-preset garment type must not be accepted under base:preset:",
+  {
+    garmentKey: "base:preset:trouser",
+    code: "BASE_TROUSER",
+    garmentType: "trouser",
+    fabricUnits: 1,
+    sourceRole: "main",
+  },
+);
+assertReservedOccurrenceRejected(
+  "extra colon suffix on base:preset key must be rejected",
+  {
+    garmentKey: "base:preset:shirt_long_sleeve:1",
+    code: "BASE_SHIRT",
+    garmentType: "shirt",
+    fabricUnits: 1,
+    sourceRole: "main",
+  },
+);
+assertReservedOccurrenceRejected(
+  "uppercase base:preset key must be rejected",
+  {
+    garmentKey: "base:preset:SHIRT_LONG_SLEEVE",
+    code: "BASE_SHIRT",
+    garmentType: "shirt",
+    fabricUnits: 1,
+    sourceRole: "main",
+  },
+);
+assertReservedOccurrenceRejected(
+  "base:preset:shirt_long_sleeve cannot claim an unrelated garmentType",
+  {
+    garmentKey: "base:preset:shirt_long_sleeve",
+    code: "BASE_TROUSER",
+    garmentType: "trouser",
+    fabricUnits: 1,
+    sourceRole: "main",
+  },
+);
+assertReservedOccurrenceRejected(
+  "base:preset:shirt_long_sleeve cannot claim wrong fabricUnits",
+  {
+    garmentKey: "base:preset:shirt_long_sleeve",
+    code: "BASE_SHIRT",
+    garmentType: "shirt",
+    fabricUnits: 2,
+    sourceRole: "main",
+  },
+);
+assertReservedOccurrenceRejected(
+  "base:preset:shirt_long_sleeve cannot claim sourceRole additional",
+  {
+    garmentKey: "base:preset:shirt_long_sleeve",
+    code: "BASE_SHIRT",
+    garmentType: "shirt",
+    fabricUnits: 1,
+    sourceRole: "additional",
+  },
+);
+assertReservedOccurrenceRejected(
+  "base:preset:shirt_long_sleeve cannot carry a mismatched garmentSpec.key",
+  {
+    garmentKey: "base:preset:shirt_long_sleeve",
+    code: "BASE_SHIRT",
+    garmentType: "shirt",
+    fabricUnits: 1,
+    sourceRole: "main",
+    garmentSpec: {
+      key: "base:shirt",
+      garmentType: "shirt",
+      fabricUnits: 1,
+    },
+  },
+);
+
+// End-to-end autosave + GuestOrderSessionService save + reload hydration for two sibling sleeves
+const siblingShirtAllocations: FabricAllocation[] = [
+  {
+    allocationId: "ODG-007-1",
+    fabricCode: "ODG-007",
+    garmentAssignments: [
+      {
+        garmentKey: "base:shirt",
+        code: "BASE_SHIRT",
+        garmentType: "shirt",
+        fabricUnits: 1,
+        sourceRole: "main",
+        garmentSpec: {
+          key: "base:shirt",
+          garmentType: "shirt",
+          fabricUnits: 1,
+        },
+      },
+    ],
+  },
+  {
+    allocationId: "ODG-009-1",
+    fabricCode: "ODG-009",
+    garmentAssignments: [
+      {
+        garmentKey: "base:preset:shirt_long_sleeve",
+        code: "BASE_SHIRT",
+        garmentType: "shirt",
+        fabricUnits: 1,
+        sourceRole: "main",
+        garmentSpec: {
+          key: "base:preset:shirt_long_sleeve",
+          garmentType: "shirt",
+          fabricUnits: 1,
+        },
+      },
+    ],
+  },
+];
+
+const siblingAutosave = resolveDraftAutosaveFabricAllocations({
+  preservedInvalidHydratedFabricAllocations: null,
+  hasUnresolvedHydratedFabricIntegrity: false,
+  generatedFabricAllocations: siblingShirtAllocations,
+});
+assert.equal(
+  siblingAutosave.blockedByInvalidGeneratedAllocations,
+  false,
+  "Assigning distinct fabrics to sibling sleeves must never block draft autosave.",
+);
+assert.equal(siblingAutosave.fabricAllocations?.length, 2);
+
+const duplicateSiblingAutosave = resolveDraftAutosaveFabricAllocations({
+  preservedInvalidHydratedFabricAllocations: null,
+  hasUnresolvedHydratedFabricIntegrity: false,
+  generatedFabricAllocations: [
+    siblingShirtAllocations[1],
+    {
+      allocationId: "ODG-010-1",
+      fabricCode: "ODG-010",
+      garmentAssignments: [{ ...siblingShirtAllocations[1].garmentAssignments[0] }],
+    },
+  ],
+});
+assert.equal(
+  duplicateSiblingAutosave.blockedByInvalidGeneratedAllocations,
+  true,
+  "Duplicate base:preset:<presetId> assignment across allocations must still fail closed.",
+);
+assert.equal(
+  duplicateSiblingAutosave.diagnostic?.code,
+  "duplicate_garment_assignment",
+);
+
+const savedSiblingResult = GuestOrderSessionService.saveFutureDesignDraft(
+  makeGuestDraft({
+    currentStageId: "payment",
+    currentStep: 10,
+    selectedFabricCode: "ODG-007",
+    fabricAllocations: siblingAutosave.fabricAllocations,
+  }),
+);
+assert.equal(savedSiblingResult.status, "saved");
+const reloadedSiblingDraft = GuestOrderSessionService.getFutureDesignDraft();
+assert.ok(reloadedSiblingDraft);
+const reloadedSiblingHydration = resolveDraftHydrationAllocations(reloadedSiblingDraft);
+assert.equal(reloadedSiblingHydration.status, "valid");
+assert.deepEqual(
+  reloadedSiblingHydration.fabricAllocations.map((allocation) => ({
+    fabricCode: allocation.fabricCode,
+    keys: allocation.garmentAssignments.map((assignment) => assignment.garmentKey),
+  })),
+  [
+    { fabricCode: "ODG-007", keys: ["base:shirt"] },
+    { fabricCode: "ODG-009", keys: ["base:preset:shirt_long_sleeve"] },
+  ],
+);
+
+// After Step 1 deselects Short Sleeve, saving ONLY base:preset:shirt_long_sleeve persists & reloads cleanly
+const survivingLongSleeveAutosave = resolveDraftAutosaveFabricAllocations({
+  preservedInvalidHydratedFabricAllocations: null,
+  hasUnresolvedHydratedFabricIntegrity: false,
+  generatedFabricAllocations: [siblingShirtAllocations[1]],
+});
+assert.equal(survivingLongSleeveAutosave.blockedByInvalidGeneratedAllocations, false);
+const savedSurvivingLong = GuestOrderSessionService.saveFutureDesignDraft(
+  makeGuestDraft({
+    currentStageId: "garment_type",
+    currentStep: 1,
+    selectedFabricCode: "ODG-009",
+    fabricAllocations: survivingLongSleeveAutosave.fabricAllocations,
+  }),
+);
+assert.equal(savedSurvivingLong.status, "saved");
+const reloadedSurvivingLong = GuestOrderSessionService.getFutureDesignDraft();
+assert.ok(reloadedSurvivingLong);
+const reloadedSurvivingHydration = resolveDraftHydrationAllocations(reloadedSurvivingLong);
+assert.equal(reloadedSurvivingHydration.status, "valid");
+assert.deepEqual(
+  reloadedSurvivingHydration.fabricAllocations.map((allocation) => ({
+    fabricCode: allocation.fabricCode,
+    keys: allocation.garmentAssignments.map((assignment) => assignment.garmentKey),
+  })),
+  [{ fabricCode: "ODG-009", keys: ["base:preset:shirt_long_sleeve"] }],
+);
+
+// Cart & master order persistence also accept base:preset:<presetId>
+const siblingCartItem = makeCartItem("sibling-cart-1", {
+  fabricAllocations: siblingShirtAllocations,
+});
+const persistableSiblingCartAllocations =
+  getPersistableCartItemFabricAllocationsForOrder(siblingCartItem);
+assert.equal(persistableSiblingCartAllocations?.length, 2);
+assert.equal(
+  persistableSiblingCartAllocations?.[1]?.garmentAssignments[0]?.garmentKey,
+  "base:preset:shirt_long_sleeve",
+);
+
+// Pre-normalizer guard: legacy Agbada migration must not crash or destructively
+// clear survivors when selectedPresetIds is malformed non-array (null, {}, string)
+for (const malformedSelectedPresetIds of [null, {}, "shirt_short_sleeve", 42]) {
+  const malformedAgbadaDraft = makeGuestDraft({
+    currentStageId: "summary",
+    currentStep: 8,
+    garmentTypeSelection: {
+      garmentTypes: ["shirt", "agbada"],
+      selectedPresetIds: malformedSelectedPresetIds as unknown as NonNullable<
+        GuestDesignDraft["garmentTypeSelection"]
+      >["selectedPresetIds"],
+      audienceSelection: { schemaVersion: 1, demographics: ["male"] },
+      demographic: "male",
+      constructionByGarment: {},
+    },
+    fabricAllocations: [siblingShirtAllocations[0]],
+  });
+  const migrated = migrateLegacyAgbadaActiveDraft(malformedAgbadaDraft);
+  assert.equal(migrated.changed, true);
+  assert.equal(
+    migrated.draft.currentStageId,
+    "summary",
+    `Malformed selectedPresetIds (${String(malformedSelectedPresetIds)}) must not wipe stage or crash pre-normalizer.`,
+  );
+  assert.deepEqual(migrated.draft.garmentTypeSelection?.garmentTypes, ["shirt"]);
+}
 
 console.log("PASS: stage 4 fabric allocation persistence and normalization");

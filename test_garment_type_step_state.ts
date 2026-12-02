@@ -29,7 +29,11 @@ import { buildAuthoritativePhysicalOccurrences } from "./src/utils/designSourceS
 import { resolveMeasurementProfile } from "./src/utils/measurementBlueprint";
 
 const catalog = normalizeCustomDetailCatalog(SEED_CUSTOM_DETAIL_CATALOG);
-const allGarments = [...CANONICAL_PHYSICAL_GARMENT_TYPES];
+// Suit Jacket / Waistcoat are canonical but internal-only in Phase 1, so the
+// Step 1 selection never contains them.
+const allGarments = CANONICAL_PHYSICAL_GARMENT_TYPES.filter(
+  (garmentType) => garmentType !== "suit_jacket" && garmentType !== "waistcoat",
+);
 
 const initial = reconcileGarmentTypeStepSelection({
   selectedGarmentTypes: [
