@@ -38,10 +38,13 @@ export const CANONICAL_PHYSICAL_GARMENT_TYPES: readonly CanonicalPhysicalGarment
   ...STYLE_BASE_GARMENT_TYPES,
 ] as CanonicalPhysicalGarmentType[];
 
-/** Customer-selectable Step 1 garment keys. Agbada remains canonical/internal only. */
+/**
+ * Customer-selectable Step 1 garment keys. Agbada, Suit Jacket and Waistcoat
+ * remain canonical/internal only (Suits are Phase 1 scaffolding, fail-closed).
+ */
 export type CustomerSelectableGarmentType = Exclude<
   CanonicalPhysicalGarmentType,
-  "agbada"
+  "agbada" | "suit_jacket" | "waistcoat"
 >;
 
 /**

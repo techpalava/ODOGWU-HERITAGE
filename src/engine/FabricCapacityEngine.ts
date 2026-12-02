@@ -17,7 +17,7 @@ type LowerGarmentType = "trousers" | "skirt";
 
 export type AppendableFabricGarmentType = Exclude<
   FabricGarmentType,
-  "agbada" | "other"
+  "agbada" | "other" | "suit_jacket" | "waistcoat"
 >;
 
 export interface FabricAppendGarmentChoice {

@@ -22,8 +22,7 @@ export const MEASUREMENT_ROUTE_MARKER_STYLE = {
 
 export type MeasurementProfileId =
   | "A" | "B" | "C" | "D" | "E" | "F" | "G"
-  | "H" | "I" | "J" | "K" | "L" | "M"
-  | "N" | "O";
+  | "H" | "I" | "J" | "K" | "L" | "M";
 
 export type CanonicalMeasurementId =
   | "head_circumference"
@@ -547,9 +546,32 @@ export const MEASUREMENT_PROFILES: readonly MeasurementProfile[] = [
   profile("K", "Bum Shorts", "BUM SHORTS", 223, "bum_shorts", allDemographics, []),
   profile("L", "Standard-Length Skirt", "SKIRTS — STANDARD", 238, "skirt", femaleDemographics, ["skirt_std"]),
   profile("M", "Long Skirt", "SKIRTS — LONG", 253, "skirt", femaleDemographics, ["skirt_long"]),
-  /** Manual-only suit garments: Critical measurement + On-Site + Sample Cloth only. No height-derived factors. */
-  profile("N", "Suit Jacket — Manual Critical", "SUIT JACKET (MANUAL)", 1, "suit_jacket", allDemographics, [], { total_height: null, shoulder_length: null, chest_bust_circumference: null, waist_circumference: null }),
-  profile("O", "Waistcoat — Manual Critical", "WAISTCOAT (MANUAL)", 1, "waistcoat", allDemographics, [], { total_height: null, shoulder_length: null }),
+] as const;
+
+/**
+ * Garments that have NO measurement profile. They never resolve to a profile
+ * (Profiles A–M are source-workbook rows for the garments above), so no
+ * Average Factor / height-derived measurement exists for them and Low / Medium /
+ * High / Critical (Height Only) planning fails closed with
+ * `measurement_profile_unmapped`. Suit Jacket and Waistcoat join Agbada and
+ * Other here for Phase 1: no invented factors, no invented required sets.
+ */
+export const MEASUREMENT_PROFILELESS_GARMENT_TYPES = [
+  "agbada",
+  "other",
+  "suit_jacket",
+  "waistcoat",
+] as const satisfies readonly FabricGarmentType[];
+
+/**
+ * Measurement methods that plan WITHOUT a measurement profile. On-Site Physical
+ * is measured by the tailor and needs no profile rows. Every method that reads
+ * profile rows (Low / Medium / High / Critical Height Only and Sample Cloth)
+ * reports `measurement_profile_unmapped` (or calculation pending) for
+ * profileless garments until a source-workbook profile is approved.
+ */
+export const PROFILELESS_GARMENT_MEASUREMENT_METHODS = [
+  "onsite_physical",
 ] as const;
 
 export const EXPECTED_MEASUREMENT_SOURCE_MARKER_COUNTS: Readonly<
