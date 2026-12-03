@@ -16,7 +16,10 @@ import {
   resolveFutureCustomDetailPhysicalSubjects,
   validateGarmentScopedCustomDetailsCompletion,
 } from "./src/utils/garmentScopedCustomDetailsDomain";
-import { createEmptyGarmentScopedCustomDetailsState } from "./src/utils/garmentScopedCustomDetailsState";
+import {
+  createEmptyGarmentScopedCustomDetailsState,
+  setGarmentScopedCustomDetailSelection,
+} from "./src/utils/garmentScopedCustomDetailsState";
 
 const catalog = normalizeCustomDetailCatalog(SEED_CUSTOM_DETAIL_CATALOG);
 const catalogInspection = inspectCustomDetailCatalog(SEED_CUSTOM_DETAIL_CATALOG);
@@ -39,8 +42,10 @@ const suitJacketDouble = resolveGarmentConstructionPricingForOptionId(
   "suit_jacket_double_breasted",
   catalog,
 );
+assert.equal(suitJacketDouble.status, "resolved");
 if (suitJacketDouble.status === "resolved") {
   assert.equal(suitJacketDouble.totalPriceCents, 12000);
+  assert.equal(suitJacketDouble.components.length, 1);
 }
 
 // waistcoat defaults to single-breasted (5500 cents / €55)
@@ -57,8 +62,59 @@ const waistcoatDouble = resolveGarmentConstructionPricingForOptionId(
   "waistcoat_double_breasted",
   catalog,
 );
+assert.equal(waistcoatDouble.status, "resolved");
 if (waistcoatDouble.status === "resolved") {
   assert.equal(waistcoatDouble.totalPriceCents, 6000);
+  assert.equal(waistcoatDouble.components.length, 1);
+}
+
+// Resolved trouser / skirt defaults and suit bundle sums of pieces
+const trouserDefault = resolveGarmentConstructionPricing("trouser", catalog);
+assert.equal(trouserDefault.status, "resolved");
+if (trouserDefault.status === "resolved") {
+  assert.equal(trouserDefault.totalPriceCents, 7500);
+}
+
+const skirtDefault = resolveGarmentConstructionPricing("skirt", catalog);
+assert.equal(skirtDefault.status, "resolved");
+if (skirtDefault.status === "resolved") {
+  assert.equal(skirtDefault.totalPriceCents, 7500);
+}
+
+if (
+  suitJacketDefault.status === "resolved" &&
+  trouserDefault.status === "resolved"
+) {
+  assert.equal(
+    suitJacketDefault.totalPriceCents + trouserDefault.totalPriceCents,
+    18500,
+    "2-Piece = jacket default + trouser default",
+  );
+}
+
+if (
+  suitJacketDefault.status === "resolved" &&
+  waistcoatDefault.status === "resolved" &&
+  trouserDefault.status === "resolved"
+) {
+  assert.equal(
+    suitJacketDefault.totalPriceCents +
+      waistcoatDefault.totalPriceCents +
+      trouserDefault.totalPriceCents,
+    24000,
+    "3-Piece = jacket default + waistcoat default + trouser default",
+  );
+}
+
+if (
+  suitJacketDefault.status === "resolved" &&
+  skirtDefault.status === "resolved"
+) {
+  assert.equal(
+    suitJacketDefault.totalPriceCents + skirtDefault.totalPriceCents,
+    18500,
+    "Skirt Suit = jacket default + skirt default",
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -135,22 +191,238 @@ for (const g of requireWaistGroups) {
   assert.ok(waistApp.groups.some((x) => x.selectionGroup === g), `missing ${g}`);
 }
 
-// Verify completion validation transitions
-// Incomplete state (missing selections)
-const incomplete = reconcileGarmentScopedCustomDetails({
-  garmentTypeSelection: { garmentTypes: ["suit_jacket"], demographic: "unisex" },
+// Actual Step 4 completion behaviour: once construction is resolved it is
+// locked, remaining groups are not required, and empty selections are complete.
+assert.equal(suitJacketDefault.status, "resolved");
+assert.equal(waistcoatDefault.status, "resolved");
+if (suitJacketDefault.status !== "resolved" || waistcoatDefault.status !== "resolved") {
+  throw new Error("suit piece defaults must resolve before Step 4 completion assertions");
+}
+
+const suitTypeSelection = {
+  garmentTypes: ["suit_jacket"],
+  demographic: "unisex",
+  constructionByGarment: { suit_jacket: suitJacketDefault },
+};
+const suitLockedReconciliation = reconcileGarmentScopedCustomDetails({
+  garmentTypeSelection: suitTypeSelection,
   catalogInspection,
   existingState: createEmptyGarmentScopedCustomDetailsState(),
 });
-const incompleteResult = validateGarmentScopedCustomDetailsCompletion({
-  earlierStagesComplete: true, reconciliation: incomplete,
-});
-// Status may be "invalid" or "incomplete" depending on the validation rules
-assert.ok(
-  incompleteResult.status === "incomplete" || incompleteResult.status === "invalid",
-  `expected incomplete or invalid status, got ${incompleteResult.status}`,
+const suitLockedSubject = suitLockedReconciliation.subjects.find(
+  (subject) => subject.garmentKey === "base:suit_jacket",
 );
-assert.ok(incompleteResult.blockers.length > 0);
+assert.ok(suitLockedSubject, "resolved suit_jacket subject must exist");
+assert.deepEqual(
+  [...suitLockedSubject.lockedSelectionGroups],
+  ["suit_jacket_construction"],
+);
+const suitLockedApp = suitLockedReconciliation.applicabilityByGarmentKey.get(
+  "base:suit_jacket",
+);
+assert.ok(suitLockedApp, "resolved suit_jacket applicability must exist");
+assert.equal(
+  suitLockedApp.groups.some((group) => group.selectionGroup === "suit_jacket_construction"),
+  false,
+  "locked construction is not a Step 4 selectable group",
+);
+for (const group of suitLockedApp.groups) {
+  assert.equal(group.required, false, `${group.selectionGroup} is not required`);
+}
+const suitEmptyCompletion = validateGarmentScopedCustomDetailsCompletion({
+  earlierStagesComplete: true,
+  reconciliation: suitLockedReconciliation,
+});
+assert.equal(suitEmptyCompletion.status, "complete");
+assert.equal(suitEmptyCompletion.blockers.length, 0);
+
+const jacketSelections = {
+  suit_jacket_lapel: "suit_jacket_lapel_notch",
+  suit_jacket_vents: "suit_jacket_vent_single",
+  suit_jacket_pockets: "suit_jacket_pocket_flap",
+  suit_jacket_lining: "suit_jacket_lining_full",
+} as const;
+let suitSelectedState = createEmptyGarmentScopedCustomDetailsState();
+suitSelectedState = setGarmentScopedCustomDetailSelection(
+  suitSelectedState,
+  "base:suit_jacket",
+  "suit_jacket_lapel",
+  jacketSelections.suit_jacket_lapel,
+);
+suitSelectedState = setGarmentScopedCustomDetailSelection(
+  suitSelectedState,
+  "base:suit_jacket",
+  "suit_jacket_vents",
+  jacketSelections.suit_jacket_vents,
+);
+suitSelectedState = setGarmentScopedCustomDetailSelection(
+  suitSelectedState,
+  "base:suit_jacket",
+  "suit_jacket_pockets",
+  jacketSelections.suit_jacket_pockets,
+);
+suitSelectedState = setGarmentScopedCustomDetailSelection(
+  suitSelectedState,
+  "base:suit_jacket",
+  "suit_jacket_lining",
+  jacketSelections.suit_jacket_lining,
+);
+const suitSelectedReconciliation = reconcileGarmentScopedCustomDetails({
+  garmentTypeSelection: suitTypeSelection,
+  catalogInspection,
+  existingState: suitSelectedState,
+});
+assert.deepEqual(
+  suitSelectedReconciliation.state.selectionsByGarmentKey["base:suit_jacket"],
+  jacketSelections,
+);
+const suitSelectedCompletion = validateGarmentScopedCustomDetailsCompletion({
+  earlierStagesComplete: true,
+  reconciliation: suitSelectedReconciliation,
+});
+assert.equal(suitSelectedCompletion.status, "invalid");
+assert.deepEqual(
+  suitSelectedCompletion.blockers.map((blocker) => [
+    blocker.code,
+    blocker.garmentKey,
+    blocker.selectionGroup,
+    blocker.optionId,
+  ]),
+  [
+    ["snapshot_missing", "base:suit_jacket", "suit_jacket_lapel", "suit_jacket_lapel_notch"],
+    ["snapshot_missing", "base:suit_jacket", "suit_jacket_vents", "suit_jacket_vent_single"],
+    ["snapshot_missing", "base:suit_jacket", "suit_jacket_pockets", "suit_jacket_pocket_flap"],
+    ["snapshot_missing", "base:suit_jacket", "suit_jacket_lining", "suit_jacket_lining_full"],
+  ],
+);
+
+const waistTypeSelection = {
+  garmentTypes: ["waistcoat"],
+  demographic: "unisex",
+  constructionByGarment: { waistcoat: waistcoatDefault },
+};
+const waistLockedReconciliation = reconcileGarmentScopedCustomDetails({
+  garmentTypeSelection: waistTypeSelection,
+  catalogInspection,
+  existingState: createEmptyGarmentScopedCustomDetailsState(),
+});
+const waistLockedSubject = waistLockedReconciliation.subjects.find(
+  (subject) => subject.garmentKey === "base:waistcoat",
+);
+assert.ok(waistLockedSubject, "resolved waistcoat subject must exist");
+assert.deepEqual(
+  [...waistLockedSubject.lockedSelectionGroups],
+  ["waistcoat_construction"],
+);
+const waistLockedApp = waistLockedReconciliation.applicabilityByGarmentKey.get(
+  "base:waistcoat",
+);
+assert.ok(waistLockedApp, "resolved waistcoat applicability must exist");
+assert.equal(
+  waistLockedApp.groups.some((group) => group.selectionGroup === "waistcoat_construction"),
+  false,
+  "locked construction is not a Step 4 selectable group",
+);
+for (const group of waistLockedApp.groups) {
+  assert.equal(group.required, false, `${group.selectionGroup} is not required`);
+}
+const waistEmptyCompletion = validateGarmentScopedCustomDetailsCompletion({
+  earlierStagesComplete: true,
+  reconciliation: waistLockedReconciliation,
+});
+assert.equal(waistEmptyCompletion.status, "complete");
+assert.equal(waistEmptyCompletion.blockers.length, 0);
+
+const waistSelectedState = setGarmentScopedCustomDetailSelection(
+  createEmptyGarmentScopedCustomDetailsState(),
+  "base:waistcoat",
+  "waistcoat_pockets",
+  "waistcoat_pocket_welt",
+);
+const waistSelectedReconciliation = reconcileGarmentScopedCustomDetails({
+  garmentTypeSelection: waistTypeSelection,
+  catalogInspection,
+  existingState: waistSelectedState,
+});
+assert.equal(
+  waistSelectedReconciliation.state.selectionsByGarmentKey["base:waistcoat"]
+    ?.waistcoat_pockets,
+  "waistcoat_pocket_welt",
+);
+const waistSelectedCompletion = validateGarmentScopedCustomDetailsCompletion({
+  earlierStagesComplete: true,
+  reconciliation: waistSelectedReconciliation,
+});
+assert.equal(waistSelectedCompletion.status, "invalid");
+assert.deepEqual(
+  waistSelectedCompletion.blockers.map((blocker) => [
+    blocker.code,
+    blocker.garmentKey,
+    blocker.selectionGroup,
+    blocker.optionId,
+  ]),
+  [
+    ["snapshot_missing", "base:waistcoat", "waistcoat_pockets", "waistcoat_pocket_welt"],
+  ],
+);
+
+// Two suit_jacket occurrences store independent Step 4 selections.
+const twoJacketTypeSelection = suitTypeSelection;
+const twoJacketConstructions = {
+  schemaVersion: 1 as const,
+  byGarmentKey: { "additional:suit_jacket:1": suitJacketDefault },
+};
+const twoJacketSubjects = resolveFutureCustomDetailPhysicalSubjects(
+  twoJacketTypeSelection,
+  { additionalGarmentConstructions: twoJacketConstructions },
+);
+assert.deepEqual(
+  twoJacketSubjects.subjects.map((subject) => [
+    subject.garmentKey,
+    subject.garmentType,
+    [...subject.lockedSelectionGroups],
+  ]),
+  [
+    ["base:suit_jacket", "suit_jacket", ["suit_jacket_construction"]],
+    ["additional:suit_jacket:1", "suit_jacket", ["suit_jacket_construction"]],
+  ],
+);
+
+let twoJacketState = createEmptyGarmentScopedCustomDetailsState();
+twoJacketState = setGarmentScopedCustomDetailSelection(
+  twoJacketState,
+  "base:suit_jacket",
+  "suit_jacket_lapel",
+  "suit_jacket_lapel_notch",
+);
+twoJacketState = setGarmentScopedCustomDetailSelection(
+  twoJacketState,
+  "additional:suit_jacket:1",
+  "suit_jacket_lapel",
+  "suit_jacket_lapel_peak",
+);
+const twoJacketReconciliation = reconcileGarmentScopedCustomDetails({
+  garmentTypeSelection: twoJacketTypeSelection,
+  additionalGarmentConstructions: twoJacketConstructions,
+  catalogInspection,
+  existingState: twoJacketState,
+});
+assert.equal(
+  twoJacketReconciliation.state.selectionsByGarmentKey["base:suit_jacket"]
+    ?.suit_jacket_lapel,
+  "suit_jacket_lapel_notch",
+);
+assert.equal(
+  twoJacketReconciliation.state.selectionsByGarmentKey["additional:suit_jacket:1"]
+    ?.suit_jacket_lapel,
+  "suit_jacket_lapel_peak",
+);
+assert.notEqual(
+  twoJacketReconciliation.state.selectionsByGarmentKey["base:suit_jacket"]
+    ?.suit_jacket_lapel,
+  twoJacketReconciliation.state.selectionsByGarmentKey["additional:suit_jacket:1"]
+    ?.suit_jacket_lapel,
+);
 
 // ---------------------------------------------------------------------------
 // 4. Zero "Kaftan" / "Knicker" copy invariants (customer-facing labels only)
