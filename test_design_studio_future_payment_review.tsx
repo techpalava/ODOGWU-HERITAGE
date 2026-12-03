@@ -599,8 +599,8 @@ assert.equal(
 assert.equal((reviewMarkup.match(/Fabric Selection/g) || []).length, 2);
 assert.ok(reviewMarkup.includes("HiTarget Royal Heritage Pattern With A Long Name"));
 assert.ok(reviewMarkup.includes("Ceremonial Lace"));
-assert.ok(reviewMarkup.includes("Assigned to: Shirt, Long shirt"));
-assert.ok(reviewMarkup.includes("Assigned to: Agbada"));
+assert.ok(reviewMarkup.includes("Assigned to: Standard Shirt, Long shirt"));
+assert.ok(reviewMarkup.includes("Assigned to: Long Shirt (Agbada)"));
 assert.equal((reviewMarkup.match(/>Included</g) || []).length, 2);
 assert.equal(reviewMarkup.includes("Material price"), false);
 assert.equal(reviewMarkup.includes("€10.00"), false);

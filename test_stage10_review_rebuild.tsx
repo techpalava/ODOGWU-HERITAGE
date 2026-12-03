@@ -155,7 +155,7 @@ assert.equal(
   (markup.match(/data-payment-review-picture-card=/g) || []).length,
   prepared.candidate.garments.length,
 );
-assert.ok(markup.includes('alt="Shirt Historical Style design for Shirt"'));
+assert.ok(markup.includes('alt="Shirt Historical Style design for Standard Shirt"'));
 assert.ok(markup.includes('loading="lazy"'));
 assert.ok(markup.includes("/images/garments/ankara-standard-shirt.webp"));
 

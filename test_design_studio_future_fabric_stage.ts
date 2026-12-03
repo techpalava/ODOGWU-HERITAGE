@@ -3,7 +3,11 @@ import { readFileSync } from "node:fs";
 import { DESIGN_STUDIO_STEPS } from "./src/components/DesignStudioJourneyStepper";
 import { getGarmentTypeStepPresentation } from "./src/components/GarmentTypeStep";
 import { SEED_CUSTOM_DETAIL_CATALOG } from "./src/config/GarmentDetailsConfig";
-import { CANONICAL_PHYSICAL_GARMENT_TYPES, STEP_1_SELECTABLE_GARMENT_TYPES } from "./src/utils/garmentConstructionPricing";
+import {
+  CANONICAL_PHYSICAL_GARMENT_TYPES,
+  STEP_1_GARMENT_CARD_PRESETS,
+  STEP_1_SELECTABLE_GARMENT_TYPES,
+} from "./src/utils/garmentConstructionPricing";
 import { normalizeCustomDetailCatalog } from "./src/utils/catalogHelpers";
 
 const fabricSource = readFileSync(
@@ -38,10 +42,14 @@ const presentation = getGarmentTypeStepPresentation({
   normalizedCustomDetailCatalog: catalog,
 });
 
-assert.equal(presentation.categories.length, 8);
+assert.equal(presentation.categories.length, STEP_1_GARMENT_CARD_PRESETS.length);
 assert.deepEqual(
-  presentation.categories.map((category) => category.garmentType),
-  STEP_1_SELECTABLE_GARMENT_TYPES,
+  presentation.categories.map((category) => category.presetId),
+  STEP_1_GARMENT_CARD_PRESETS.map((preset) => preset.id),
+);
+assert.deepEqual(
+  [...new Set(presentation.categories.map((category) => category.garmentType))].sort(),
+  [...STEP_1_SELECTABLE_GARMENT_TYPES].sort(),
 );
 assert.ok(
   CANONICAL_PHYSICAL_GARMENT_TYPES.includes("agbada"),
