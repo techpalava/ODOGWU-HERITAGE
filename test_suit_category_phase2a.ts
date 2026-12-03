@@ -276,25 +276,21 @@ assert.deepEqual(
   suitSelectedReconciliation.state.selectionsByGarmentKey["base:suit_jacket"],
   jacketSelections,
 );
+for (const [selectionGroup, optionId] of Object.entries(jacketSelections)) {
+  const snapshots =
+    suitSelectedReconciliation.state.snapshotsByGarmentKey["base:suit_jacket"]?.[
+      selectionGroup
+    ];
+  assert.ok(snapshots && snapshots.length === 1, "missing snapshot for " + selectionGroup);
+  assert.equal(snapshots[0].optionId, optionId);
+  assert.equal(snapshots[0].garmentGroup, "suit_jacket");
+}
 const suitSelectedCompletion = validateGarmentScopedCustomDetailsCompletion({
   earlierStagesComplete: true,
   reconciliation: suitSelectedReconciliation,
 });
-assert.equal(suitSelectedCompletion.status, "invalid");
-assert.deepEqual(
-  suitSelectedCompletion.blockers.map((blocker) => [
-    blocker.code,
-    blocker.garmentKey,
-    blocker.selectionGroup,
-    blocker.optionId,
-  ]),
-  [
-    ["snapshot_missing", "base:suit_jacket", "suit_jacket_lapel", "suit_jacket_lapel_notch"],
-    ["snapshot_missing", "base:suit_jacket", "suit_jacket_vents", "suit_jacket_vent_single"],
-    ["snapshot_missing", "base:suit_jacket", "suit_jacket_pockets", "suit_jacket_pocket_flap"],
-    ["snapshot_missing", "base:suit_jacket", "suit_jacket_lining", "suit_jacket_lining_full"],
-  ],
-);
+assert.equal(suitSelectedCompletion.status, "complete");
+assert.equal(suitSelectedCompletion.blockers.length, 0);
 
 const waistTypeSelection = {
   garmentTypes: ["waistcoat"],
@@ -349,22 +345,18 @@ assert.equal(
     ?.waistcoat_pockets,
   "waistcoat_pocket_welt",
 );
+const waistcoatSnapshots =
+  waistSelectedReconciliation.state.snapshotsByGarmentKey["base:waistcoat"]
+    ?.waistcoat_pockets;
+assert.ok(waistcoatSnapshots && waistcoatSnapshots.length === 1);
+assert.equal(waistcoatSnapshots[0].optionId, "waistcoat_pocket_welt");
+assert.equal(waistcoatSnapshots[0].garmentGroup, "waistcoat");
 const waistSelectedCompletion = validateGarmentScopedCustomDetailsCompletion({
   earlierStagesComplete: true,
   reconciliation: waistSelectedReconciliation,
 });
-assert.equal(waistSelectedCompletion.status, "invalid");
-assert.deepEqual(
-  waistSelectedCompletion.blockers.map((blocker) => [
-    blocker.code,
-    blocker.garmentKey,
-    blocker.selectionGroup,
-    blocker.optionId,
-  ]),
-  [
-    ["snapshot_missing", "base:waistcoat", "waistcoat_pockets", "waistcoat_pocket_welt"],
-  ],
-);
+assert.equal(waistSelectedCompletion.status, "complete");
+assert.equal(waistSelectedCompletion.blockers.length, 0);
 
 // Two suit_jacket occurrences store independent Step 4 selections.
 const twoJacketTypeSelection = suitTypeSelection;
@@ -423,6 +415,22 @@ assert.notEqual(
   twoJacketReconciliation.state.selectionsByGarmentKey["additional:suit_jacket:1"]
     ?.suit_jacket_lapel,
 );
+assert.equal(
+  twoJacketReconciliation.state.snapshotsByGarmentKey["base:suit_jacket"]
+    ?.suit_jacket_lapel?.[0]?.optionId,
+  "suit_jacket_lapel_notch",
+);
+assert.equal(
+  twoJacketReconciliation.state.snapshotsByGarmentKey["additional:suit_jacket:1"]
+    ?.suit_jacket_lapel?.[0]?.optionId,
+  "suit_jacket_lapel_peak",
+);
+const twoJacketCompletion = validateGarmentScopedCustomDetailsCompletion({
+  earlierStagesComplete: true,
+  reconciliation: twoJacketReconciliation,
+});
+assert.equal(twoJacketCompletion.status, "complete");
+assert.equal(twoJacketCompletion.blockers.length, 0);
 
 // ---------------------------------------------------------------------------
 // 4. Zero "Kaftan" / "Knicker" copy invariants (customer-facing labels only)
