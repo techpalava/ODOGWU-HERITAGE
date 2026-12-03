@@ -59,6 +59,17 @@ const CORE_GROUPS_BY_PARENT_SECTION: Readonly<
   bum_shorts: ["bum_shorts_fastening", "bum_shorts_pockets"],
   trousers: ["trouser_fastening", "trouser_pockets"],
   skirts: ["skirt_length", "skirt_pockets"],
+  suit_jacket: [
+    "suit_jacket_construction",
+    "suit_jacket_lapel",
+    "suit_jacket_vents",
+    "suit_jacket_pockets",
+    "suit_jacket_lining",
+  ],
+  waistcoat: [
+    "waistcoat_construction",
+    "waistcoat_pockets",
+  ],
 };
 
 const PARENT_SECTIONS_BY_GARMENT: Readonly<
@@ -74,8 +85,8 @@ const PARENT_SECTIONS_BY_GARMENT: Readonly<
   kaftan: ["shirt", "neck"],
   full_length_gown: ["dress", "neck"],
   agbada: ["shirt", "neck", "trousers"],
-  suit_jacket: [],
-  waistcoat: [],
+  suit_jacket: ["suit_jacket"],
+  waistcoat: ["waistcoat"],
 };
 
 const ADDITIONAL_COST_PARENT_SECTION: Readonly<
@@ -100,6 +111,8 @@ export const CUSTOM_DETAILS_CONSTRUCTION_GROUPS = new Set<
   "bum_shorts_fastening",
   "trouser_fastening",
   "skirt_length",
+  "suit_jacket_construction",
+  "waistcoat_construction",
 ]);
 
 export interface FutureCustomDetailsCatalogueOccurrence {
