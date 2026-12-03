@@ -50,6 +50,13 @@ export const CUSTOM_DETAIL_SELECTION_GROUPS: StandardCustomDetailSelectionGroup[
   "trouser_pockets",
   "skirt_length",
   "skirt_pockets",
+  "suit_jacket_construction",
+  "suit_jacket_lapel",
+  "suit_jacket_vents",
+  "suit_jacket_pockets",
+  "suit_jacket_lining",
+  "waistcoat_construction",
+  "waistcoat_pockets",
 ];
 
 export const CUSTOM_DETAIL_SELECTION_GROUP_ORDER: Readonly<
@@ -69,6 +76,13 @@ export const CUSTOM_DETAIL_SELECTION_GROUP_ORDER: Readonly<
   trouser_pockets: 110,
   standard_shorts_fastening: 120,
   standard_shorts_pockets: 130,
+  suit_jacket_construction: 140,
+  suit_jacket_lapel: 150,
+  suit_jacket_vents: 160,
+  suit_jacket_pockets: 170,
+  suit_jacket_lining: 180,
+  waistcoat_construction: 190,
+  waistcoat_pockets: 200,
 };
 
 export const CUSTOM_DETAIL_OPTION_ORDER: Readonly<Record<string, number>> = {
@@ -184,6 +198,27 @@ export const CUSTOM_DETAIL_SELECTION_GROUP_PRESENTATION: Readonly<
   skirt_pockets: {
     title: "Pockets",
   },
+  suit_jacket_construction: {
+    title: "Suit Jacket Construction",
+  },
+  suit_jacket_lapel: {
+    title: "Lapel Style",
+  },
+  suit_jacket_vents: {
+    title: "Back Vents",
+  },
+  suit_jacket_pockets: {
+    title: "Pockets",
+  },
+  suit_jacket_lining: {
+    title: "Jacket Lining",
+  },
+  waistcoat_construction: {
+    title: "Waistcoat Construction",
+  },
+  waistcoat_pockets: {
+    title: "Pockets",
+  },
 };
 
 export type NeckDesignSubcategory =
@@ -219,7 +254,9 @@ export type CustomDetailParentSectionId =
   | "standard_shorts"
   | "bum_shorts"
   | "trousers"
-  | "skirts";
+  | "skirts"
+  | "suit_jacket"
+  | "waistcoat";
 
 export const CUSTOM_DETAIL_PARENT_SECTION_ORDER: readonly CustomDetailParentSectionId[] = [
   "additional_garment",
@@ -229,7 +266,9 @@ export const CUSTOM_DETAIL_PARENT_SECTION_ORDER: readonly CustomDetailParentSect
   "skirts",
   "bum_shorts",
   "trousers",
-  "standard_shorts"
+  "standard_shorts",
+  "suit_jacket",
+  "waistcoat"
 ];
 
 export const CUSTOM_DETAIL_PARENT_SECTION_PRESENTATION: Readonly<
@@ -243,6 +282,8 @@ export const CUSTOM_DETAIL_PARENT_SECTION_PRESENTATION: Readonly<
   bum_shorts: { title: "STANDARD BUM SHORTS" },
   trousers: { title: "LEG PANTS (TROUSER)" },
   skirts: { title: "SKIRTS (LADIES)" },
+  suit_jacket: { title: "SUIT JACKET" },
+  waistcoat: { title: "WAISTCOAT" },
 };
 
 export const CUSTOM_DETAIL_SELECTION_GROUP_TO_PARENT_SECTION: Readonly<
@@ -262,6 +303,13 @@ export const CUSTOM_DETAIL_SELECTION_GROUP_TO_PARENT_SECTION: Readonly<
   trouser_pockets: "trousers",
   skirt_length: "skirts",
   skirt_pockets: "skirts",
+  suit_jacket_construction: "suit_jacket",
+  suit_jacket_lapel: "suit_jacket",
+  suit_jacket_vents: "suit_jacket",
+  suit_jacket_pockets: "suit_jacket",
+  suit_jacket_lining: "suit_jacket",
+  waistcoat_construction: "waistcoat",
+  waistcoat_pockets: "waistcoat",
 };
 
 
@@ -398,6 +446,13 @@ export const CUSTOM_DETAIL_SELECTION_GROUP_SUMMARY_TITLE: Readonly<
   trouser_pockets: "Trouser Pockets",
   skirt_length: "Skirt Length",
   skirt_pockets: "Skirt Pockets",
+  suit_jacket_construction: "Suit Jacket Construction",
+  suit_jacket_lapel: "Lapel Style",
+  suit_jacket_vents: "Back Vents",
+  suit_jacket_pockets: "Pockets",
+  suit_jacket_lining: "Jacket Lining",
+  waistcoat_construction: "Waistcoat Construction",
+  waistcoat_pockets: "Pockets",
   shirt_additional: "Shirts - Additional",
   dress_additional: "Dress - Additional",
   neck_additional: "Neck Design - Additional",
@@ -1575,6 +1630,306 @@ export const SEED_CUSTOM_DETAIL_CATALOG: CustomDetailOption[] = [
     requiresEvaluation: true,
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
+  },
+
+  // SUIT JACKET — CONSTRUCTION
+  {
+    id: "suit_jacket_single_breasted",
+    label: "Single-Breasted Suit Jacket",
+    description: "Classic single-breasted suit jacket construction.",
+    priceCents: 11000,
+    garmentGroup: "suit_jacket",
+    eligibleDemographics: ["unisex"],
+    selectionGroup: "suit_jacket_construction",
+    displayOrder: 10,
+    required: true,
+    active: true,
+    allowMultiple: false,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString()
+  },
+  {
+    id: "suit_jacket_double_breasted",
+    label: "Double-Breasted Suit Jacket",
+    description: "Formal double-breasted suit jacket construction.",
+    priceCents: 12000,
+    garmentGroup: "suit_jacket",
+    eligibleDemographics: ["unisex"],
+    selectionGroup: "suit_jacket_construction",
+    displayOrder: 20,
+    required: true,
+    active: true,
+    allowMultiple: false,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString()
+  },
+
+  // SUIT JACKET — LAPEL
+  {
+    id: "suit_jacket_lapel_notch",
+    label: "With Notch Lapel",
+    description: "Classic notch lapel for the suit jacket.",
+    priceCents: 0,
+    garmentGroup: "suit_jacket",
+    eligibleDemographics: ["unisex"],
+    selectionGroup: "suit_jacket_lapel",
+    displayOrder: 10,
+    required: true,
+    active: true,
+    allowMultiple: false,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString()
+  },
+  {
+    id: "suit_jacket_lapel_peak",
+    label: "With Peak Lapel",
+    description: "Formal peak lapel for the suit jacket.",
+    priceCents: 0,
+    garmentGroup: "suit_jacket",
+    eligibleDemographics: ["unisex"],
+    selectionGroup: "suit_jacket_lapel",
+    displayOrder: 20,
+    required: true,
+    active: true,
+    allowMultiple: false,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString()
+  },
+  {
+    id: "suit_jacket_lapel_shawl",
+    label: "With Shawl Lapel",
+    description: "Elegant shawl lapel for the suit jacket.",
+    priceCents: 0,
+    garmentGroup: "suit_jacket",
+    eligibleDemographics: ["unisex"],
+    selectionGroup: "suit_jacket_lapel",
+    displayOrder: 30,
+    required: true,
+    active: true,
+    allowMultiple: false,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString()
+  },
+
+  // SUIT JACKET — VENTS
+  {
+    id: "suit_jacket_vent_single",
+    label: "With Single Back Vent",
+    description: "Single center back vent for the suit jacket.",
+    priceCents: 0,
+    garmentGroup: "suit_jacket",
+    eligibleDemographics: ["unisex"],
+    selectionGroup: "suit_jacket_vents",
+    displayOrder: 10,
+    required: true,
+    active: true,
+    allowMultiple: false,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString()
+  },
+  {
+    id: "suit_jacket_vent_double",
+    label: "With Double Back Vents",
+    description: "Double side back vents for the suit jacket.",
+    priceCents: 0,
+    garmentGroup: "suit_jacket",
+    eligibleDemographics: ["unisex"],
+    selectionGroup: "suit_jacket_vents",
+    displayOrder: 20,
+    required: true,
+    active: true,
+    allowMultiple: false,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString()
+  },
+  {
+    id: "suit_jacket_vent_none",
+    label: "No Back Vent",
+    description: "No back vent on the suit jacket.",
+    priceCents: 0,
+    garmentGroup: "suit_jacket",
+    eligibleDemographics: ["unisex"],
+    selectionGroup: "suit_jacket_vents",
+    displayOrder: 30,
+    required: true,
+    active: true,
+    allowMultiple: false,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString()
+  },
+
+  // SUIT JACKET — POCKETS
+  {
+    id: "suit_jacket_pocket_flap",
+    label: "With Flap Pockets",
+    description: "Classic flap pockets on the suit jacket.",
+    priceCents: 0,
+    garmentGroup: "suit_jacket",
+    eligibleDemographics: ["unisex"],
+    selectionGroup: "suit_jacket_pockets",
+    displayOrder: 10,
+    required: true,
+    active: true,
+    allowMultiple: false,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString()
+  },
+  {
+    id: "suit_jacket_pocket_welt",
+    label: "With Welt Pockets",
+    description: "Formal welt pockets on the suit jacket.",
+    priceCents: 0,
+    garmentGroup: "suit_jacket",
+    eligibleDemographics: ["unisex"],
+    selectionGroup: "suit_jacket_pockets",
+    displayOrder: 20,
+    required: true,
+    active: true,
+    allowMultiple: false,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString()
+  },
+  {
+    id: "suit_jacket_pocket_patch",
+    label: "With Patch Pockets",
+    description: "Casual patch pockets on the suit jacket.",
+    priceCents: 0,
+    garmentGroup: "suit_jacket",
+    eligibleDemographics: ["unisex"],
+    selectionGroup: "suit_jacket_pockets",
+    displayOrder: 30,
+    required: true,
+    active: true,
+    allowMultiple: false,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString()
+  },
+  {
+    id: "suit_jacket_pocket_none",
+    label: "No Pockets",
+    description: "No pockets on the suit jacket.",
+    priceCents: 0,
+    garmentGroup: "suit_jacket",
+    eligibleDemographics: ["unisex"],
+    selectionGroup: "suit_jacket_pockets",
+    displayOrder: 40,
+    required: true,
+    active: true,
+    allowMultiple: false,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString()
+  },
+
+  // SUIT JACKET — LINING
+  {
+    id: "suit_jacket_lining_full",
+    label: "Full Lining - to keep jacket firm (in shape)",
+    description:
+      "Full lining to keep the jacket firm and maintain its shape.",
+    priceCents: 0,
+    garmentGroup: "suit_jacket",
+    eligibleDemographics: ["unisex"],
+    selectionGroup: "suit_jacket_lining",
+    displayOrder: 10,
+    required: true,
+    active: true,
+    allowMultiple: false,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString()
+  },
+  {
+    id: "suit_jacket_lining_half",
+    label: "Half Lining",
+    description: "Half lining for the suit jacket.",
+    priceCents: 0,
+    garmentGroup: "suit_jacket",
+    eligibleDemographics: ["unisex"],
+    selectionGroup: "suit_jacket_lining",
+    displayOrder: 20,
+    required: true,
+    active: true,
+    allowMultiple: false,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString()
+  },
+  {
+    id: "suit_jacket_lining_none",
+    label: "Unlined (No Lining)",
+    description: "Unlined suit jacket with no lining.",
+    priceCents: 0,
+    garmentGroup: "suit_jacket",
+    eligibleDemographics: ["unisex"],
+    selectionGroup: "suit_jacket_lining",
+    displayOrder: 30,
+    required: true,
+    active: true,
+    allowMultiple: false,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString()
+  },
+
+  // WAISTCOAT — CONSTRUCTION
+  {
+    id: "waistcoat_single_breasted",
+    label: "Single-Breasted Waistcoat",
+    description: "Classic single-breasted waistcoat construction.",
+    priceCents: 5500,
+    garmentGroup: "waistcoat",
+    eligibleDemographics: ["unisex"],
+    selectionGroup: "waistcoat_construction",
+    displayOrder: 10,
+    required: true,
+    active: true,
+    allowMultiple: false,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString()
+  },
+  {
+    id: "waistcoat_double_breasted",
+    label: "Double-Breasted Waistcoat",
+    description: "Formal double-breasted waistcoat construction.",
+    priceCents: 6000,
+    garmentGroup: "waistcoat",
+    eligibleDemographics: ["unisex"],
+    selectionGroup: "waistcoat_construction",
+    displayOrder: 20,
+    required: true,
+    active: true,
+    allowMultiple: false,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString()
+  },
+
+  // WAISTCOAT — POCKETS
+  {
+    id: "waistcoat_pocket_welt",
+    label: "With 2 Welt Pockets",
+    description: "Two welt pockets on the waistcoat.",
+    priceCents: 0,
+    garmentGroup: "waistcoat",
+    eligibleDemographics: ["unisex"],
+    selectionGroup: "waistcoat_pockets",
+    displayOrder: 10,
+    required: true,
+    active: true,
+    allowMultiple: false,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString()
+  },
+  {
+    id: "waistcoat_pocket_none",
+    label: "No Pockets",
+    description: "No pockets on the waistcoat.",
+    priceCents: 0,
+    garmentGroup: "waistcoat",
+    eligibleDemographics: ["unisex"],
+    selectionGroup: "waistcoat_pockets",
+    displayOrder: 20,
+    required: true,
+    active: true,
+    allowMultiple: false,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString()
   },
 
 ];

@@ -31,26 +31,11 @@ const expectedGarments = [
   "kaftan",
   "full_length_gown",
   "agbada",
-] as const satisfies readonly FabricGarmentType[];
-
-// Suit Jacket and Waistcoat are canonical (Phase 1 scaffolding) but have no
-// construction pricing: they must fail closed rather than resolve a price.
-const failClosedSuitGarments = [
   "suit_jacket",
   "waistcoat",
 ] as const satisfies readonly FabricGarmentType[];
 
-assert.deepEqual(CANONICAL_PHYSICAL_GARMENT_TYPES, [
-  ...expectedGarments,
-  ...failClosedSuitGarments,
-]);
-for (const garmentType of failClosedSuitGarments) {
-  assert.deepEqual(resolveGarmentConstructionPricing(garmentType, catalog), {
-    status: "unresolved",
-    garmentType,
-    code: "missing_construction_configuration",
-  });
-}
+assert.deepEqual(CANONICAL_PHYSICAL_GARMENT_TYPES, [...expectedGarments]);
 assert.equal(
   FABRIC_APPEND_GARMENT_CHOICES.map((choice) => String(choice.id)).includes(
     "agbada",
@@ -81,6 +66,14 @@ const expectedDefaults: Record<
   agbada: {
     optionIds: ["shirt_std_short", "trouser_rope"],
     totalPriceCents: 14000,
+  },
+  suit_jacket: {
+    optionIds: ["suit_jacket_single_breasted"],
+    totalPriceCents: 11000,
+  },
+  waistcoat: {
+    optionIds: ["waistcoat_single_breasted"],
+    totalPriceCents: 5500,
   },
 };
 

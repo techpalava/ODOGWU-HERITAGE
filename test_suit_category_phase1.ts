@@ -18,7 +18,6 @@ import {
   STEP_1_SELECTABLE_GARMENT_TYPES,
   getCustomerSelectableGarmentTypes,
   isCustomerSelectableGarmentType,
-  resolveGarmentConstructionPricing,
 } from "./src/utils/garmentConstructionPricing";
 import {
   FABRIC_APPEND_GARMENT_CHOICES,
@@ -232,11 +231,6 @@ for (const piece of SUIT_PIECES) {
     false,
     `${piece} must not be an appendable fabric garment choice`,
   );
-  assert.deepEqual(resolveGarmentConstructionPricing(piece, []), {
-    status: "unresolved",
-    garmentType: piece,
-    code: "missing_construction_configuration",
-  });
 }
 // Existing customer-selectable garments stay exactly as they were.
 assert.deepEqual(
