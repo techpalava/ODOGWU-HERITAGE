@@ -24,6 +24,7 @@
     "test:custom-details": "tsx test_custom_detail_applicability.ts",
     "test:custom-detail-catalog-provenance": "tsx test_custom_detail_catalog_provenance.ts",
     "test:garment-scoped-custom-details-domain": "tsx test_garment_scoped_custom_details_domain.ts",
+    "test:garment-scoped-custom-details-state": "node scripts/tsxWithViteProductionFirebase.mjs test_garment_scoped_custom_details_state.ts",
     "test:future-custom-details-catalogue": "tsx test_future_custom_details_catalogue.ts",
     "test:additional-garment-custom-details": "tsx test_additional_garment_custom_details_copy.ts",
     "test:garment-scoped-personalized-inputs": "node scripts/tsxWithViteProductionFirebase.mjs test_garment_scoped_personalized_inputs.ts",

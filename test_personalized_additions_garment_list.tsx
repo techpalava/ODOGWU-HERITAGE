@@ -212,11 +212,10 @@ assert.deepEqual(
   sectionIdsIn(mainColumn),
   [
     "monogram-embroidery",
-    "accessories",
     "add-additional-garment",
     "miscellaneous-personalized-additional",
   ],
-  "Personalized Additions shows Monogram, Accessories, Add Additional Garment, then Miscellaneous",
+  "Personalized Additions shows Monogram, Add Additional Garment, then Miscellaneous (Accessories hidden by default)",
 );
 const stageFlow = manyRenderer.root.findAll(
   (node) =>
@@ -611,7 +610,6 @@ assert.deepEqual(sectionIdsIn(
   additionalRenderer.root.findByProps({ "data-studio-step-main": "true" }),
 ), [
   "monogram-embroidery",
-  "accessories",
   "add-additional-garment",
   "miscellaneous-personalized-additional",
 ]);

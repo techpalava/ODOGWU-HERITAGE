@@ -299,7 +299,8 @@ const fabricB: Fabric = {
   assert.equal(btn.props["aria-label"], "Go to top of Custom Details");
   assert.equal(btn.props.title, "Go to top");
   assert.equal(btn.props.type, "button");
-  assert.match(String(btn.props.className || ""), /bottom-\[calc\(5\.5rem/);
+  assert.match(String(btn.props.className || ""), /bottom-\[calc\(8\.5rem/);
+  assert.match(String(btn.props.className || ""), /sm:bottom-\[calc\(6rem/);
   assert.match(String(btn.props.className || ""), /size-11/);
   assert.match(String(btn.props.className || ""), /(?<!sm:)left-4/);
   assert.match(String(btn.props.className || ""), /sm:left-auto/);
@@ -556,7 +557,8 @@ const fabricB: Fabric = {
   assert.equal(bottomBtn.props["aria-label"], "Go to bottom of Custom Details");
   assert.equal(bottomBtn.props.title, "Go to bottom");
   assert.equal(bottomBtn.props.type, "button");
-  assert.match(String(bottomBtn.props.className || ""), /bottom-\[calc\(5\.5rem/);
+  assert.match(String(bottomBtn.props.className || ""), /bottom-\[calc\(8\.5rem/);
+  assert.match(String(bottomBtn.props.className || ""), /sm:bottom-\[calc\(6rem/);
   assert.match(String(bottomBtn.props.className || ""), /size-11/);
   assert.match(String(bottomBtn.props.className || ""), /(?<!sm:)left-4/);
   assert.match(String(bottomBtn.props.className || ""), /sm:left-auto/);
