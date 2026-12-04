@@ -1,3 +1,4 @@
+// Run via npm run test:garment-scoped-personalized-inputs (tsxWithViteProductionFirebase wrapper); bare npx tsx cannot init Firebase.
 import assert from "node:assert/strict";
 import { SEED_CUSTOM_DETAIL_CATALOG } from "./src/config/GarmentDetailsConfig";
 import type {
