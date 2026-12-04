@@ -213,6 +213,7 @@
   },
   "overrides": {
     "@grpc/grpc-js": "^1.14.7",
-    "cross-spawn": "^7.1.2"
+    "cross-spawn": "^7.1.2",
+    "jwks-rsa": "^3.2.2"
   }
 }
