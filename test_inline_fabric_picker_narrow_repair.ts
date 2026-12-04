@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createElement } from "react";
 import { act, create } from "react-test-renderer";
 import { FutureFabricCatalogueCard } from "./src/components/FutureFabricCatalogueCard";
+import { setDefaultImageRetryDelaysForTests } from "./src/hooks/useImageLoadRetry";
 import { FabricAllocationStateEngine } from "./src/engine/FabricAllocationStateEngine";
 import { createCatalogueAdditionalGarmentSelection, projectCatalogueStep1PhysicalOccurrences } from "./src/utils/additionalGarmentDomain";
 import {
@@ -832,6 +833,7 @@ const withBaseShirt = (): FabricAllocationState => {
   let step!: ReturnType<typeof create>;
   const renderStep = (persistentError: string | null) =>
     createElement(DormantFutureCustomDetailsStep, {
+      stage: "personalized_additions",
       reconciliation,
       catalogue,
       personalizedInputs: personalizedInputs.state,
@@ -913,70 +915,94 @@ const withBaseShirt = (): FabricAllocationState => {
 }
 
 // --- Broken image fallback on shared card ---
+// A single onError no longer hides the photo: useImageLoadRetry keeps the
+// <img> through an optimized-to-original hop and delayed retries. Exhaust
+// that budget, matching test_fabric_photo_reliability.tsx.
 {
-  let renderer!: ReturnType<typeof create>;
-  act(() => {
-    renderer = create(
-      createElement(FutureFabricCatalogueCard, {
-        fabric: {
-          ...fabricA,
-          image: "https://example.test/broken.jpg",
-          colorHex: "#ABCDEF",
-        },
-        presentation: {
-          status: "SELECT",
-          action: "select",
-          cancelGarmentKey: null,
-        },
-        onAction: () => undefined,
-      }),
+  const sleep = (ms: number) =>
+    new Promise<void>((done) => setTimeout(done, ms));
+  const exhaustBrokenImageRetries = async (
+    renderer: ReturnType<typeof create>,
+  ) => {
+    const img = () =>
+      renderer.root.findByProps({ "data-fabric-card-image": "true" });
+    await act(async () => {
+      img().props.onError();
+    });
+    for (const gap of [5, 10, 20, 40]) {
+      await act(async () => {
+        await sleep(gap + 25);
+      });
+      await act(async () => {
+        img().props.onError();
+      });
+    }
+    assert.equal(
+      renderer.root.findAllByProps({ "data-fabric-card-image": "true" }).length,
+      0,
     );
-  });
-  assert.equal(
-    renderer.root.findAllByProps({ "data-fabric-card-image": "true" }).length,
-    1,
-  );
-  act(() => {
-    renderer.root
-      .findByProps({ "data-fabric-card-image": "true" })
-      .props.onError();
-  });
-  assert.equal(
-    renderer.root.findAllByProps({ "data-fabric-card-image": "true" }).length,
-    0,
-  );
-  assert.equal(
-    renderer.root.findAllByProps({ "data-fabric-card-swatch": "true" }).length,
-    1,
-  );
+  };
 
-  act(() => {
-    renderer.update(
-      createElement(FutureFabricCatalogueCard, {
-        fabric: {
-          ...fabricA,
-          code: "FAB-FALLBACK",
-          image: "https://example.test/also-broken.jpg",
-          colorHex: "not-a-hex",
-        },
-        presentation: {
-          status: "SELECT",
-          action: "select",
-          cancelGarmentKey: null,
-        },
-        onAction: () => undefined,
-      }),
+  setDefaultImageRetryDelaysForTests([5, 10, 20, 40]);
+  try {
+    let renderer!: ReturnType<typeof create>;
+    act(() => {
+      renderer = create(
+        createElement(FutureFabricCatalogueCard, {
+          fabric: {
+            ...fabricA,
+            image: "https://example.test/broken.jpg",
+            colorHex: "#ABCDEF",
+          },
+          presentation: {
+            status: "SELECT",
+            action: "select",
+            cancelGarmentKey: null,
+          },
+          onAction: () => undefined,
+        }),
+      );
+    });
+    assert.equal(
+      renderer.root.findAllByProps({ "data-fabric-card-image": "true" }).length,
+      1,
     );
-  });
-  act(() => {
-    renderer.root
-      .findByProps({ "data-fabric-card-image": "true" })
-      .props.onError();
-  });
-  assert.equal(
-    renderer.root.findAllByProps({ "data-fabric-card-fallback": "true" }).length,
-    1,
-  );
+    await exhaustBrokenImageRetries(renderer);
+    assert.equal(
+      renderer.root.findAllByProps({ "data-fabric-card-swatch": "true" }).length,
+      1,
+    );
+
+    act(() => {
+      renderer.update(
+        createElement(FutureFabricCatalogueCard, {
+          fabric: {
+            ...fabricA,
+            code: "FAB-FALLBACK",
+            image: "https://example.test/also-broken.jpg",
+            colorHex: "not-a-hex",
+          },
+          presentation: {
+            status: "SELECT",
+            action: "select",
+            cancelGarmentKey: null,
+          },
+          onAction: () => undefined,
+        }),
+      );
+    });
+    assert.equal(
+      renderer.root.findAllByProps({ "data-fabric-card-image": "true" }).length,
+      1,
+    );
+    await exhaustBrokenImageRetries(renderer);
+    assert.equal(
+      renderer.root.findAllByProps({ "data-fabric-card-fallback": "true" }).length,
+      1,
+    );
+  } finally {
+    setDefaultImageRetryDelaysForTests(null);
+  }
 }
 
 console.log("PASS: narrow inline fabric picker repair regressions");
