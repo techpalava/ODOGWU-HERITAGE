@@ -15,3 +15,9 @@ Until steps 2 and 3 are done, the button opens Checkout and no tries are added. 
 - [ ] **3. Vercel env.** Add `STRIPE_AI_TRY_ON_TOP_UP_WEBHOOK_SECRET` (production) with that secret, then redeploy. `STRIPE_SECRET_KEY` stays `sk_test` until going live. Never commit or print the secret. Requires Xavier's explicit approval.
 - [ ] **4. End-to-end test.** An admin uses "Top up 1,000 tries ($64)" with a Stripe test card. Someone confirms the global cap increases by 1,000 exactly once and the payment appears in the history.
 - [ ] **5. Going live with real money.** Repeat steps 2 and 3 with live Stripe keys and a live webhook (live `STRIPE_SECRET_KEY` plus a new live webhook secret), then do one small real check. Requires Xavier's explicit approval.
+
+## Legal copy
+
+Native PayPal checkout was deferred in [#303](https://github.com/techpalava/ODOGWU-HERITAGE/pull/303) (sandbox-only, no PayPal environment variables). Checkout now offers card, iDEAL, Klarna and Pix only. The legal pages still list PayPal as a payment processor.
+
+- [ ] **Pre-launch: update PayPal wording.** Remove or replace the stale PayPal processor mentions in `src/data/legalContent.ts` (lines 68, 112 and 192 on `main` as of `f8e6146`). The current sentences are: "PayPal: processes PayPal payments."; "When you pay, Stripe or PayPal may set their own cookies for security and fraud prevention."; and "Payments are handled by Stripe (card, iDEAL and, where offered, Klarna or Pix) and PayPal. Their terms also apply to your payment." Wording change only; must be done before launch.
