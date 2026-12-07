@@ -29,6 +29,7 @@ import type { FabricGarmentType, StyleCategory } from "./src/types";
 const scrambled = [
   { garmentKey: "additional:shirt:1", garmentType: "shirt" as const },
   { garmentKey: "base:dress", garmentType: "dress" as const },
+  { garmentKey: "base:waistcoat", garmentType: "waistcoat" as const },
   { garmentKey: "base:standard_shorts", garmentType: "standard_shorts" as const },
   { garmentKey: "base:shirt", garmentType: "shirt" as const },
   { garmentKey: "base:skirt", garmentType: "skirt" as const },
@@ -37,6 +38,7 @@ const scrambled = [
   { garmentKey: "base:trouser", garmentType: "trouser" as const },
   { garmentKey: "base:bum_shorts", garmentType: "bum_shorts" as const },
   { garmentKey: "base:long_skirt", garmentType: "long_skirt" as const },
+  { garmentKey: "base:suit_jacket", garmentType: "suit_jacket" as const },
   { garmentKey: "base:full_length_gown", garmentType: "full_length_gown" as const },
 ];
 
@@ -58,6 +60,8 @@ assert.deepEqual(
     "base:dress",
     "base:kaftan",
     "base:full_length_gown",
+    "base:suit_jacket",
+    "base:waistcoat",
     "other:1",
   ],
 );
@@ -81,12 +85,14 @@ assert.deepEqual(
 const step1Scrambled = [
   { id: "skirt-b", garmentType: "skirt" as const },
   { id: "other", garmentType: "other" as const },
+  { id: "waistcoat", garmentType: "waistcoat" as const },
   { id: "shirt-b", garmentType: "shirt" as const },
   { id: "long-skirt", garmentType: "long_skirt" as const },
   { id: "dress", garmentType: "dress" as const },
   { id: "shirt-a", garmentType: "shirt" as const },
   { id: "kaftan", garmentType: "kaftan" as const },
   { id: "gown", garmentType: "full_length_gown" as const },
+  { id: "suit-jacket", garmentType: "suit_jacket" as const },
   { id: "nikka", garmentType: "standard_shorts" as const },
   { id: "bum", garmentType: "bum_shorts" as const },
   { id: "trouser", garmentType: "trouser" as const },
@@ -106,6 +112,8 @@ assert.deepEqual(
     "trouser",
     "skirt-b",
     "long-skirt",
+    "suit-jacket",
+    "waistcoat",
     "other",
   ],
 );
@@ -120,6 +128,8 @@ assert.deepEqual(
     "bum_shorts",
     "trouser",
     "skirt",
+    "suit_jacket",
+    "waistcoat",
   ],
 );
 
@@ -282,6 +292,8 @@ assert.deepEqual(
     "Standard Dress",
     "Long Shirt",
     "Long Dress",
+    "Suit Jacket",
+    "Waistcoat",
   ],
 );
 

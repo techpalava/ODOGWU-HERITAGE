@@ -47,12 +47,17 @@ import {
   resolveGarmentConstructionPricingForOptionId,
 } from "../utils/garmentConstructionPricing.js";
 import {
+  SUIT_STEP1_SUBGROUP_CONTROLS,
+  type SuitStep1SubGroupId,
+} from "../utils/suitCategoryConfig.js";
+import {
   getBaseConstructionForGarmentKey,
   getStep1BaseGarmentSpecs,
 } from "../utils/garmentLengthVariant.js";
 
 import {
   GARMENT_TYPE_AUDIENCE_SCHEMA_VERSION,
+  applyStep1SuitBundleQuickAdd,
   reconcileGarmentConstructionResolution,
   selectStep1GarmentCardPreset,
 } from "../utils/garmentTypeStepState.js";
@@ -234,6 +239,7 @@ export interface GarmentTypeStepProps {
     resolutions: GarmentConstructionPricingResolution[],
   ) => void;
   onPresetToggle?: (presetId: Step1GarmentCardPresetId) => void;
+  onPresetsQuickAdd?: (presetIds: readonly Step1GarmentCardPresetId[]) => void;
   onPresetIdsChange?: (
     presetIds: Step1GarmentCardPresetId[],
     constructionByPresetId: Partial<
@@ -541,6 +547,7 @@ export const GarmentTypeStep = ({
   onDemographicsChange,
   onConstructionDefaultsChange,
   onPresetToggle,
+  onPresetsQuickAdd,
   onPresetIdsChange,
   statusMessage = null,
   orderSummary = null,
@@ -567,7 +574,7 @@ export const GarmentTypeStep = ({
   const garmentCount = presentation.garmentCount;
   const fabricQuantity = presentation.fabricQuantity;
 
-  // Group the 17 categories from STEP_1_GARMENT_CARD_PRESETS into 4 category groups
+  // Group the 20 presets from STEP_1_GARMENT_CARD_PRESETS into 5 category groups
   const categoryGroups = STEP_1_GARMENT_CATEGORY_GROUPS.map((group) => {
     const matchingCategories = presentation.categories.filter((cat) =>
       group.presetIds.includes(cat.presetId),
@@ -578,6 +585,10 @@ export const GarmentTypeStep = ({
       selectedCount: matchingCategories.filter((c) => c.selected).length,
     };
   });
+
+  const isMaleAndFemaleSuitTopBothSelected =
+    Boolean(presentation.categories.find((c) => c.presetId === "male_suit_jacket")?.selected) &&
+    Boolean(presentation.categories.find((c) => c.presetId === "female_suit_jacket")?.selected);
 
   // Render a single preset card with all required attributes
   const renderPresetCard = (
@@ -768,6 +779,66 @@ export const GarmentTypeStep = ({
     onPresetIdsChange?.(
       nextResult.selection.selectedPresetIds ?? [],
       nextResult.selection.constructionByPresetId ?? {},
+    );
+    onGarmentTypesChange(nextGarmentTypes);
+    onConstructionDefaultsChange(nextResolutions);
+  };
+
+  const quickAddPresets = (presetIds: readonly Step1GarmentCardPresetId[]) => {
+    if (onPresetsQuickAdd) {
+      onPresetsQuickAdd(presetIds);
+      return;
+    }
+    const currentConstructionByGarment = Object.fromEntries(
+      presentation.constructionPricing.map((resolution) => [
+        resolution.garmentType,
+        resolution,
+      ]),
+    );
+    const nextSelection = applyStep1SuitBundleQuickAdd({
+      currentSelection: {
+        garmentTypes: presentation.selectedGarmentTypes as typeof CANONICAL_PHYSICAL_GARMENT_TYPES[number][],
+        ...(selectedPresetIds !== undefined
+          ? {
+              selectedPresetIds: [...selectedPresetIds],
+              constructionByPresetId: selectedConstructionByPresetId
+                ? { ...selectedConstructionByPresetId }
+                : {},
+              ...(selectedBasePresetByGarment
+                ? { basePresetByGarment: { ...selectedBasePresetByGarment } }
+                : {}),
+            }
+          : {}),
+        audienceSelection: {
+          schemaVersion: GARMENT_TYPE_AUDIENCE_SCHEMA_VERSION,
+          demographics: [...selectedDemographics],
+        },
+        demographic:
+          selectedDemographics.length === 0
+            ? null
+            : selectedDemographics.length === 1
+              ? selectedDemographics[0]
+              : "unisex",
+        constructionByGarment: currentConstructionByGarment,
+      },
+      presetIds,
+      normalizedCustomDetailCatalog,
+    });
+    const nextGarmentTypes = nextSelection.garmentTypes;
+    const nextResolutions =
+      nextSelection.selectedPresetIds !== undefined
+        ? nextSelection.selectedPresetIds.flatMap((id) => {
+            const resolution = nextSelection.constructionByPresetId?.[id];
+            return resolution ? [resolution] : [];
+          })
+        : nextGarmentTypes.flatMap((garmentType) => {
+            const resolution =
+              nextSelection.constructionByGarment[garmentType];
+            return resolution ? [resolution] : [];
+          });
+    onPresetIdsChange?.(
+      nextSelection.selectedPresetIds ?? [],
+      nextSelection.constructionByPresetId ?? {},
     );
     onGarmentTypesChange(nextGarmentTypes);
     onConstructionDefaultsChange(nextResolutions);
@@ -996,30 +1067,180 @@ export const GarmentTypeStep = ({
                   )}
                 </div>
                 {group.subGroups ? (
-                  <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                    {group.subGroups.map((subGroup) => (
-                      <div
-                        key={subGroup.subGroupId}
-                        data-testid={`step1-category-subgroup-${subGroup.subGroupId}`}
-                        className="flex h-full flex-col gap-2.5 rounded-2xl border border-heritage-gold/40 bg-white/55 p-3 sm:p-3.5"
+                  <>
+                    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                      {group.subGroups.map((subGroup) => {
+                        const suitSubGroupControls =
+                          group.groupId === "suits" &&
+                          (subGroup.subGroupId === "male_suit" || subGroup.subGroupId === "female_suit")
+                            ? SUIT_STEP1_SUBGROUP_CONTROLS[subGroup.subGroupId as SuitStep1SubGroupId]
+                            : null;
+                        return (
+                          <div
+                            key={subGroup.subGroupId}
+                            data-testid={`step1-category-subgroup-${subGroup.subGroupId}`}
+                            className="flex h-full flex-col gap-2.5 rounded-2xl border border-heritage-gold/40 bg-white/55 p-3 sm:p-3.5"
+                          >
+                            <div className="flex min-w-0 items-center justify-between gap-2">
+                              <h5 className="font-semibold text-heritage-ink">{subGroup.title}</h5>
+                              <span className="shrink-0 rounded bg-heritage-gold/15 px-1.5 py-0.5 text-[10px] font-medium text-heritage-green">
+                                {subGroup.helper}
+                              </span>
+                            </div>
+                            <div
+                              className={`grid min-w-0 flex-1 grid-cols-1 gap-2.5 ${
+                                subGroup.presetIds.length > 1 ? "sm:grid-cols-2" : ""
+                              }`}
+                            >
+                              {subGroup.presetIds.map((presetId) => {
+                                const category = presentation.categories.find((c) => c.presetId === presetId);
+                                if (!category) return null;
+                                const globalIndex = presentation.categories.findIndex((c) => c.presetId === presetId);
+                                return renderPresetCard(category, globalIndex);
+                              })}
+                            </div>
+                            {suitSubGroupControls && (
+                              <div
+                                data-testid={`step1-suit-controls-${suitSubGroupControls.subGroupId}`}
+                                className="mt-1 space-y-2.5 rounded-xl border border-heritage-gold/30 bg-heritage-cream/35 p-2.5"
+                              >
+                                <div>
+                                  <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wide text-heritage-green">
+                                    Quick-Add Complete Set
+                                  </p>
+                                  <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                                    {suitSubGroupControls.sets.map((suitSet) => {
+                                      const allSelected = suitSet.presetIds.every(
+                                        (presetId) =>
+                                          presentation.categories.find((c) => c.presetId === presetId)?.selected,
+                                      );
+                                      let setTotalCents = 0;
+                                      let allResolved = true;
+                                      for (const presetId of suitSet.presetIds) {
+                                        const cat = presentation.categories.find((c) => c.presetId === presetId);
+                                        if (cat?.constructionPricing?.status === "resolved") {
+                                          setTotalCents += cat.constructionPricing.totalPriceCents;
+                                        } else {
+                                          allResolved = false;
+                                        }
+                                      }
+                                      const formattedSetTotal = allResolved
+                                        ? formatGarmentTypeStepEuro(setTotalCents / 100)
+                                        : "—";
+                                      return (
+                                        <button
+                                          key={suitSet.id}
+                                          type="button"
+                                          aria-pressed={allSelected}
+                                          aria-label={
+                                            allSelected
+                                              ? `${suitSet.label}: All pieces selected`
+                                              : allResolved
+                                                ? `Quick-add ${suitSet.label} for ${formattedSetTotal}`
+                                                : `Quick-add ${suitSet.label}`
+                                          }
+                                          data-testid={`step1-suit-set-${suitSet.id}`}
+                                          onClick={() => quickAddPresets(suitSet.presetIds)}
+                                          className={`flex min-h-11 cursor-pointer flex-col justify-between rounded-xl border p-2.5 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-heritage-gold ${
+                                            allSelected
+                                              ? "border-heritage-green/50 bg-heritage-green/10 text-heritage-green shadow-xs"
+                                              : "border-heritage-gold/40 bg-white hover:border-heritage-forest hover:shadow-sm"
+                                          }`}
+                                        >
+                                          <div className="flex w-full items-center justify-between gap-1.5">
+                                            <span className="inline-flex min-w-0 items-center gap-1.5 text-xs font-bold text-heritage-green">
+                                              {allSelected ? (
+                                                <>
+                                                  <Check aria-hidden="true" size={14} className="shrink-0" />
+                                                  <span className="truncate">{suitSet.label}</span>
+                                                </>
+                                              ) : (
+                                                <span className="truncate">+ {suitSet.label}</span>
+                                              )}
+                                            </span>
+                                            <span className="shrink-0 font-mono text-xs font-bold text-heritage-green">
+                                              {formattedSetTotal}
+                                            </span>
+                                          </div>
+                                          <div className="mt-0.5 flex flex-wrap items-center justify-between gap-1">
+                                            <span className="text-[11px] text-heritage-ink/65">{suitSet.summary}</span>
+                                            {allSelected && (
+                                              <span className="text-[10px] font-semibold text-heritage-green">
+                                                All pieces selected
+                                              </span>
+                                            )}
+                                          </div>
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
+                                <div>
+                                  <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wide text-heritage-ink/70">
+                                    Or toggle matching bottom piece
+                                  </p>
+                                  <div className="flex flex-wrap gap-1.5">
+                                    {suitSubGroupControls.bottomPieceToggles.map((toggle) => {
+                                      const bottomCat = presentation.categories.find(
+                                        (c) => c.presetId === toggle.presetId,
+                                      );
+                                      if (!bottomCat) return null;
+                                      const bottomSelected = bottomCat.selected;
+                                      const bottomPrice =
+                                        bottomCat.constructionPricing?.status === "resolved"
+                                          ? formatGarmentTypeStepEuro(bottomCat.constructionPricing.totalPrice)
+                                          : null;
+                                      return (
+                                        <button
+                                          key={`${suitSubGroupControls.subGroupId}-${toggle.presetId}`}
+                                          type="button"
+                                          aria-pressed={bottomSelected}
+                                          aria-label={
+                                            bottomSelected
+                                              ? `Deselect ${toggle.label} (${subGroup.title})`
+                                              : `Select ${toggle.label} (${subGroup.title})`
+                                          }
+                                          data-testid={`step1-suit-piece-${suitSubGroupControls.subGroupId}-${toggle.presetId}`}
+                                          onClick={() => togglePreset(toggle.presetId)}
+                                          className={`inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-heritage-gold ${
+                                            bottomSelected
+                                              ? "border-heritage-green bg-heritage-green text-heritage-cream shadow-xs"
+                                              : "border-heritage-gold/45 bg-white text-heritage-green hover:border-heritage-forest hover:bg-heritage-cream/40"
+                                          }`}
+                                        >
+                                          {bottomSelected && (
+                                            <Check aria-hidden="true" size={13} className="shrink-0" />
+                                          )}
+                                          <span>{toggle.label}</span>
+                                          {bottomPrice && (
+                                            <span
+                                              className={`font-mono text-[11px] font-bold ${
+                                                bottomSelected ? "text-heritage-cream/90" : "text-heritage-green"
+                                              }`}
+                                            >
+                                              {bottomPrice}
+                                            </span>
+                                          )}
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                    {group.groupId === "suits" && isMaleAndFemaleSuitTopBothSelected && (
+                      <p
+                        data-testid="step1-suit-couple-trouser-note"
+                        className="mt-2.5 text-xs leading-relaxed text-heritage-ink/70"
                       >
-                        <div className="flex min-w-0 items-center justify-between gap-2">
-                          <h5 className="font-semibold text-heritage-ink">{subGroup.title}</h5>
-                          <span className="shrink-0 rounded bg-heritage-gold/15 px-1.5 py-0.5 text-[10px] font-medium text-heritage-green">
-                            {subGroup.helper}
-                          </span>
-                        </div>
-                        <div className="grid min-w-0 flex-1 grid-cols-1 sm:grid-cols-2 gap-2.5">
-                          {subGroup.presetIds.map((presetId) => {
-                            const category = presentation.categories.find((c) => c.presetId === presetId);
-                            if (!category) return null;
-                            const globalIndex = presentation.categories.findIndex((c) => c.presetId === presetId);
-                            return renderPresetCard(category, globalIndex);
-                          })}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
+                        Ordering both Male &amp; Female Suits? You can add an extra matching Trouser in Step 5 (Personalized Additions).
+                      </p>
+                    )}
+                  </>
                 ) : (
                   <div className="grid min-w-0 grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2.5">
                     {group.presetIds.map((presetId) => {

@@ -46,13 +46,16 @@ const expectedGarmentLabels = [
   "Trouser",
   "Standard Skirt",
   "Long Skirt",
+  "Suit Jacket",
+  "Waistcoat",
 ];
 const hiddenStep1GarmentLabels = ["Long Shirt (Agbada)"];
 const approvedGarmentIds = [
   "shirt", "kaftan", "dress", "full_length_gown",
   "standard_shorts", "bum_shorts", "trouser", "skirt", "long_skirt",
+  "suit_jacket", "waistcoat",
 ] as const;
-const approvedPrices = [65, 70, 70, 75, 70, 70, 75, 75, 80];
+const approvedPrices = [65, 70, 70, 75, 70, 70, 75, 75, 80, 110, 55];
 assert.deepEqual(STEP_1_SELECTABLE_GARMENT_TYPES, approvedGarmentIds);
 
 const renderStep = ({
@@ -96,6 +99,9 @@ const expectedPresetIds = [
   "trouser",
   "standard_shorts",
   "bum_shorts",
+  "male_suit_jacket",
+  "male_waistcoat",
+  "female_suit_jacket",
 ] as const;
 const expectedPresetLabels = [
   "Standard Shirt — Short Sleeve",
@@ -115,9 +121,12 @@ const expectedPresetLabels = [
   "Trouser",
   "Standard Nikka Shorts",
   "Standard Bum Shorts",
+  "Suit Jacket — Male",
+  "Waistcoat (Men)",
+  "Suit Jacket — Female",
 ] as const;
-const expectedPresetPrices = [65, 70, 70, 75, 70, 70, 75, 75, 75, 75, 80, 80, 75, 80, 75, 70, 70];
-assert.equal(STEP_1_GARMENT_CARD_PRESETS.length, 17);
+const expectedPresetPrices = [65, 70, 70, 75, 70, 70, 75, 75, 75, 75, 80, 80, 75, 80, 75, 70, 70, 110, 55, 110];
+assert.equal(STEP_1_GARMENT_CARD_PRESETS.length, 20);
 assert.deepEqual(
   STEP_1_GARMENT_CARD_PRESETS.map((preset) => preset.id),
   expectedPresetIds,
@@ -131,12 +140,12 @@ assert.equal(emptyPresentation.selectedGarmentTypes.length, 0);
 assert.equal(emptyPresentation.constructionPricing.length, 0);
 assert.equal(emptyPresentation.constructionSubtotalCents, 0);
 assert.equal(emptyPresentation.customerFacingCapacityAmount, "0");
-assert.equal(emptyPresentation.categories.length, 17);
+assert.equal(emptyPresentation.categories.length, 20);
 assert.deepEqual(emptyPresentation.categories.map((item) => item.presetId), expectedPresetIds);
 assert.deepEqual(emptyPresentation.categories.map((item) => item.label), expectedPresetLabels);
 assert.deepEqual(
   emptyPresentation.categories.map((item) => item.fabricUnits),
-  [1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 1, 1, 1, 1, 1],
+  [1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 1, 1, 1, 1, 1, 2, 1, 2],
 );
 assert.deepEqual(
   emptyPresentation.categories.map((item) =>
@@ -172,6 +181,8 @@ assert.deepEqual(
     "trouser",
     "skirt",
     "long_skirt",
+    "suit_jacket",
+    "waistcoat",
   ].map((garmentType) =>
     getGarmentTypeStepLabel(
       garmentType as Exclude<FabricGarmentType, "other">,
@@ -293,8 +304,8 @@ assert.equal(
 );
 
 const emptyMarkup = renderStep();
-assert.equal((emptyMarkup.match(/Uses 1\/2 fabric capacity unit\./g) || []).length, 13);
-assert.equal((emptyMarkup.match(/Uses 1 fabric capacity unit\./g) || []).length, 4);
+assert.equal((emptyMarkup.match(/Uses 1\/2 fabric capacity unit\./g) || []).length, 14);
+assert.equal((emptyMarkup.match(/Uses 1 fabric capacity unit\./g) || []).length, 6);
 assert.equal(emptyMarkup.includes("Uses one fabric capacity unit."), false);
 assert.equal(emptyMarkup.includes("Uses two fabric capacity units."), false);
 assert.equal(emptyMarkup.includes("Uses 0.5"), false);
@@ -463,9 +474,9 @@ const allEightStep1Markup = renderStep({
   selectedGarmentTypes: [...STEP_1_SELECTABLE_GARMENT_TYPES],
   selectedDemographics: ["male"],
 });
-assert.ok(allEightStep1Markup.includes("5 fabrics · 9 garments"));
+assert.ok(allEightStep1Markup.includes("7 fabrics · 11 garments"));
 assert.ok(
-  allEightStep1Markup.includes("You need 5 fabrics for your 9 garments."),
+  allEightStep1Markup.includes("You need 7 fabrics for your 11 garments."),
 );
 
 const allEightWithSelectedFabricMarkup = renderStep({
@@ -473,7 +484,7 @@ const allEightWithSelectedFabricMarkup = renderStep({
   selectedDemographics: ["male"],
   selectedFabricQuantity: 1,
 });
-assert.ok(allEightWithSelectedFabricMarkup.includes("5 fabrics · 9 garments"));
+assert.ok(allEightWithSelectedFabricMarkup.includes("7 fabrics · 11 garments"));
 assert.equal(
   allEightWithSelectedFabricMarkup.includes("Fabrics selected:"),
   false,
@@ -484,10 +495,10 @@ const allEightWithHiddenAgbadaMarkup = renderStep({
   selectedGarmentTypes: [...STEP_1_SELECTABLE_GARMENT_TYPES, "agbada"],
   selectedDemographics: ["male"],
 });
-assert.ok(allEightWithHiddenAgbadaMarkup.includes("5 fabrics · 9 garments"));
+assert.ok(allEightWithHiddenAgbadaMarkup.includes("7 fabrics · 11 garments"));
 assert.ok(
   allEightWithHiddenAgbadaMarkup.includes(
-    "You need 5 fabrics for your 9 garments.",
+    "You need 7 fabrics for your 11 garments.",
   ),
 );
 
@@ -536,7 +547,7 @@ const deselectedShirtMarkup = renderStep({
   ),
   selectedDemographics: ["male"],
 });
-assert.ok(deselectedShirtMarkup.includes("5 fabrics · 8 garments"));
+assert.ok(deselectedShirtMarkup.includes("6 fabrics · 10 garments"));
 
 const allEightSelection = reconcileGarmentTypeStepSelection({
   selectedGarmentTypes: [...STEP_1_SELECTABLE_GARMENT_TYPES],
@@ -554,7 +565,7 @@ assert.deepEqual(
   approvedPrices,
   "Downstream construction projection must receive every approved catalogue price",
 );
-assert.equal(approvedProjection.readOnlyConstructionRows.reduce((sum, row) => sum + row.priceCents, 0), 65000);
+assert.equal(approvedProjection.readOnlyConstructionRows.reduce((sum, row) => sum + row.priceCents, 0), 81500);
 for (const [garmentType, optionId] of [
   ["kaftan", "shirt_long_short"],
   ["full_length_gown", "dress_long_sleeveless"],
@@ -568,7 +579,7 @@ for (const [garmentType, optionId] of [
   );
 }
 assert.deepEqual(allEightSelection.garmentTypes, [
-  "shirt", "trouser", "skirt", "long_skirt", "standard_shorts", "bum_shorts", "dress", "kaftan", "full_length_gown",
+  "shirt", "trouser", "skirt", "long_skirt", "standard_shorts", "bum_shorts", "dress", "kaftan", "full_length_gown", "suit_jacket", "waistcoat",
 ], "Display reordering must preserve canonical selection identity and ordering");
 const renderedCards = [...allEightStep1Markup.matchAll(/<article[^>]+data-testid="step1-garment-card-([^"]+)"[^>]*>([\s\S]*?)<\/article>/g)];
 assert.deepEqual(renderedCards.map((match) => match[1]), expectedPresetIds);
@@ -615,7 +626,7 @@ const additionalOnlyFabricMarkup = renderStep({
   selectedDemographics: ["male"],
   selectedFabricQuantity: 0,
 });
-assert.ok(additionalOnlyFabricMarkup.includes("5 fabrics · 9 garments"));
+assert.ok(additionalOnlyFabricMarkup.includes("7 fabrics · 11 garments"));
 assert.equal(
   additionalOnlyFabricMarkup.includes("Fabrics selected:"),
   false,

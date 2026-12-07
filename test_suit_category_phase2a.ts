@@ -36,11 +36,30 @@ if (suitJacketDefault.status === "resolved") {
   assert.equal(suitJacketDefault.components[0].optionId, "suit_jacket_single_breasted");
 }
 
-// Double-breasted replaces price (not adds) -> 12000 cents / €120
-const suitJacketDouble = resolveGarmentConstructionPricingForOptionId(
+// Double-breasted options are retained in seed for backwards compatibility but
+// set inactive (`active: false`) for Ankara customer flows in Phase 3.
+const seedSuitJacketDouble = SEED_CUSTOM_DETAIL_CATALOG.find(
+  (option) => option.id === "suit_jacket_double_breasted",
+);
+assert.ok(seedSuitJacketDouble);
+assert.equal(seedSuitJacketDouble.active, false);
+assert.equal(seedSuitJacketDouble.priceCents, 12000);
+const suitJacketDoubleInactive = resolveGarmentConstructionPricingForOptionId(
   "suit_jacket",
   "suit_jacket_double_breasted",
   catalog,
+);
+assert.equal(suitJacketDoubleInactive.status, "unresolved");
+
+// If an Admin explicitly activates double-breasted, pricing still resolves to €120 (not added).
+const adminActivatedDoubleCatalog = normalizeCustomDetailCatalog([
+  { id: "suit_jacket_double_breasted", active: true, priceCents: 12000 },
+  { id: "waistcoat_double_breasted", active: true, priceCents: 6000 },
+]);
+const suitJacketDouble = resolveGarmentConstructionPricingForOptionId(
+  "suit_jacket",
+  "suit_jacket_double_breasted",
+  adminActivatedDoubleCatalog,
 );
 assert.equal(suitJacketDouble.status, "resolved");
 if (suitJacketDouble.status === "resolved") {
@@ -56,11 +75,24 @@ if (waistcoatDefault.status === "resolved") {
   assert.equal(waistcoatDefault.components[0].optionId, "waistcoat_single_breasted");
 }
 
-// Double-breasted replaces price -> 6000 cents / €60
-const waistcoatDouble = resolveGarmentConstructionPricingForOptionId(
+// Double-breasted waistcoat is inactive in default seed, resolves to €60 if Admin activates it
+const seedWaistcoatDouble = SEED_CUSTOM_DETAIL_CATALOG.find(
+  (option) => option.id === "waistcoat_double_breasted",
+);
+assert.ok(seedWaistcoatDouble);
+assert.equal(seedWaistcoatDouble.active, false);
+assert.equal(seedWaistcoatDouble.priceCents, 6000);
+const waistcoatDoubleInactive = resolveGarmentConstructionPricingForOptionId(
   "waistcoat",
   "waistcoat_double_breasted",
   catalog,
+);
+assert.equal(waistcoatDoubleInactive.status, "unresolved");
+
+const waistcoatDouble = resolveGarmentConstructionPricingForOptionId(
+  "waistcoat",
+  "waistcoat_double_breasted",
+  adminActivatedDoubleCatalog,
 );
 assert.equal(waistcoatDouble.status, "resolved");
 if (waistcoatDouble.status === "resolved") {
@@ -453,12 +485,12 @@ for (const label of suitLabels) {
 }
 
 // ---------------------------------------------------------------------------
-// 5. CUSTOMER_SELECTABLE_GARMENT_TYPES & STEP_1_SELECTABLE_GARMENT_TYPES unchanged
+// 5. CUSTOMER_SELECTABLE_GARMENT_TYPES & STEP_1_SELECTABLE_GARMENT_TYPES in Phase 3
 // ---------------------------------------------------------------------------
 
-assert.equal(CUSTOMER_SELECTABLE_GARMENT_TYPES.includes("suit_jacket"), false);
-assert.equal(CUSTOMER_SELECTABLE_GARMENT_TYPES.includes("waistcoat"), false);
-assert.equal(STEP_1_SELECTABLE_GARMENT_TYPES.includes("suit_jacket"), false);
-assert.equal(STEP_1_SELECTABLE_GARMENT_TYPES.includes("waistcoat"), false);
+assert.equal(CUSTOMER_SELECTABLE_GARMENT_TYPES.includes("suit_jacket"), true);
+assert.equal(CUSTOMER_SELECTABLE_GARMENT_TYPES.includes("waistcoat"), true);
+assert.equal(STEP_1_SELECTABLE_GARMENT_TYPES.includes("suit_jacket"), true);
+assert.equal(STEP_1_SELECTABLE_GARMENT_TYPES.includes("waistcoat"), true);
 
 console.log("PASS: Suit category Phase 2A pricing, COGS & Step 4 custom details");

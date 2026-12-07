@@ -208,35 +208,36 @@ assert.equal(
 );
 
 // ---------------------------------------------------------------------------
-// 3. Fail-closed pricing and the Phase 1 customer gate
+// 3. Fail-closed pricing and the Phase 1/Phase 3 customer gate
 // ---------------------------------------------------------------------------
+// In Phase 3, suit_jacket and waistcoat are customer selectable.
 for (const piece of SUIT_PIECES) {
   assert.equal(
     (CUSTOMER_SELECTABLE_GARMENT_TYPES as readonly string[]).includes(piece),
-    false,
-    `${piece} must not be customer selectable in Phase 1`,
+    true,
+    `${piece} must be customer selectable in Phase 3`,
   );
   assert.equal(
     (STEP_1_SELECTABLE_GARMENT_TYPES as readonly string[]).includes(piece),
-    false,
-    `${piece} must not appear in Step 1 selectable types`,
+    true,
+    `${piece} must appear in Step 1 selectable types`,
   );
   assert.equal(
     (getCustomerSelectableGarmentTypes([...SUIT_PIECES, "shirt"]) as readonly string[]).includes(piece),
-    false,
+    true,
   );
-  assert.equal(isCustomerSelectableGarmentType(piece), false);
+  assert.equal(isCustomerSelectableGarmentType(piece), true);
   assert.equal(
     FABRIC_APPEND_GARMENT_CHOICES.some((choice) => (choice.id as string) === piece),
-    false,
-    `${piece} must not be an appendable fabric garment choice`,
+    true,
+    `${piece} must be an appendable fabric garment choice`,
   );
 }
-// Existing customer-selectable garments stay exactly as they were.
+// In Phase 3, suit_jacket and waistcoat are customer selectable (only agbada remains excluded).
 assert.deepEqual(
   [...CUSTOMER_SELECTABLE_GARMENT_TYPES],
   STYLE_BASE_GARMENT_TYPES.filter(
-    (type) => type !== "other" && type !== "agbada" && type !== "suit_jacket" && type !== "waistcoat",
+    (type) => type !== "other" && type !== "agbada",
   ),
 );
 

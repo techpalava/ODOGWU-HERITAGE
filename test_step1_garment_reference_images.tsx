@@ -49,6 +49,8 @@ const approvedImageFiles = {
   trouser: "ankara-trouser.webp",
   skirt: "ankara-standard-skirt.webp",
   long_skirt: "ankara-long-skirt.webp",
+  suit_jacket: "ankara-male-suit-jacket.webp",
+  waistcoat: "ankara-waistcoat-single-breasted.webp",
 };
 const approvedImageDimensions = {
   shirt: [720, 1080],
@@ -60,18 +62,22 @@ const approvedImageDimensions = {
   trouser: [720, 1080],
   skirt: [720, 1080],
   long_skirt: [1086, 1448],
+  suit_jacket: [686, 1024],
+  waistcoat: [848, 1264],
 };
 const approvedSecondaryImageFiles = {
   shirt: "ankara-standard-shirt-long-sleeve.webp",
   kaftan: "ankara-kaftan.webp",
   dress: "ankara-standard-dress-long-sleeve.webp",
   full_length_gown: "ankara-long-dress-gown.webp",
+  suit_jacket: "ankara-female-suit-jacket.webp",
 } as const;
 const approvedSecondaryImageDimensions = {
   shirt: [1024, 1536],
   kaftan: [720, 1080],
   dress: [1024, 1536],
   full_length_gown: [720, 1080],
+  suit_jacket: [686, 1024],
 } as const;
 
 const webpDimensions = (data: Buffer): number[] => {
@@ -112,6 +118,7 @@ assert.deepEqual(STEP1_DUAL_IMAGE_GARMENT_TYPES, [
   "kaftan",
   "dress",
   "full_length_gown",
+  "suit_jacket",
 ]);
 assert.deepEqual(
   Object.fromEntries(
@@ -285,7 +292,7 @@ for (const preset of STEP_1_GARMENT_CARD_PRESETS) {
 assert.deepEqual(
   STEP1_PLACEHOLDER_DRESS_REFERENCE_IMAGES,
   [],
-  "All 17 Step 1 cards have real WebP assets with zero remaining placeholders",
+  "All 20 Step 1 cards have real WebP assets with zero remaining placeholders",
 );
 
 const selectedMarkup = renderStepMarkup(["shirt"]);
