@@ -52,7 +52,7 @@ const textContent = (node: ReactTestInstance | string | null): string =>
       ? node.children.map((child) => textContent(child as ReactTestInstance | string)).join("")
       : "";
 
-// 1. All 17 Step 1 cards render with exact dynamically resolved catalogue prices & zero "Kaftan".
+// 1. All 20 Step 1 cards render with exact dynamically resolved catalogue prices & zero "Kaftan".
 {
   const expectedCards: ReadonlyArray<[string, string, number]> = [
     ["shirt_short_sleeve", "Standard Shirt — Short Sleeve", 65],
@@ -72,8 +72,11 @@ const textContent = (node: ReactTestInstance | string | null): string =>
     ["trouser", "Trouser", 75],
     ["standard_shorts", "Standard Nikka Shorts", 70],
     ["bum_shorts", "Standard Bum Shorts", 70],
+    ["male_suit_jacket", "Suit Jacket — Male", 110],
+    ["male_waistcoat", "Waistcoat (Men)", 55],
+    ["female_suit_jacket", "Suit Jacket — Female", 110],
   ];
-  assert.equal(STEP_1_GARMENT_CARD_PRESETS.length, 17);
+  assert.equal(STEP_1_GARMENT_CARD_PRESETS.length, 20);
 
   const markup = renderToStaticMarkup(
     createElement(GarmentTypeStep, {
@@ -775,4 +778,4 @@ const renderCustomDetailsStage = ({
   );
 }
 
-console.log("PASS: Step 1 17-card exact-price presets, sibling switching, Step 4 hiding, Step 5 preservation, and downstream parity");
+console.log("PASS: Step 1 20-card exact-price presets, sibling switching, Step 4 hiding, Step 5 preservation, and downstream parity");

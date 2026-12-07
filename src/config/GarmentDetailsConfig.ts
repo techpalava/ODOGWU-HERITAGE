@@ -94,6 +94,8 @@ export const CUSTOM_DETAIL_OPTION_ORDER: Readonly<Record<string, number>> = {
   additional_garment_dress: 60,
   additional_garment_kaftan: 70,
   additional_garment_full_length_gown: 80,
+  additional_garment_suit_jacket: 90,
+  additional_garment_waistcoat: 100,
   shirt_std_short: 10,
   shirt_std_midlong: 20,
   shirt_long_short: 30,
@@ -520,6 +522,8 @@ const ADDITIONAL_PHYSICAL_GARMENT_OPTION_ORDER: Readonly<
   additional_garment_dress: 60,
   additional_garment_kaftan: 70,
   additional_garment_full_length_gown: 80,
+  additional_garment_suit_jacket: 90,
+  additional_garment_waistcoat: 100,
 };
 
 const createAdditionalPhysicalGarmentOption = (
@@ -594,6 +598,16 @@ export const SEED_CUSTOM_DETAIL_CATALOG: CustomDetailOption[] = [
     "full_length_gown",
     "Long Dress",
     "Add one Long Dress using two fabric units.",
+  ),
+  createAdditionalPhysicalGarmentOption(
+    "suit_jacket",
+    "Suit Jacket",
+    "Add one separately tailored suit jacket.",
+  ),
+  createAdditionalPhysicalGarmentOption(
+    "waistcoat",
+    "Waistcoat",
+    "Add one separately tailored waistcoat.",
   ),
 
   // SHIRT LENGTH AND SLEEVE LENGTH
@@ -1658,7 +1672,7 @@ export const SEED_CUSTOM_DETAIL_CATALOG: CustomDetailOption[] = [
     selectionGroup: "suit_jacket_construction",
     displayOrder: 20,
     required: true,
-    active: true,
+    active: false,
     allowMultiple: false,
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString()
@@ -1894,7 +1908,7 @@ export const SEED_CUSTOM_DETAIL_CATALOG: CustomDetailOption[] = [
     selectionGroup: "waistcoat_construction",
     displayOrder: 20,
     required: true,
-    active: true,
+    active: false,
     allowMultiple: false,
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString()

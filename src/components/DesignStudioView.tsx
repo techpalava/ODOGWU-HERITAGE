@@ -291,6 +291,7 @@ import {
   type HydratedOrphanFabricAssignmentRepairTarget,
 } from "../utils/designStudioFutureFabricStage";
 import {
+  applyStep1SuitBundleQuickAdd,
   getGarmentTypeSelectedDemographics,
   selectGarmentConstructionOption,
   selectStep1GarmentCardPreset,
@@ -3650,8 +3651,16 @@ export default function DesignStudioView({
       showStudioTraditionalAccessories,
     ],
   );
+  const selectedStep1DemographicsForAdditional =
+    getGarmentTypeSelectedDemographics(garmentTypeSelection);
+  const isFemaleOnlyAudienceForAdditional =
+    selectedStep1DemographicsForAdditional.length === 1 &&
+    selectedStep1DemographicsForAdditional[0] === "female";
   const futureAdditionalGarmentConstructionOptions =
-    CATALOGUE_ADDITIONAL_GARMENT_TYPES.map((garmentType) => ({
+    CATALOGUE_ADDITIONAL_GARMENT_TYPES.filter(
+      (garmentType) =>
+        !(garmentType === "waistcoat" && isFemaleOnlyAudienceForAdditional),
+    ).map((garmentType) => ({
       garmentType,
       construction: resolveGarmentConstructionPricing(
         garmentType,
@@ -7466,6 +7475,36 @@ export default function DesignStudioView({
         presetId,
         normalizedCustomDetailCatalog: normalizedGarmentTypeCatalog,
       }).selection;
+      const nextBaseGarmentKeys = getStep1BaseGarmentSpecs(updated).map(
+        (spec) => spec.key,
+      );
+      return reconcileGarmentTypeSelectionOccurrenceIdentities({
+        selection: updated,
+        activeGarmentKeys: [...nextBaseGarmentKeys, ...additionalKeys],
+      });
+    });
+    syncUploadedCompositionAfterStep1Change(previewNext.garmentTypes);
+  };
+
+  const handleDormantPresetsQuickAdd = (
+    presetIds: readonly Step1GarmentCardPresetId[],
+  ) => {
+    invalidateFutureGarmentRemovalRetention();
+    futureDraftAutosaveDelayMsRef.current = 0;
+    const additionalKeys = authoritativePhysicalOccurrencesForDomain
+      .filter((occurrence) => occurrence.sourceRole === "additional")
+      .map((occurrence) => occurrence.garmentKey);
+    const previewNext = applyStep1SuitBundleQuickAdd({
+      currentSelection: garmentTypeSelection,
+      presetIds,
+      normalizedCustomDetailCatalog: normalizedGarmentTypeCatalog,
+    });
+    setGarmentTypeSelection((current) => {
+      const updated = applyStep1SuitBundleQuickAdd({
+        currentSelection: current,
+        presetIds,
+        normalizedCustomDetailCatalog: normalizedGarmentTypeCatalog,
+      });
       const nextBaseGarmentKeys = getStep1BaseGarmentSpecs(updated).map(
         (spec) => spec.key,
       );
@@ -12116,6 +12155,7 @@ export default function DesignStudioView({
             normalizedCustomDetailCatalog={normalizedGarmentTypeCatalog}
             onGarmentTypesChange={handleDormantGarmentTypesChange}
             onPresetToggle={handleDormantPresetToggle}
+            onPresetsQuickAdd={handleDormantPresetsQuickAdd}
             onDemographicsChange={handleDormantGarmentDemographicsChange}
             onConstructionDefaultsChange={
               handleDormantConstructionDefaultsChange

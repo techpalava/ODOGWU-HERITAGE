@@ -33,6 +33,8 @@ import {
 } from "./garmentLengthVariant.js";
 import { resolveLegacySleeveConstructionOptionId } from "./sleeveConstruction.js";
 
+export { getSelectedStep1PresetIds };
+
 const CANONICAL_GARMENT_TYPE_SET = new Set<FabricGarmentType>(
   CANONICAL_PHYSICAL_GARMENT_TYPES,
 );
@@ -1246,7 +1248,7 @@ const hydrateCurrentPresetState = (
 };
 
 /**
- * Applies a Step 1 17-card preset click with additive independent-preset semantics:
+ * Applies a Step 1 20-card preset click with additive independent-preset semantics:
  * - Unselected preset: adds it to `selectedPresetIds` and resolves its exact construction
  *   without removing sibling sleeve variants of the same garment type.
  * - Already-selected preset: removes ONLY that preset while preserving sibling presets
@@ -1512,3 +1514,37 @@ export const reduceGarmentTypeStepSelection = (
             ? { selectedDemographics: action.demographics }
             : { selectedDemographic: action.demographic }),
       });
+
+/**
+ * Applies a suit bundle quick-add with STRICT ADDITIVE SEMANTICS:
+ * - Iterates through `presetIds` and applies `selectStep1GarmentCardPreset` ONLY for presets NOT already selected.
+ * - NEVER removes any already-selected preset (including an already-selected trouser, skirt, or sibling suit piece).
+ * - Idempotent if clicked again when all presets are already selected.
+ * - Preserves sibling occurrence keys and generations.
+ */
+export const applyStep1SuitBundleQuickAdd = ({
+  currentSelection,
+  presetIds,
+  normalizedCustomDetailCatalog,
+}: {
+  currentSelection: GarmentTypeStepSelection;
+  presetIds: readonly Step1GarmentCardPresetId[];
+  normalizedCustomDetailCatalog: readonly CustomDetailOption[];
+}): GarmentTypeStepSelection => {
+  const normalized = normalizePersistedGarmentTypeStepSelection(currentSelection);
+  const alreadySelected = new Set(getSelectedStep1PresetIds(normalized));
+  let selection = normalized;
+
+  for (const presetId of presetIds) {
+    if (alreadySelected.has(presetId)) continue;
+    const result = selectStep1GarmentCardPreset({
+      currentSelection: selection,
+      presetId,
+      normalizedCustomDetailCatalog,
+    });
+    selection = result.selection;
+    alreadySelected.add(presetId);
+  }
+
+  return selection;
+};
