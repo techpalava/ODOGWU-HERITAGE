@@ -106,9 +106,9 @@ export const SAMPLE_CLOTH_PRODUCTION_SCALE = 2;
 export const MEASUREMENT_ONSITE_PHYSICAL_METHOD = "onsite_physical" as const;
 export const MEASUREMENT_ONSITE_PHYSICAL_LABEL = "Onsite Physical Measurements";
 export const MEASUREMENT_ONSITE_BOOKING_INSTRUCTION =
-  "Contact us on WhatsApp within 3 days of placing your order to arrange your measurement appointment. Our team will confirm the time and location.";
+  "Message us on WhatsApp within 3 days to confirm your measurement time and location.";
 export const MEASUREMENT_ONSITE_BOOKING_REASON =
-  "So we can keep your tailoring slot and deliver on time.";
+  "Keeps your tailoring slot and delivery on time.";
 export const MEASUREMENT_ONSITE_WHATSAPP_BUTTON_LABEL =
   "Arrange measurements on WhatsApp";
 export const MEASUREMENT_ONSITE_ACKNOWLEDGEMENT_LABEL =

@@ -141,14 +141,14 @@ assert.equal(onsiteHeading.props.className, "block w-full font-serif text-lg fon
 assert.equal(collectText(onsiteHeading), "Option 3: Onsite Physical Measurements");
 assert.match(
   collectText(alternateSection),
-  /Contact us on WhatsApp within 3 days of placing your order to arrange your measurement appointment\. Our team will confirm the time and location\./,
+  /Message us on WhatsApp within 3 days to confirm your measurement time and location\./,
 );
 const onsiteBookingWindow = alternateSection.findByProps({
   "data-measurement-onsite-booking-window": "true",
 });
 assert.equal(
   collectText(onsiteBookingWindow),
-  "So we can keep your tailoring slot and deliver on time.",
+  "Keeps your tailoring slot and delivery on time.",
 );
 const onsiteLink = alternateSection.findByProps({ "data-measurement-onsite-whatsapp": "true" });
 assert.equal(onsiteLink.type, "a");
