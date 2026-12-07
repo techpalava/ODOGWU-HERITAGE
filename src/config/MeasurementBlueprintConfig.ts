@@ -24,6 +24,14 @@ export type MeasurementProfileId =
   | "A" | "B" | "C" | "D" | "E" | "F" | "G"
   | "H" | "I" | "J" | "K" | "L" | "M";
 
+export type ManualOnlyMeasurementProfileId =
+  | "SUIT_JACKET_MANUAL"
+  | "WAISTCOAT_MANUAL";
+
+export type AnyMeasurementProfileId =
+  | MeasurementProfileId
+  | ManualOnlyMeasurementProfileId;
+
 export type CanonicalMeasurementId =
   | "head_circumference"
   | "neck_circumference"
@@ -62,7 +70,9 @@ export type CanonicalMeasurementId =
   | "waist_to_feet_side_length"
   | "waist_to_feet_back_length"
   | "waist_to_lap_length"
-  | "skirt_bottom_circumference";
+  | "skirt_bottom_circumference"
+  | "suit_jacket_length"
+  | "waistcoat_length";
 
 export type MeasurementKind =
   | "circumference"
@@ -102,8 +112,8 @@ export interface MeasurementProfileField {
   alternativeGroup?: string;
 }
 
-export interface MeasurementProfile {
-  id: MeasurementProfileId;
+export interface ManualOnlyMeasurementProfile {
+  id: ManualOnlyMeasurementProfileId;
   title: string;
   sourceTitle: string;
   sourceHeaderRow: number;
@@ -115,6 +125,22 @@ export interface MeasurementProfile {
     Record<string, CanonicalMeasurementId>
   >;
 }
+
+export type MeasurementProfile =
+  | {
+      id: MeasurementProfileId;
+      title: string;
+      sourceTitle: string;
+      sourceHeaderRow: number;
+      garmentType: FabricGarmentType;
+      demographics: readonly CustomDetailDemographic[];
+      constructionOptionIds: readonly string[];
+      fields: readonly MeasurementProfileField[];
+      alternativeSelectionByConstructionId?: Readonly<
+        Record<string, CanonicalMeasurementId>
+      >;
+    }
+  | ManualOnlyMeasurementProfile;
 
 const units = ["inch", "cm"] as const;
 const definition = (
@@ -176,6 +202,30 @@ export const MEASUREMENT_DEFINITIONS: readonly MeasurementDefinition[] = [
   definition("waist_to_feet_back_length", "Waist-to-FEET (Backside along Buttocks, Without Shoes)", "Waist-to-Feet Back Length", "vertical_length", "garment"),
   definition("waist_to_lap_length", "Waist-to-LAP or THIGH Length", "Waist-to-Lap Length", "finished_garment_preference", "garment"),
   definition("skirt_bottom_circumference", "BOTTOM Circumference of Skirt (How Wide Should Skirt End Be)", "Skirt Bottom Circumference", "finished_garment_preference", "garment"),
+] as const;
+
+export const MANUAL_ONLY_MEASUREMENT_DEFINITIONS: readonly MeasurementDefinition[] = [
+  definition(
+    "suit_jacket_length",
+    "Suit Jacket Length",
+    "Suit Jacket Length",
+    "finished_garment_preference",
+    "garment",
+    "Measure from base of neck/shoulder down to desired jacket hem.",
+  ),
+  definition(
+    "waistcoat_length",
+    "Waistcoat Length",
+    "Waistcoat Length",
+    "finished_garment_preference",
+    "garment",
+    "Measure from shoulder down to just below the waist/belt line.",
+  ),
+] as const;
+
+export const ALL_MEASUREMENT_DEFINITIONS: readonly MeasurementDefinition[] = [
+  ...MEASUREMENT_DEFINITIONS,
+  ...MANUAL_ONLY_MEASUREMENT_DEFINITIONS,
 ] as const;
 
 type SourceTuple = readonly [
@@ -559,9 +609,73 @@ export const MEASUREMENT_PROFILES: readonly MeasurementProfile[] = [
 export const MEASUREMENT_PROFILELESS_GARMENT_TYPES = [
   "agbada",
   "other",
-  "suit_jacket",
-  "waistcoat",
 ] as const satisfies readonly FabricGarmentType[];
+
+const manualProfileField = (
+  measurementId: CanonicalMeasurementId,
+): MeasurementProfileField => ({
+  sourceRow: 0,
+  measurementId,
+  directRoutes: ["low_risk", "medium_risk", "high_risk"],
+  averageFactor: null,
+  minFactor: null,
+  maxFactor: null,
+  stdFactor: null,
+  factorStatus: "missing",
+});
+
+export const SUIT_JACKET_MANUAL: ManualOnlyMeasurementProfile = {
+  id: "SUIT_JACKET_MANUAL",
+  title: "Suit Jacket",
+  sourceTitle: "SUIT JACKET",
+  sourceHeaderRow: 0,
+  garmentType: "suit_jacket",
+  demographics: allDemographics,
+  constructionOptionIds: [],
+  fields: [
+    manualProfileField("neck_circumference"),
+    manualProfileField("shoulder_length"),
+    manualProfileField("chest_bust_circumference"),
+    manualProfileField("belly_circumference"),
+    manualProfileField("waist_circumference"),
+    manualProfileField("hip_circumference"),
+    manualProfileField("armhole_circumference"),
+    manualProfileField("bicep_circumference"),
+    manualProfileField("elbow_circumference"),
+    manualProfileField("wrist_circumference"),
+    manualProfileField("sleeve_length_long"),
+    manualProfileField("suit_jacket_length"),
+  ],
+};
+
+export const WAISTCOAT_MANUAL: ManualOnlyMeasurementProfile = {
+  id: "WAISTCOAT_MANUAL",
+  title: "Waistcoat",
+  sourceTitle: "WAISTCOAT",
+  sourceHeaderRow: 0,
+  garmentType: "waistcoat",
+  demographics: allDemographics,
+  constructionOptionIds: [],
+  fields: [
+    manualProfileField("neck_circumference"),
+    manualProfileField("shoulder_length"),
+    manualProfileField("chest_bust_circumference"),
+    manualProfileField("belly_circumference"),
+    manualProfileField("waist_circumference"),
+    manualProfileField("armhole_circumference"),
+    manualProfileField("waistcoat_length"),
+  ],
+};
+
+export const MANUAL_ONLY_MEASUREMENT_PROFILES: readonly ManualOnlyMeasurementProfile[] = [
+  SUIT_JACKET_MANUAL,
+  WAISTCOAT_MANUAL,
+] as const;
+
+export const ALL_MEASUREMENT_PROFILES: readonly MeasurementProfile[] = [
+  ...MEASUREMENT_PROFILES,
+  ...MANUAL_ONLY_MEASUREMENT_PROFILES,
+] as const;
 
 /**
  * Measurement methods that plan WITHOUT a measurement profile. On-Site Physical
@@ -607,18 +721,18 @@ export const DRESS_CONDITIONAL_MEASUREMENT_IDS = [
 ] as const;
 
 export const getMeasurementProfileField = (
-  profileId: MeasurementProfileId,
+  profileId: AnyMeasurementProfileId,
   measurementId: CanonicalMeasurementId,
 ): MeasurementProfileField | undefined =>
-  MEASUREMENT_PROFILES.find((profile) => profile.id === profileId)?.fields.find(
+  ALL_MEASUREMENT_PROFILES.find((profile) => profile.id === profileId)?.fields.find(
     (field) => field.measurementId === measurementId,
   );
 
 export const getRequiredMeasurementIdsForRoute = (
-  profileId: MeasurementProfileId,
+  profileId: AnyMeasurementProfileId,
   route: MeasurementRiskRoute,
 ): CanonicalMeasurementId[] => {
-  const fields = MEASUREMENT_PROFILES.find((profile) => profile.id === profileId)?.fields || [];
+  const fields = ALL_MEASUREMENT_PROFILES.find((profile) => profile.id === profileId)?.fields || [];
   if (route === "critical_risk") {
     return fields
       .filter((field) => field.measurementId === "total_height")
