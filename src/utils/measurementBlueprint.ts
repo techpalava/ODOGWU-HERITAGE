@@ -5,12 +5,13 @@ import {
   resolveBasePhysicalGarmentTypeForKey,
 } from "./garmentLengthVariant.js";
 import {
+  ALL_MEASUREMENT_DEFINITIONS,
+  ALL_MEASUREMENT_PROFILES,
   MEASUREMENT_BLUEPRINT_VERSION,
-  MEASUREMENT_DEFINITIONS,
   MEASUREMENT_FORMULA_VERSION,
   MEASUREMENT_PROFILELESS_GARMENT_TYPES,
-  MEASUREMENT_PROFILES,
   SQUARE_NECK_OPTION_IDS,
+  type AnyMeasurementProfileId,
   type CanonicalMeasurementId,
   type MeasurementDefinition,
   type MeasurementKind,
@@ -57,13 +58,13 @@ import type {
 } from "../types.js";
 
 const MEASUREMENT_ID_SET = new Set<CanonicalMeasurementId>(
-  MEASUREMENT_DEFINITIONS.map((definition) => definition.id),
+  ALL_MEASUREMENT_DEFINITIONS.map((definition) => definition.id),
 );
-const PROFILE_BY_ID = new Map(
-  MEASUREMENT_PROFILES.map((profile) => [profile.id, profile]),
+const PROFILE_BY_ID = new Map<AnyMeasurementProfileId, MeasurementProfile>(
+  ALL_MEASUREMENT_PROFILES.map((profile) => [profile.id, profile]),
 );
-const DEFINITION_BY_ID = new Map(
-  MEASUREMENT_DEFINITIONS.map((definition) => [definition.id, definition]),
+const DEFINITION_BY_ID = new Map<CanonicalMeasurementId, MeasurementDefinition>(
+  ALL_MEASUREMENT_DEFINITIONS.map((definition) => [definition.id, definition]),
 );
 const VALID_ROUTES = new Set<MeasurementRiskRoute>([
   "low_risk",
@@ -759,7 +760,7 @@ export const resolveHydratedMeasurementPhysicalGarments = ({
   });
 };
 
-/** Agbada, Other, Suit Jacket and Waistcoat have no measurement profile. */
+/** Agbada and Other have no measurement profile. */
 export const isMeasurementProfilelessGarmentType = (
   garmentType: FabricGarmentType,
 ): boolean =>
@@ -783,10 +784,10 @@ const getMeasurementProfilesForPhysicalGarment = (
           : garmentType;
   const allowedProfileIds =
     ALLOWED_MEASUREMENT_PROFILE_IDS_BY_PHYSICAL_GARMENT[garmentType];
-  return MEASUREMENT_PROFILES.filter(
+  return ALL_MEASUREMENT_PROFILES.filter(
     (profile) =>
       profile.garmentType === measurementFamily &&
-      (!allowedProfileIds || allowedProfileIds.includes(profile.id)),
+      (!allowedProfileIds || (allowedProfileIds as readonly AnyMeasurementProfileId[]).includes(profile.id)),
   );
 };
 
@@ -999,7 +1000,7 @@ export interface PlannedMeasurementRequirement {
   scope: "shared" | "garment";
   garmentKey: string;
   garmentType: FabricGarmentType;
-  profileId: MeasurementProfileId;
+  profileId: AnyMeasurementProfileId;
   sourceRow: number;
   directInput: boolean;
   section: "required" | "optional";
@@ -1751,6 +1752,8 @@ const MEASUREMENT_CM_BOUNDS_BY_ID: Partial<
 > = {
   total_height: { minCm: 40, maxCm: 230 },
   chest_bust_circumference: { minCm: 30, maxCm: 200 },
+  suit_jacket_length: { minCm: 50, maxCm: 100 },
+  waistcoat_length: { minCm: 35, maxCm: 80 },
 };
 
 const MEASUREMENT_CM_BOUNDS_BY_KIND: Record<MeasurementKind, MeasurementCmBounds> = {
@@ -3228,5 +3231,5 @@ export const getMeasurementDefinition = (
 ): MeasurementDefinition | undefined => DEFINITION_BY_ID.get(measurementId);
 
 export const getMeasurementProfile = (
-  profileId: MeasurementProfileId,
+  profileId: AnyMeasurementProfileId,
 ): MeasurementProfile | undefined => PROFILE_BY_ID.get(profileId);

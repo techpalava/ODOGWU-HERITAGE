@@ -359,16 +359,74 @@ for (const piece of SUIT_PIECES) {
   assert.equal(
     MEASUREMENT_PROFILES.some((profile) => profile.garmentType === piece),
     false,
-    `${piece} must not own a measurement profile (no invented factors)`,
+    `${piece} must not own a workbook measurement profile A–M (no invented factors)`,
   );
-  assert.equal(isMeasurementProfilelessGarmentType(piece), true);
+  assert.equal(isMeasurementProfilelessGarmentType(piece), false);
   assert.equal(
     (MEASUREMENT_PROFILELESS_GARMENT_TYPES as readonly string[]).includes(piece),
-    true,
+    false,
   );
+}
+assert.deepEqual(MEASUREMENT_PROFILELESS_GARMENT_TYPES, ["agbada", "other"]);
+for (const profileless of ["agbada", "other"] as const) {
+  assert.equal(isMeasurementProfilelessGarmentType(profileless), true);
 }
 assert.equal(isMeasurementProfilelessGarmentType("shirt"), false);
 assert.deepEqual([...PROFILELESS_GARMENT_MEASUREMENT_METHODS], ["onsite_physical"]);
+
+for (const profileless of ["agbada", "other"] as const) {
+  const garment = { garmentKey: `base:${profileless}`, garmentType: profileless } as const;
+  const selection: GarmentTypeStepSelection = {
+    garmentTypes: profileless === "agbada" ? ["agbada"] : [],
+    demographic: "male",
+    constructionByGarment: {},
+  };
+  const resolution = resolveMeasurementProfile({ garment, garmentTypeSelection: selection });
+  assert.equal(resolution.status, "unmapped");
+  if (resolution.status === "unmapped") {
+    assert.equal(resolution.code, "measurement_profile_unmapped");
+  }
+}
+
+{
+  const garment = { garmentKey: "base:agbada", garmentType: "agbada" } as const;
+  const selection: GarmentTypeStepSelection = {
+    garmentTypes: ["agbada"],
+    demographic: "male",
+    constructionByGarment: {},
+  };
+  const plan = (route: SelectedMeasurementMethod) =>
+    planMeasurementRequirements({
+      route,
+      garmentTypeSelection: selection,
+      physicalGarments: [garment],
+    });
+
+  const critical = plan("critical_risk");
+  assert.equal(critical.criticalRiskSupported, false);
+  assert.deepEqual(critical.criticalRiskBlockingGarmentKeys, [garment.garmentKey]);
+  assert.equal(critical.canCalculate, false);
+  assert.deepEqual(critical.requirements, []);
+
+  for (const route of ["low_risk", "medium_risk", "high_risk", "sample_cloth"] as const) {
+    const planned = plan(route);
+    assert.deepEqual(planned.profiles.map((p) => p.status), ["unmapped"]);
+    assert.deepEqual(planned.requirements, []);
+    assert.equal(
+      planned.diagnostics.some(
+        (d) => d.code === "measurement_profile_unmapped" && d.garmentKey === garment.garmentKey,
+      ),
+      true,
+    );
+  }
+
+  for (const method of PROFILELESS_GARMENT_MEASUREMENT_METHODS) {
+    const planned = plan(method);
+    assert.deepEqual(planned.profiles, []);
+    assert.deepEqual(planned.requirements, []);
+    assert.deepEqual(planned.diagnostics, []);
+  }
+}
 
 for (const piece of SUIT_PIECES) {
   const garment = { garmentKey: `base:${piece}`, garmentType: piece } as const;
@@ -378,58 +436,12 @@ for (const piece of SUIT_PIECES) {
     constructionByGarment: {},
   };
   const resolution = resolveMeasurementProfile({ garment, garmentTypeSelection: selection });
-  assert.equal(resolution.status, "unmapped");
-  if (resolution.status === "unmapped") {
-    assert.equal(resolution.code, "measurement_profile_unmapped");
-  }
+  assert.equal(resolution.status, "resolved");
   assert.equal(
     isCriticalRiskSupportedForOccurrence({ garment, garmentTypeSelection: selection }),
     false,
     `${piece} Critical Risk (Height Only) must be unsupported`,
   );
-
-  const plan = (route: SelectedMeasurementMethod) =>
-    planMeasurementRequirements({
-      route,
-      garmentTypeSelection: selection,
-      physicalGarments: [garment],
-    });
-
-  // Height-derived routes fail closed: Critical (Height Only) is unsupported
-  // because no Average Factors exist for suit pieces.
-  const critical = plan("critical_risk");
-  assert.equal(critical.criticalRiskSupported, false);
-  assert.deepEqual(critical.criticalRiskBlockingGarmentKeys, [garment.garmentKey]);
-  assert.equal(critical.canCalculate, false);
-  assert.deepEqual(critical.requirements, []);
-  assert.equal(
-    critical.diagnostics.some((d) => d.code === "calculation_configuration_pending"),
-    true,
-  );
-
-  // Profile-backed routes (Low / Medium / High / Sample Cloth) have no profile
-  // rows to read, so they fail closed with measurement_profile_unmapped and
-  // never invent requirements or calculated values.
-  for (const route of ["low_risk", "medium_risk", "high_risk", "sample_cloth"] as const) {
-    const planned = plan(route);
-    assert.deepEqual(planned.profiles.map((p) => p.status), ["unmapped"]);
-    assert.deepEqual(planned.requirements, [], `${piece} ${route} must not invent requirements`);
-    assert.equal(
-      planned.diagnostics.some(
-        (d) => d.code === "measurement_profile_unmapped" && d.garmentKey === garment.garmentKey,
-      ),
-      true,
-      `${piece} ${route} must report measurement_profile_unmapped`,
-    );
-  }
-
-  // On-Site Physical measurement is taken by the tailor and needs no profile.
-  for (const method of PROFILELESS_GARMENT_MEASUREMENT_METHODS) {
-    const planned = plan(method);
-    assert.deepEqual(planned.profiles, [], `${piece} ${method} needs no profile`);
-    assert.deepEqual(planned.requirements, []);
-    assert.deepEqual(planned.diagnostics, []);
-  }
 }
 
 // ---------------------------------------------------------------------------

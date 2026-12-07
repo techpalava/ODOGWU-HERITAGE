@@ -25,10 +25,10 @@ import {
   resolveMeasurementPlanningDemographic,
 } from "./measurementBlueprint.js";
 import {
-  MEASUREMENT_PROFILES,
+  ALL_MEASUREMENT_PROFILES,
+  type AnyMeasurementProfileId,
   type CanonicalMeasurementId,
   type MeasurementProfile,
-  type MeasurementProfileId,
 } from "../config/MeasurementBlueprintConfig.js";
 import { isWearerOrderStateV2, wearerPublicLabel } from "./wearerOrder.js";
 
@@ -157,15 +157,15 @@ const profileForGarment = (
     (value) => value.calculation?.profileId,
   );
   const recorded = calculated?.calculation
-    ? getMeasurementProfile(calculated.calculation.profileId as MeasurementProfileId)
+    ? getMeasurementProfile(calculated.calculation.profileId as AnyMeasurementProfileId)
     : undefined;
   if (recorded) return recorded;
   const typedIds = Object.keys(measurement.entered.byGarmentKey[garmentKey] || {});
   const holdsTyped = (profile: MeasurementProfile) =>
     typedIds.every((id) => profile.fields.some((field) => field.measurementId === id));
   return (
-    MEASUREMENT_PROFILES.find((profile) => profile.garmentType === garmentType && holdsTyped(profile)) ||
-    MEASUREMENT_PROFILES.find(holdsTyped) ||
+    ALL_MEASUREMENT_PROFILES.find((profile) => profile.garmentType === garmentType && holdsTyped(profile)) ||
+    ALL_MEASUREMENT_PROFILES.find(holdsTyped) ||
     null
   );
 };
