@@ -184,6 +184,7 @@ const CUSTOM_DETAIL_SELECTION_GROUPS = new Set<CustomDetailSelectionGroup>([
   "bum_shorts_fastening",
   "bum_shorts_pockets",
   "trouser_fastening",
+  "trouser_fit",
   "trouser_pockets",
   "skirt_length",
   "skirt_pockets",

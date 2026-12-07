@@ -73,7 +73,7 @@ const textContent = (node: ReactTestInstance | string | null): string =>
 // 1. Preset, Group & Reference Image Integrity (Revised Ankara Male & Female Suit Scope)
 {
   assert.deepEqual([...SUIT_GARMENT_TYPES], ["suit_jacket", "waistcoat"]);
-  assert.equal(STEP_1_GARMENT_CARD_PRESETS.length, 20);
+  assert.equal(STEP_1_GARMENT_CARD_PRESETS.length, 21);
   assert.equal(STEP_1_GARMENT_CATEGORY_GROUPS.length, 5);
 
   const suitsGroup = STEP_1_GARMENT_CATEGORY_GROUPS.find((g) => g.groupId === "suits");
@@ -83,6 +83,7 @@ const textContent = (node: ReactTestInstance | string | null): string =>
     "male_suit_jacket",
     "male_waistcoat",
     "female_suit_jacket",
+    "female_suit_trouser",
   ]);
   assert.ok(suitsGroup.subGroups);
   assert.deepEqual(
@@ -121,7 +122,7 @@ const textContent = (node: ReactTestInstance | string | null): string =>
   );
   assert.deepEqual(
     SUIT_STEP1_SUBGROUP_CONTROLS.female_suit.bottomPieceToggles.map((b) => b.presetId),
-    ["trouser", "skirt", "long_skirt"],
+    ["female_suit_trouser", "skirt", "long_skirt"],
   );
   for (const femaleSet of SUIT_STEP1_SUBGROUP_CONTROLS.female_suit.sets) {
     assert.equal(
@@ -488,7 +489,10 @@ const textContent = (node: ReactTestInstance | string | null): string =>
   assert.equal(selectedMale2.props["aria-pressed"], true);
   assert.match(textContent(selectedMale2), /Male 2-Piece Suit/);
   assert.match(textContent(selectedMale2), /All pieces selected/);
-  assert.ok(renderer.root.findByProps({ "data-testid": "step1-suit-couple-trouser-note" }));
+  assert.equal(
+    renderer.root.findAllByProps({ "data-testid": "step1-suit-couple-trouser-note" }).length,
+    0,
+  );
 
   // Admin catalog price override flows dynamically to quick-add set buttons & fallback quickAdd works
   const repricedCatalog = normalizeCustomDetailCatalog([

@@ -583,12 +583,17 @@ import {
 import {
   getBaseConstructionForGarmentKey,
   getBaseGarmentConstruction,
+  getGarmentKeyForStep1Preset,
   getSelectedStep1PresetIds,
   getStep1BaseGarmentSpecs,
   getStep1LengthSwitchNote,
   getStep1LengthSwitchNoteForPreset,
   parseBaseGarmentTypeFromKey,
 } from "../utils/garmentLengthVariant";
+import {
+  DEFAULT_FEMALE_SUIT_TROUSER_FIT_OPTION_ID,
+  type FemaleSuitTrouserFitOptionId,
+} from "../utils/suitCategoryConfig";
 import {
   placeLengthSwitchedGarmentOnFabric,
   planGarmentLengthSwitch,
@@ -1385,6 +1390,10 @@ export default function DesignStudioView({
   const [futureConfirmedDesignSourceKey, setFutureConfirmedDesignSourceKey] =
     useState<string | null>(null);
   const futureGarmentRemovalSessionIdentityKey = futureDraftIdentityKey;
+  const [femaleSuitTrouserFitPreference, setFemaleSuitTrouserFitPreference] =
+    useState<FemaleSuitTrouserFitOptionId>(
+      DEFAULT_FEMALE_SUIT_TROUSER_FIT_OPTION_ID,
+    );
   const [futurePriceActivatedFabricCode, setFuturePriceActivatedFabricCode] =
     useState<string | null>(null);
   const [uploadedDesignReference, setUploadedDesignReference] =
@@ -7458,6 +7467,84 @@ export default function DesignStudioView({
     }
   };
 
+  const resolveFemaleSuitTrouserKey = (
+    selection: GarmentTypeStepSelection,
+  ): string | null => {
+    const femaleSuitTrouserKey = getGarmentKeyForStep1Preset(
+      selection,
+      "female_suit_trouser",
+    );
+    if (femaleSuitTrouserKey) return femaleSuitTrouserKey;
+    const demographics = getGarmentTypeSelectedDemographics(selection);
+    if (demographics.includes("female") && !demographics.includes("male")) {
+      return getGarmentKeyForStep1Preset(selection, "trouser");
+    }
+    return null;
+  };
+  const activeFemaleSuitTrouserKey = resolveFemaleSuitTrouserKey(
+    garmentTypeSelection,
+  );
+  const activeFemaleSuitTrouserFitSelection = activeFemaleSuitTrouserKey
+    ? designSelections.garmentScopedCustomDetails?.selectionsByGarmentKey?.[
+        activeFemaleSuitTrouserKey
+      ]?.trouser_fit
+    : undefined;
+  const effectiveStep1FemaleSuitTrouserFit: FemaleSuitTrouserFitOptionId =
+    activeFemaleSuitTrouserFitSelection === "trouser_fit_slim" ||
+    activeFemaleSuitTrouserFitSelection === "trouser_fit_loose"
+      ? activeFemaleSuitTrouserFitSelection
+      : femaleSuitTrouserFitPreference;
+  const seedFemaleSuitTrouserFitForNextSelection = (
+    nextSelection: GarmentTypeStepSelection,
+    targetGarmentKey: string | null,
+    fitOptionId: FemaleSuitTrouserFitOptionId,
+  ) => {
+    if (!targetGarmentKey) return;
+    setDesignSelections((current) => {
+      const updatedDetails = setGarmentScopedCustomDetailSelection(
+        current.garmentScopedCustomDetails || {
+          schemaVersion: 1,
+          selectionsByGarmentKey: {},
+          snapshotsByGarmentKey: {},
+        },
+        targetGarmentKey,
+        "trouser_fit",
+        fitOptionId,
+      );
+      const reconciliation = reconcileGarmentScopedCustomDetails({
+        garmentTypeSelection: nextSelection,
+        additionalGarments: futureAdditionalGarments,
+        additionalGarmentConstructions:
+          futureAdditionalConstructionReconciliation.state,
+        style: futureDesignStyleSelection.selectedStyle,
+        catalogInspection: futureCatalogInspection,
+        existingState: updatedDetails,
+      });
+      const personalizedInputs = reconcileGarmentScopedPersonalizedInputs({
+        reconciliation,
+        catalogInspection: futureCatalogInspection,
+        existingInputs: current.garmentScopedCustomDetailInputs,
+      });
+      return {
+        ...current,
+        garmentScopedCustomDetails: reconciliation.state,
+        garmentScopedCustomDetailInputs: personalizedInputs.state,
+      };
+    });
+  };
+  const handleStep1FemaleSuitTrouserFitChange = (
+    fitOptionId: FemaleSuitTrouserFitOptionId,
+  ) => {
+    futureDraftAutosaveDelayMsRef.current = 0;
+    setFemaleSuitTrouserFitPreference(fitOptionId);
+    if (activeFemaleSuitTrouserKey) {
+      handleFutureSingleCustomDetailSelect(
+        activeFemaleSuitTrouserKey,
+        "trouser_fit",
+        fitOptionId,
+      );
+    }
+  };
   const handleDormantPresetToggle = (presetId: Step1GarmentCardPresetId) => {
     invalidateFutureGarmentRemovalRetention();
     futureDraftAutosaveDelayMsRef.current = 0;
@@ -7469,6 +7556,17 @@ export default function DesignStudioView({
       presetId,
       normalizedCustomDetailCatalog: normalizedGarmentTypeCatalog,
     }).selection;
+    const reconciledPreview = reconcileGarmentTypeSelectionOccurrenceIdentities({
+      selection: previewNext,
+      activeGarmentKeys: [
+        ...getStep1BaseGarmentSpecs(previewNext).map((spec) => spec.key),
+        ...additionalKeys,
+      ],
+    });
+    const prevFemaleTrouserKey = resolveFemaleSuitTrouserKey(
+      garmentTypeSelection,
+    );
+    const nextFemaleTrouserKey = resolveFemaleSuitTrouserKey(reconciledPreview);
     setGarmentTypeSelection((current) => {
       const updated = selectStep1GarmentCardPreset({
         currentSelection: current,
@@ -7483,6 +7581,13 @@ export default function DesignStudioView({
         activeGarmentKeys: [...nextBaseGarmentKeys, ...additionalKeys],
       });
     });
+    if (nextFemaleTrouserKey && nextFemaleTrouserKey !== prevFemaleTrouserKey) {
+      seedFemaleSuitTrouserFitForNextSelection(
+        reconciledPreview,
+        nextFemaleTrouserKey,
+        femaleSuitTrouserFitPreference,
+      );
+    }
     syncUploadedCompositionAfterStep1Change(previewNext.garmentTypes);
   };
 
@@ -7499,6 +7604,17 @@ export default function DesignStudioView({
       presetIds,
       normalizedCustomDetailCatalog: normalizedGarmentTypeCatalog,
     });
+    const reconciledPreview = reconcileGarmentTypeSelectionOccurrenceIdentities({
+      selection: previewNext,
+      activeGarmentKeys: [
+        ...getStep1BaseGarmentSpecs(previewNext).map((spec) => spec.key),
+        ...additionalKeys,
+      ],
+    });
+    const prevFemaleTrouserKey = resolveFemaleSuitTrouserKey(
+      garmentTypeSelection,
+    );
+    const nextFemaleTrouserKey = resolveFemaleSuitTrouserKey(reconciledPreview);
     setGarmentTypeSelection((current) => {
       const updated = applyStep1SuitBundleQuickAdd({
         currentSelection: current,
@@ -7513,6 +7629,13 @@ export default function DesignStudioView({
         activeGarmentKeys: [...nextBaseGarmentKeys, ...additionalKeys],
       });
     });
+    if (nextFemaleTrouserKey && nextFemaleTrouserKey !== prevFemaleTrouserKey) {
+      seedFemaleSuitTrouserFitForNextSelection(
+        reconciledPreview,
+        nextFemaleTrouserKey,
+        femaleSuitTrouserFitPreference,
+      );
+    }
     syncUploadedCompositionAfterStep1Change(previewNext.garmentTypes);
   };
 
@@ -12153,6 +12276,8 @@ export default function DesignStudioView({
             }
             selectedFabricQuantity={garmentTypeStepSelectedFabricQuantity}
             normalizedCustomDetailCatalog={normalizedGarmentTypeCatalog}
+            selectedFemaleSuitTrouserFit={effectiveStep1FemaleSuitTrouserFit}
+            onFemaleSuitTrouserFitChange={handleStep1FemaleSuitTrouserFitChange}
             onGarmentTypesChange={handleDormantGarmentTypesChange}
             onPresetToggle={handleDormantPresetToggle}
             onPresetsQuickAdd={handleDormantPresetsQuickAdd}

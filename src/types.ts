@@ -65,6 +65,7 @@ export type CustomDetailSelectionGroup =
   | "bum_shorts_fastening"
   | "bum_shorts_pockets"
   | "trouser_fastening"
+  | "trouser_fit"
   | "trouser_pockets"
   | "skirt_length"
   | "skirt_pockets"
@@ -298,7 +299,8 @@ export type Step1GarmentCardPresetId =
   | "bum_shorts"
   | "male_suit_jacket"
   | "male_waistcoat"
-  | "female_suit_jacket";
+  | "female_suit_jacket"
+  | "female_suit_trouser";
 
 export interface GarmentTypeStepSelection {
   garmentTypes: CanonicalPhysicalGarmentType[];

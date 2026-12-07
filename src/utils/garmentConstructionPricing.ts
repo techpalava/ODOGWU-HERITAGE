@@ -368,11 +368,16 @@ export interface Step1GarmentCardPreset {
    */
   readonly step4AllowedOptionIds: readonly string[] | null;
   readonly referenceImageVariant: "primary" | "secondary";
+  /**
+   * When true, rendered inside its parent group controls (e.g. Women's Suit trouser toggle)
+   * instead of emitting a separate standalone Step 1 reference photo card.
+   */
+  readonly compactInGroupOnly?: boolean;
 }
 
 /**
- * Canonical 20-card Step 1 preset registry.
- * Prices are never hardcoded here — every card resolves its price dynamically
+ * Canonical 21-preset Step 1 registry.
+ * Prices are never hardcoded here — every preset resolves its price dynamically
  * from the normalized Admin CustomDetailOption catalogue.
  */
 export const STEP_1_GARMENT_CARD_PRESETS: readonly Step1GarmentCardPreset[] = [
@@ -556,6 +561,16 @@ export const STEP_1_GARMENT_CARD_PRESETS: readonly Step1GarmentCardPreset[] = [
     step4AllowedOptionIds: ["suit_jacket_single_breasted"],
     referenceImageVariant: "secondary",
   },
+  {
+    id: "female_suit_trouser",
+    garmentType: "trouser",
+    label: "Trouser — Female Suit",
+    selectionGroup: "trouser_fastening",
+    optionId: "trouser_rope",
+    step4AllowedOptionIds: null,
+    referenceImageVariant: "primary",
+    compactInGroupOnly: true,
+  },
 ];
 
 const STEP_1_GARMENT_CARD_PRESET_BY_ID = new Map<
@@ -594,7 +609,7 @@ export const getStep1PresetSleeveShortLabel = (
 /** Category group IDs used by the UX grid. */
 /**
  * Step 1 category grouping definition — 5 clear Category Group Cards.
- * Groups all 20 `STEP_1_GARMENT_CARD_PRESETS` without dropping or duplicating any preset.
+ * Groups all 21 `STEP_1_GARMENT_CARD_PRESETS` without dropping or duplicating any preset.
  */
 export const STEP_1_GARMENT_CATEGORY_GROUPS: readonly Step1CategoryGroup[] = [
   {
@@ -694,6 +709,7 @@ export const STEP_1_GARMENT_CATEGORY_GROUPS: readonly Step1CategoryGroup[] = [
       "male_suit_jacket",
       "male_waistcoat",
       "female_suit_jacket",
+      "female_suit_trouser",
     ] as const,
     subGroups: [
       {

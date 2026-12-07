@@ -44,6 +44,7 @@ export const CUSTOM_DETAILS_CORE_SECTION_ORDER = [
   "bum_shorts_fastening",
   "bum_shorts_pockets",
   "trouser_fastening",
+  "trouser_fit",
   "trouser_pockets",
   "skirt_length",
   "skirt_pockets",
@@ -57,7 +58,7 @@ const CORE_GROUPS_BY_PARENT_SECTION: Readonly<
   neck: ["neck_design"],
   standard_shorts: ["standard_shorts_fastening", "standard_shorts_pockets"],
   bum_shorts: ["bum_shorts_fastening", "bum_shorts_pockets"],
-  trousers: ["trouser_fastening", "trouser_pockets"],
+  trousers: ["trouser_fastening", "trouser_fit", "trouser_pockets"],
   skirts: ["skirt_length", "skirt_pockets"],
   suit_jacket: [
     "suit_jacket_construction",
@@ -389,7 +390,13 @@ export const projectFutureCustomDetailsCatalogue = ({
   };
 
   return {
-    coreGroups: coreOrder.map(makeGroup),
+    coreGroups: coreOrder
+      .map(makeGroup)
+      .filter(
+        (group) =>
+          group.selectionGroup !== "trouser_fit" ||
+          group.occurrences.length > 0,
+      ),
     additionalCostGroups: ADDITIONAL_CLOTHES_COST_SECTION_ORDER.filter(
       (group) =>
         group !== "personalized_additional" &&

@@ -17,6 +17,7 @@ import type {
   GarmentScopedCustomDetailsStateV1,
   GarmentTypeStepSelection,
   FabricAllocationState,
+  Step1GarmentCardPresetId,
   StyleCategory,
 } from "../types.js";
 import {
@@ -173,6 +174,7 @@ export interface FutureCustomDetailPhysicalSubject {
   componentOrder: number;
   lockedSelectionGroups: readonly CustomDetailSelectionGroup[];
   designStyleContext: FutureCustomDetailDesignStyleContext;
+  step1PresetId?: Step1GarmentCardPresetId | null;
 }
 
 /**
@@ -452,6 +454,7 @@ export const resolveFutureCustomDetailPhysicalSubjects = (
             component.garmentGroups,
           ),
           designStyleContext: unassignedDesignStyleContext(),
+          step1PresetId: spec.presetId,
         });
       });
     });
@@ -544,6 +547,13 @@ const optionMatchesSubject = (
   const isPersonalized = option.garmentGroup === "personalized";
   if (!isPersonalized && !subject.garmentGroups.includes(option.garmentGroup)) {
     return false;
+  }
+  if (option.selectionGroup === "trouser_fit") {
+    return (
+      subject.parentGarmentType === "trouser" &&
+      (subject.step1PresetId === "female_suit_trouser" ||
+        subject.demographic === "female")
+    );
   }
   return true;
 };

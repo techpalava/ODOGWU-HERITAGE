@@ -553,6 +553,8 @@ const getGarmentFirstDetailLabel = (
     case "bum_shorts_fastening":
     case "trouser_fastening":
       return "Waistband Fastening";
+    case "trouser_fit":
+      return "Trouser Fit";
     case "shirt_construction":
     case "dress_construction":
     case "skirt_length":

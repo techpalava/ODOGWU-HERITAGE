@@ -102,7 +102,9 @@ const expectedPresetIds = [
   "male_suit_jacket",
   "male_waistcoat",
   "female_suit_jacket",
+  "female_suit_trouser",
 ] as const;
+const expectedStandaloneCardPresetIds = expectedPresetIds.slice(0, -1);
 const expectedPresetLabels = [
   "Standard Shirt — Short Sleeve",
   "Standard Shirt — Long Sleeve",
@@ -124,9 +126,10 @@ const expectedPresetLabels = [
   "Suit Jacket — Male",
   "Waistcoat (Men)",
   "Suit Jacket — Female",
+  "Trouser — Female Suit",
 ] as const;
-const expectedPresetPrices = [65, 70, 70, 75, 70, 70, 75, 75, 75, 75, 80, 80, 75, 80, 75, 70, 70, 110, 55, 110];
-assert.equal(STEP_1_GARMENT_CARD_PRESETS.length, 20);
+const expectedPresetPrices = [65, 70, 70, 75, 70, 70, 75, 75, 75, 75, 80, 80, 75, 80, 75, 70, 70, 110, 55, 110, 75];
+assert.equal(STEP_1_GARMENT_CARD_PRESETS.length, 21);
 assert.deepEqual(
   STEP_1_GARMENT_CARD_PRESETS.map((preset) => preset.id),
   expectedPresetIds,
@@ -140,12 +143,12 @@ assert.equal(emptyPresentation.selectedGarmentTypes.length, 0);
 assert.equal(emptyPresentation.constructionPricing.length, 0);
 assert.equal(emptyPresentation.constructionSubtotalCents, 0);
 assert.equal(emptyPresentation.customerFacingCapacityAmount, "0");
-assert.equal(emptyPresentation.categories.length, 20);
+assert.equal(emptyPresentation.categories.length, 21);
 assert.deepEqual(emptyPresentation.categories.map((item) => item.presetId), expectedPresetIds);
 assert.deepEqual(emptyPresentation.categories.map((item) => item.label), expectedPresetLabels);
 assert.deepEqual(
   emptyPresentation.categories.map((item) => item.fabricUnits),
-  [1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 1, 1, 1, 1, 1, 2, 1, 2],
+  [1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 1, 1, 1, 1, 1, 2, 1, 2, 1],
 );
 assert.deepEqual(
   emptyPresentation.categories.map((item) =>
@@ -582,7 +585,7 @@ assert.deepEqual(allEightSelection.garmentTypes, [
   "shirt", "trouser", "skirt", "long_skirt", "standard_shorts", "bum_shorts", "dress", "kaftan", "full_length_gown", "suit_jacket", "waistcoat",
 ], "Display reordering must preserve canonical selection identity and ordering");
 const renderedCards = [...allEightStep1Markup.matchAll(/<article[^>]+data-testid="step1-garment-card-([^"]+)"[^>]*>([\s\S]*?)<\/article>/g)];
-assert.deepEqual(renderedCards.map((match) => match[1]), expectedPresetIds);
+assert.deepEqual(renderedCards.map((match) => match[1]), expectedStandaloneCardPresetIds);
 renderedCards.forEach((match, index) => {
   assert.ok(match[2].includes(expectedPresetLabels[index]));
   assert.ok(match[2].includes(`€${expectedPresetPrices[index].toFixed(2)}`));

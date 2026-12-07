@@ -47,7 +47,10 @@ import {
   resolveGarmentConstructionPricingForOptionId,
 } from "../utils/garmentConstructionPricing.js";
 import {
+  DEFAULT_FEMALE_SUIT_TROUSER_FIT_OPTION_ID,
+  FEMALE_SUIT_TROUSER_FIT_OPTIONS,
   SUIT_STEP1_SUBGROUP_CONTROLS,
+  type FemaleSuitTrouserFitOptionId,
   type SuitStep1SubGroupId,
 } from "../utils/suitCategoryConfig.js";
 import {
@@ -264,6 +267,12 @@ export interface GarmentTypeStepProps {
   lengthSwitchNotesByPreset?: Readonly<
     Partial<Record<Step1GarmentCardPresetId, string>>
   >;
+  /**
+   * Selected silhouette fit for the Women's Suit trouser ("trouser_fit_slim" | "trouser_fit_loose").
+   * Syncs cleanly with Step 4 Custom Details (`trouser_fit`).
+   */
+  selectedFemaleSuitTrouserFit?: FemaleSuitTrouserFitOptionId;
+  onFemaleSuitTrouserFitChange?: (fitOptionId: FemaleSuitTrouserFitOptionId) => void;
 }
 
 export const formatGarmentTypeStepEuro = (price: number): string =>
@@ -557,9 +566,23 @@ export const GarmentTypeStep = ({
   stageBlockers,
   lengthSwitchNotes = {},
   lengthSwitchNotesByPreset = {},
+  selectedFemaleSuitTrouserFit,
+  onFemaleSuitTrouserFitChange,
 }: GarmentTypeStepProps) => {
   void selectedFabricQuantity;
   void STEP_1_SELECTABLE_GARMENT_TYPES;
+  const [uncontrolledFemaleSuitTrouserFit, setUncontrolledFemaleSuitTrouserFit] =
+    useState<FemaleSuitTrouserFitOptionId>(DEFAULT_FEMALE_SUIT_TROUSER_FIT_OPTION_ID);
+  const activeFemaleSuitTrouserFit =
+    selectedFemaleSuitTrouserFit ?? uncontrolledFemaleSuitTrouserFit;
+  const handleFemaleSuitTrouserFitSelect = (
+    fitOptionId: FemaleSuitTrouserFitOptionId,
+  ) => {
+    if (selectedFemaleSuitTrouserFit === undefined) {
+      setUncontrolledFemaleSuitTrouserFit(fitOptionId);
+    }
+    onFemaleSuitTrouserFitChange?.(fitOptionId);
+  };
   const presentation = getGarmentTypeStepPresentation({
     selectedGarmentTypes,
     selectedConstructionByGarment,
@@ -574,7 +597,7 @@ export const GarmentTypeStep = ({
   const garmentCount = presentation.garmentCount;
   const fabricQuantity = presentation.fabricQuantity;
 
-  // Group the 20 presets from STEP_1_GARMENT_CARD_PRESETS into 5 category groups
+  // Group the 21 presets from STEP_1_GARMENT_CARD_PRESETS into 5 category groups
   const categoryGroups = STEP_1_GARMENT_CATEGORY_GROUPS.map((group) => {
     const matchingCategories = presentation.categories.filter((cat) =>
       group.presetIds.includes(cat.presetId),
@@ -586,9 +609,10 @@ export const GarmentTypeStep = ({
     };
   });
 
-  const isMaleAndFemaleSuitTopBothSelected =
-    Boolean(presentation.categories.find((c) => c.presetId === "male_suit_jacket")?.selected) &&
-    Boolean(presentation.categories.find((c) => c.presetId === "female_suit_jacket")?.selected);
+  const activeFemaleSuitTrouserFitLabel =
+    FEMALE_SUIT_TROUSER_FIT_OPTIONS.find(
+      (opt) => opt.optionId === activeFemaleSuitTrouserFit,
+    )?.label ?? "Slim Fit";
 
   // Render a single preset card with all required attributes
   const renderPresetCard = (
@@ -1190,6 +1214,12 @@ export const GarmentTypeStep = ({
                                         bottomCat.constructionPricing?.status === "resolved"
                                           ? formatGarmentTypeStepEuro(bottomCat.constructionPricing.totalPrice)
                                           : null;
+                                      const showFitOnBottom =
+                                        toggle.presetId === "female_suit_trouser";
+                                      const buttonTestId =
+                                        toggle.presetId === "female_suit_trouser"
+                                          ? "step1-garment-select-female_suit_trouser"
+                                          : `step1-suit-piece-${suitSubGroupControls.subGroupId}-${toggle.presetId}`;
                                       return (
                                         <button
                                           key={`${suitSubGroupControls.subGroupId}-${toggle.presetId}`}
@@ -1200,7 +1230,7 @@ export const GarmentTypeStep = ({
                                               ? `Deselect ${toggle.label} (${subGroup.title})`
                                               : `Select ${toggle.label} (${subGroup.title})`
                                           }
-                                          data-testid={`step1-suit-piece-${suitSubGroupControls.subGroupId}-${toggle.presetId}`}
+                                          data-testid={buttonTestId}
                                           onClick={() => togglePreset(toggle.presetId)}
                                           className={`inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-heritage-gold ${
                                             bottomSelected
@@ -1211,7 +1241,12 @@ export const GarmentTypeStep = ({
                                           {bottomSelected && (
                                             <Check aria-hidden="true" size={13} className="shrink-0" />
                                           )}
-                                          <span>{toggle.label}</span>
+                                          <span>
+                                            {toggle.label}
+                                            {showFitOnBottom && bottomSelected
+                                              ? ` · ${activeFemaleSuitTrouserFitLabel}`
+                                              : ""}
+                                          </span>
                                           {bottomPrice && (
                                             <span
                                               className={`font-mono text-[11px] font-bold ${
@@ -1225,6 +1260,46 @@ export const GarmentTypeStep = ({
                                       );
                                     })}
                                   </div>
+                                  {suitSubGroupControls.subGroupId === "female_suit" && (
+                                    <div
+                                      data-testid="step1-female-suit-trouser-fit-selector"
+                                      className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-heritage-gold/30 bg-white/80 px-2.5 py-2"
+                                    >
+                                      <span className="text-[11px] font-semibold text-heritage-ink/75">
+                                        Women&apos;s Trouser Fit
+                                      </span>
+                                      <div
+                                        role="group"
+                                        aria-label="Women's Suit Trouser Fit"
+                                        className="inline-flex rounded-lg border border-heritage-gold/35 bg-heritage-cream/40 p-0.5"
+                                      >
+                                        {FEMALE_SUIT_TROUSER_FIT_OPTIONS.map((fitOption) => {
+                                          const isFitSelected =
+                                            activeFemaleSuitTrouserFit === fitOption.optionId;
+                                          const fitTestSuffix =
+                                            fitOption.optionId === "trouser_fit_slim" ? "slim" : "loose";
+                                          return (
+                                            <button
+                                              key={fitOption.optionId}
+                                              type="button"
+                                              aria-pressed={isFitSelected}
+                                              data-testid={`step1-female-suit-trouser-fit-${fitTestSuffix}`}
+                                              onClick={() =>
+                                                handleFemaleSuitTrouserFitSelect(fitOption.optionId)
+                                              }
+                                              className={`min-h-8 cursor-pointer rounded-md px-2.5 py-1 text-[11px] font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-heritage-gold ${
+                                                isFitSelected
+                                                  ? "bg-heritage-green text-heritage-cream shadow-xs"
+                                                  : "text-heritage-green hover:bg-white"
+                                              }`}
+                                            >
+                                              {fitOption.label}
+                                            </button>
+                                          );
+                                        })}
+                                      </div>
+                                    </div>
+                                  )}
                                 </div>
                               </div>
                             )}
@@ -1232,14 +1307,6 @@ export const GarmentTypeStep = ({
                         );
                       })}
                     </div>
-                    {group.groupId === "suits" && isMaleAndFemaleSuitTopBothSelected && (
-                      <p
-                        data-testid="step1-suit-couple-trouser-note"
-                        className="mt-2.5 text-xs leading-relaxed text-heritage-ink/70"
-                      >
-                        Ordering both Male &amp; Female Suits? You can add an extra matching Trouser in Step 5 (Personalized Additions).
-                      </p>
-                    )}
                   </>
                 ) : (
                   <div className="grid min-w-0 grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2.5">

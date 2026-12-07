@@ -70,7 +70,7 @@ export const STEP1_GARMENT_SECONDARY_REFERENCE_IMAGES: Readonly<
 };
 
 /**
- * Per-card reference image mapping for all 20 Step 1 garment cards.
+ * Per-preset reference image mapping for all 21 Step 1 garment presets.
  */
 export const STEP1_GARMENT_PRESET_REFERENCE_IMAGES: Readonly<
   Record<Step1GarmentCardPresetId, Step1GarmentReferenceImageConfig>
@@ -97,6 +97,7 @@ export const STEP1_GARMENT_PRESET_REFERENCE_IMAGES: Readonly<
   male_suit_jacket: garmentReferenceImage("ankara-male-suit-jacket.webp"),
   male_waistcoat: garmentReferenceImage("ankara-waistcoat-single-breasted.webp"),
   female_suit_jacket: garmentReferenceImage("ankara-female-suit-jacket.webp"),
+  female_suit_trouser: garmentReferenceImage("ankara-trouser.webp"),
 };
 
 export const STEP1_PLACEHOLDER_DRESS_REFERENCE_IMAGES: readonly Step1GarmentReferenceImageConfig[] = [];

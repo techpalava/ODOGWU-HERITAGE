@@ -63,9 +63,25 @@ export interface SuitStep1QuickAddSet {
 }
 
 export interface SuitStep1BottomPieceToggle {
-  readonly presetId: Extract<Step1GarmentCardPresetId, "trouser" | "skirt" | "long_skirt">;
+  readonly presetId: Extract<
+    Step1GarmentCardPresetId,
+    "trouser" | "female_suit_trouser" | "skirt" | "long_skirt"
+  >;
   readonly label: string;
 }
+
+export type FemaleSuitTrouserFitOptionId = "trouser_fit_slim" | "trouser_fit_loose";
+
+export const DEFAULT_FEMALE_SUIT_TROUSER_FIT_OPTION_ID: FemaleSuitTrouserFitOptionId =
+  "trouser_fit_slim";
+
+export const FEMALE_SUIT_TROUSER_FIT_OPTIONS: readonly {
+  readonly optionId: FemaleSuitTrouserFitOptionId;
+  readonly label: string;
+}[] = [
+  { optionId: "trouser_fit_slim", label: "Slim Fit" },
+  { optionId: "trouser_fit_loose", label: "Loose Fit" },
+];
 
 export interface SuitStep1SubGroupControls {
   readonly subGroupId: SuitStep1SubGroupId;
@@ -115,7 +131,7 @@ export const SUIT_STEP1_SUBGROUP_CONTROLS: Readonly<
         label: "Female Trouser Suit",
         summary: "Top + Trouser",
         pieces: ["suit_jacket", "trouser"],
-        presetIds: ["female_suit_jacket", "trouser"],
+        presetIds: ["female_suit_jacket", "female_suit_trouser"],
         fabricUnits: 3,
       },
       {
@@ -136,7 +152,7 @@ export const SUIT_STEP1_SUBGROUP_CONTROLS: Readonly<
       },
     ],
     bottomPieceToggles: [
-      { presetId: "trouser", label: "Trouser Only" },
+      { presetId: "female_suit_trouser", label: "Trouser Only" },
       { presetId: "skirt", label: "Standard Skirt Only" },
       { presetId: "long_skirt", label: "Long Skirt Only" },
     ],

@@ -409,5 +409,6 @@ if (addition.status === "resolved") {
   );
 }
 
-assert.deepEqual(CUSTOM_DETAILS_CORE_SECTION_ORDER.length, 13);
+assert.deepEqual(CUSTOM_DETAILS_CORE_SECTION_ORDER.length, 14);
+assert.equal(CUSTOM_DETAILS_CORE_SECTION_ORDER.includes("trouser_fit"), true);
 console.log("PASS: relevant Custom Details projection, ordering, construction replacement, and additional occurrence lifecycle");

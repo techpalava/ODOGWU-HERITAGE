@@ -262,8 +262,8 @@ assert.ok(
 );
 assert.equal(
   (emptyMarkup.match(/data-testid="step1-garment-reference-image"/g) || []).length,
-  STEP_1_GARMENT_CARD_PRESETS.length,
-  "Every Step 1 card renders its matching reference image.",
+  STEP_1_GARMENT_CARD_PRESETS.filter((preset) => !preset.compactInGroupOnly).length,
+  "Every standalone Step 1 card renders its matching reference image.",
 );
 
 for (const preset of STEP_1_GARMENT_CARD_PRESETS) {
@@ -280,14 +280,16 @@ for (const preset of STEP_1_GARMENT_CARD_PRESETS) {
   );
   const [w, h] = webpDimensions(readFileSync(presetDiskPath));
   assert.ok(w > 0 && h > 0, `${expectedConfig.filename} must have valid WebP dimensions`);
-  assert.ok(
-    emptyMarkup.includes(`src="${expectedConfig.src}"`),
-    `${preset.id} must render its reference image source`,
-  );
-  assert.ok(
-    emptyMarkup.includes(`alt="${getStep1GarmentReferenceAlt(preset.label)}"`),
-    `${preset.id} must render meaningful reference alt text`,
-  );
+  if (!preset.compactInGroupOnly) {
+    assert.ok(
+      emptyMarkup.includes(`src="${expectedConfig.src}"`),
+      `${preset.id} must render its reference image source`,
+    );
+    assert.ok(
+      emptyMarkup.includes(`alt="${getStep1GarmentReferenceAlt(preset.label)}"`),
+      `${preset.id} must render meaningful reference alt text`,
+    );
+  }
 }
 assert.deepEqual(
   STEP1_PLACEHOLDER_DRESS_REFERENCE_IMAGES,
@@ -451,7 +453,8 @@ assert.equal(
   0,
 );
 const primaryPresetIds = STEP_1_GARMENT_CARD_PRESETS.filter(
-  (preset) => preset.referenceImageVariant === "primary",
+  (preset) =>
+    preset.referenceImageVariant === "primary" && !preset.compactInGroupOnly,
 );
 for (const preset of primaryPresetIds) {
   const card = selectableRenderer.root.findByProps({
