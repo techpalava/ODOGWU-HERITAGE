@@ -109,9 +109,9 @@ assert.deepEqual(
   ["risk", "sample_cloth", "alternate_contact", "ai_measurements"],
 );
 assert.equal(optionSections.length, 4);
-// Options 2-4 stack full-width in one column; Option 1 stays full width above them.
+// Options 2-3 share a 2-column grid with Option 4 spanning the full footer row; Option 1 stays full width above.
 const optionGrid = renderer.root.findByProps({ "data-measurement-option-grid": "true" });
-assert.match(optionGrid.props.className, /\bgrid-cols-1\b/);
+assert.match(optionGrid.props.className, /\bmd:grid-cols-2\b/);
 assert.doesNotMatch(optionGrid.props.className, /md:grid-cols-3/);
 assert.deepEqual(
   optionGrid
