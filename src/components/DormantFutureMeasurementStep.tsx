@@ -4,8 +4,13 @@ import { DesignStudioStepActions } from "./DesignStudioBackButton";
 import { useReportDesignStudioBlockingOverlay } from "./designStudioBlockingOverlay";
 import {
   MeasurementGuideModal,
+  MEASUREMENT_COMBINED_GUIDE_PDF_DOWNLOAD_FILENAME,
+  MEASUREMENT_COMBINED_GUIDE_PDF_HREF,
   MEASUREMENT_GUIDE_PDF_DOWNLOAD_FILENAME,
   MEASUREMENT_GUIDE_PDF_HREF,
+  MEASUREMENT_SAMPLE_CLOTH_GUIDE_PDF_DOWNLOAD_FILENAME,
+  MEASUREMENT_SAMPLE_CLOTH_GUIDE_PDF_HREF,
+  type MeasurementGuideKind,
 } from "./MeasurementGuideModal";
 import {
   DESIGN_STUDIO_STEP_GUIDE_BEAM_CLASS,
@@ -813,6 +818,12 @@ export const DormantFutureMeasurementStep = ({
   const activeWearerScopeKey = activeWearerId ?? "__sole__";
   const [assignModalOpen, setAssignModalOpen] = useState(false);
   const [guideModalOpen, setGuideModalOpen] = useState(false);
+  const [guideModalKind, setGuideModalKind] =
+    useState<MeasurementGuideKind>("close_to_body");
+  const openGuideModal = (kind: MeasurementGuideKind) => {
+    setGuideModalKind(kind);
+    setGuideModalOpen(true);
+  };
   useReportDesignStudioBlockingOverlay("step7-measurement-guide-modal", guideModalOpen);
   const [assignModalGarmentKey, setAssignModalGarmentKey] = useState<string | null>(
     null,
@@ -1612,6 +1623,39 @@ export const DormantFutureMeasurementStep = ({
           use the unit selected below. Switching between centimetres and inches
           converts saved values.
         </p>
+        <div
+          data-measurement-combined-guide-banner="true"
+          className="mt-4 flex flex-col gap-3 rounded-2xl border border-heritage-gold/35 bg-heritage-cream/55 p-3.5 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <div className="min-w-0">
+            <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-heritage-bronze">
+              All-in-One Reference (38 Pages)
+            </p>
+            <p className="mt-0.5 text-xs font-bold leading-relaxed text-heritage-ink sm:text-sm">
+              Generic garment matrix + Close-to-Body + Sample Cloth in one PDF.
+            </p>
+          </div>
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <button
+              type="button"
+              data-measurement-combined-guide-open="true"
+              onClick={() => openGuideModal("combined")}
+              className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-heritage-green px-3.5 py-2 text-xs font-extrabold uppercase tracking-wider text-white shadow-sm transition hover:bg-heritage-forest focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-heritage-gold focus-visible:ring-offset-2"
+            >
+              <BookOpen size={14} aria-hidden="true" />
+              <span>View Combined Guide</span>
+            </button>
+            <a
+              href={MEASUREMENT_COMBINED_GUIDE_PDF_HREF}
+              download={MEASUREMENT_COMBINED_GUIDE_PDF_DOWNLOAD_FILENAME}
+              data-measurement-combined-guide-download="true"
+              className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-heritage-green/30 bg-white px-3.5 py-2 text-xs font-extrabold uppercase tracking-wider text-heritage-green shadow-sm transition hover:border-heritage-gold hover:bg-heritage-cream focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-heritage-gold focus-visible:ring-offset-2"
+            >
+              <Download size={14} aria-hidden="true" />
+              <span>Download PDF (38p)</span>
+            </a>
+          </div>
+        </div>
       </header>
 
       {wearerAssignmentPanel}
@@ -1814,7 +1858,7 @@ export const DormantFutureMeasurementStep = ({
                 <button
                   type="button"
                   data-measurement-guide-open="true"
-                  onClick={() => setGuideModalOpen(true)}
+                  onClick={() => openGuideModal("close_to_body")}
                   className="inline-flex min-h-11 w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-heritage-green px-4 py-2.5 text-xs font-extrabold uppercase tracking-wider text-white shadow-sm transition hover:bg-heritage-forest focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-heritage-gold focus-visible:ring-offset-2"
                 >
                   <BookOpen size={15} aria-hidden="true" />
@@ -1990,6 +2034,47 @@ export const DormantFutureMeasurementStep = ({
             </label>
           </div>
         </fieldset>
+        <section
+          aria-label="Sample cloth measurement guide and PDF download"
+          data-measurement-sample-guide-banner="true"
+          className="mt-4 rounded-2xl border border-heritage-gold/40 bg-heritage-cream/70 p-3.5 shadow-sm"
+        >
+          <div className="flex min-w-0 flex-col gap-3">
+            <div className="min-w-0">
+              <p className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.16em] text-heritage-bronze">
+                <BookOpen size={14} aria-hidden="true" className="shrink-0 text-heritage-green" />
+                <span>Sample Cloth Guide</span>
+              </p>
+              <h4 className="mt-0.5 font-serif text-base font-extrabold text-heritage-green">
+                Need help measuring a flat-laid sample garment?
+              </h4>
+              <p className="mt-1 text-xs font-bold leading-relaxed text-heritage-ink">
+                Open our sample cloth photo diagrams and 2× flat-width rules, or
+                download the 25-page PDF.
+              </p>
+            </div>
+            <div className="flex min-w-0 flex-col gap-2">
+              <button
+                type="button"
+                data-measurement-sample-guide-open="true"
+                onClick={() => openGuideModal("sample_cloth")}
+                className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl bg-heritage-green px-3.5 py-2 text-xs font-extrabold uppercase tracking-wider text-white shadow-sm transition hover:bg-heritage-forest focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-heritage-gold focus-visible:ring-offset-2"
+              >
+                <BookOpen size={14} aria-hidden="true" />
+                <span>View Sample Cloth Guide</span>
+              </button>
+              <a
+                href={MEASUREMENT_SAMPLE_CLOTH_GUIDE_PDF_HREF}
+                download={MEASUREMENT_SAMPLE_CLOTH_GUIDE_PDF_DOWNLOAD_FILENAME}
+                data-measurement-sample-guide-download="true"
+                className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-heritage-green/30 bg-white px-3.5 py-2 text-xs font-extrabold uppercase tracking-wider text-heritage-green shadow-sm transition hover:border-heritage-gold hover:bg-heritage-cream focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-heritage-gold focus-visible:ring-offset-2"
+              >
+                <Download size={14} aria-hidden="true" />
+                <span>Download Sample PDF</span>
+              </a>
+            </div>
+          </div>
+        </section>
       </section>
 
       <section
@@ -2891,6 +2976,7 @@ export const DormantFutureMeasurementStep = ({
 
       <MeasurementGuideModal
         open={guideModalOpen}
+        initialGuide={guideModalKind}
         onClose={() => setGuideModalOpen(false)}
       />
     </section>
