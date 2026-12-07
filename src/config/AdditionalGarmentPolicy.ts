@@ -72,15 +72,19 @@ export const resolveGarmentPolicyDemographic = (
 
 /** Long Skirt is currently authorized only as a base garment. */
 export const isAdditionalGarmentType = (garmentType: FabricGarmentType): boolean =>
-  garmentType !== "other" && garmentType !== "long_skirt" && garmentType !== "suit_jacket" && garmentType !== "waistcoat";
+  garmentType !== "other" && garmentType !== "long_skirt";
 
 export const resolveAdditionalGarmentPolicyCandidates = (
   mainComposition: readonly FabricCapacityGarmentSpec[],
   design?: CustomDetailDesignContext | null,
 ): AdditionalGarmentPolicyCandidate[] => {
+  const demographic = design ? resolveGarmentPolicyDemographic(design) : null;
   const candidates = new Map<FabricGarmentType, AdditionalGarmentPolicyCandidate>();
   for (const spec of mainComposition) {
     if (!isAdditionalGarmentType(spec.garmentType) || candidates.has(spec.garmentType)) {
+      continue;
+    }
+    if (spec.garmentType === "waistcoat" && demographic?.isFemale) {
       continue;
     }
     candidates.set(spec.garmentType, {
@@ -90,9 +94,8 @@ export const resolveAdditionalGarmentPolicyCandidates = (
     });
   }
 
-  if (!design) return sortAdditionalGarmentPolicyCandidates([...candidates.values()]);
+  if (!design || !demographic) return sortAdditionalGarmentPolicyCandidates([...candidates.values()]);
 
-  const demographic = resolveGarmentPolicyDemographic(design);
   const mainTypes = new Set(mainComposition.map((spec) => spec.garmentType));
   const supportsBoth = demographic.isUnisex || demographic.explicitlyBoth;
   const nikkaEligible =

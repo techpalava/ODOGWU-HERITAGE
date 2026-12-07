@@ -17,7 +17,7 @@ type LowerGarmentType = "trousers" | "skirt";
 
 export type AppendableFabricGarmentType = Exclude<
   FabricGarmentType,
-  "agbada" | "other" | "suit_jacket" | "waistcoat"
+  "agbada" | "other"
 >;
 
 export interface FabricAppendGarmentChoice {
@@ -50,6 +50,8 @@ export const FABRIC_APPEND_GARMENT_CHOICES: readonly FabricAppendGarmentChoice[]
   createAppendGarmentChoice("dress"),
   createAppendGarmentChoice("kaftan"),
   createAppendGarmentChoice("full_length_gown"),
+  createAppendGarmentChoice("suit_jacket"),
+  createAppendGarmentChoice("waistcoat"),
 ];
 
 export function getFabricGarmentLabel(

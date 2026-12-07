@@ -39,23 +39,23 @@ export const CANONICAL_PHYSICAL_GARMENT_TYPES: readonly CanonicalPhysicalGarment
 ] as CanonicalPhysicalGarmentType[];
 
 /**
- * Customer-selectable Step 1 garment keys. Agbada, Suit Jacket and Waistcoat
- * remain canonical/internal only (Suits are Phase 1 scaffolding, fail-closed).
+ * Customer-selectable Step 1 garment keys. Agbada remains canonical/internal only.
+ * Suit Jacket and Waistcoat are customer-selectable in Phase 3.
  */
 export type CustomerSelectableGarmentType = Exclude<
   CanonicalPhysicalGarmentType,
-  "agbada" | "suit_jacket" | "waistcoat"
+  "agbada"
 >;
 
 /**
  * Authoritative customer-facing garment picker list for Design Studio.
  * Agbada remains canonical/internal but is hidden from NEW customer selection.
- * Suit Jacket and Waistcoat are canonical/internal only in Phase 1 (fail-closed pricing).
+ * Suit Jacket and Waistcoat are customer-selectable in Phase 3.
  * Excludes `other` (not a customer base garment card).
  */
 export const CUSTOMER_SELECTABLE_GARMENT_TYPES: readonly CanonicalPhysicalGarmentType[] =
   CANONICAL_PHYSICAL_GARMENT_TYPES.filter(
-    (garmentType) => garmentType !== "agbada" && garmentType !== "suit_jacket" && garmentType !== "waistcoat",
+    (garmentType) => garmentType !== "agbada",
   );
 
 const customerSelectableGarmentTypeRank = (
@@ -98,6 +98,8 @@ export const STEP_1_SELECTABLE_GARMENT_TYPES: readonly CanonicalPhysicalGarmentT
   "trouser",
   "skirt",
   "long_skirt",
+  "suit_jacket",
+  "waistcoat",
 ];
 
 const step1GarmentDisplayRank = (garmentType: FabricGarmentType): number => {
@@ -131,8 +133,6 @@ export const orderByStep1GarmentDisplayOrder = <T>(
 /**
  * The Step 1 catalogue owns the customer-facing name of a physical garment.
  * Stable garment IDs intentionally remain separate from this presentation data.
- * Suit Jacket and Waistcoat are internal-only in Phase 1 (fail-closed pricing),
- * but their display labels are defined for consistency in other contexts.
  */
 export const STEP_1_GARMENT_DISPLAY_LABELS: Readonly<
   Record<CanonicalPhysicalGarmentType, string>
@@ -338,7 +338,7 @@ export const resolveStep1GarmentCardPresetId = (
     : null;
 };
 
-export type Step1CategoryGroupId = "shirts" | "dresses" | "skirts" | "trousers_and_shorts";
+export type Step1CategoryGroupId = "shirts" | "dresses" | "skirts" | "trousers_and_shorts" | "suits";
 
 export interface Step1CategorySubGroup {
   readonly subGroupId: string;
@@ -371,7 +371,7 @@ export interface Step1GarmentCardPreset {
 }
 
 /**
- * Canonical 17-card Step 1 preset registry.
+ * Canonical 20-card Step 1 preset registry.
  * Prices are never hardcoded here — every card resolves its price dynamically
  * from the normalized Admin CustomDetailOption catalogue.
  */
@@ -529,6 +529,33 @@ export const STEP_1_GARMENT_CARD_PRESETS: readonly Step1GarmentCardPreset[] = [
     step4AllowedOptionIds: null,
     referenceImageVariant: "primary",
   },
+  {
+    id: "male_suit_jacket",
+    garmentType: "suit_jacket",
+    label: "Suit Jacket — Male",
+    selectionGroup: "suit_jacket_construction",
+    optionId: "suit_jacket_single_breasted",
+    step4AllowedOptionIds: ["suit_jacket_single_breasted"],
+    referenceImageVariant: "primary",
+  },
+  {
+    id: "male_waistcoat",
+    garmentType: "waistcoat",
+    label: "Waistcoat (Men)",
+    selectionGroup: "waistcoat_construction",
+    optionId: "waistcoat_single_breasted",
+    step4AllowedOptionIds: ["waistcoat_single_breasted"],
+    referenceImageVariant: "primary",
+  },
+  {
+    id: "female_suit_jacket",
+    garmentType: "suit_jacket",
+    label: "Suit Jacket — Female",
+    selectionGroup: "suit_jacket_construction",
+    optionId: "suit_jacket_single_breasted",
+    step4AllowedOptionIds: ["suit_jacket_single_breasted"],
+    referenceImageVariant: "secondary",
+  },
 ];
 
 const STEP_1_GARMENT_CARD_PRESET_BY_ID = new Map<
@@ -566,8 +593,8 @@ export const getStep1PresetSleeveShortLabel = (
 
 /** Category group IDs used by the UX grid. */
 /**
- * Step 1 category grouping definition — 4 clear Category Group Cards.
- * Groups all 17 `STEP_1_GARMENT_CARD_PRESETS` without dropping or duplicating any preset.
+ * Step 1 category grouping definition — 5 clear Category Group Cards.
+ * Groups all 20 `STEP_1_GARMENT_CARD_PRESETS` without dropping or duplicating any preset.
  */
 export const STEP_1_GARMENT_CATEGORY_GROUPS: readonly Step1CategoryGroup[] = [
   {
@@ -658,6 +685,30 @@ export const STEP_1_GARMENT_CATEGORY_GROUPS: readonly Step1CategoryGroup[] = [
       "standard_shorts",
       "bum_shorts",
     ] as const,
+  },
+  {
+    groupId: "suits",
+    title: "Suits",
+    helper: "Choose Male Suit or Female Suit — order a complete set or individual pieces",
+    presetIds: [
+      "male_suit_jacket",
+      "male_waistcoat",
+      "female_suit_jacket",
+    ] as const,
+    subGroups: [
+      {
+        subGroupId: "male_suit",
+        title: "Male Suit",
+        helper: "Top, Waistcoat (Men only), or full set",
+        presetIds: ["male_suit_jacket", "male_waistcoat"] as const,
+      },
+      {
+        subGroupId: "female_suit",
+        title: "Female Suit",
+        helper: "Top, Trouser, Standard Skirt, or Long Skirt",
+        presetIds: ["female_suit_jacket"] as const,
+      },
+    ],
   },
 ] as const;
 
@@ -847,7 +898,7 @@ export const findStep1CardPresetForResolution = (
 
 /**
  * Returns the allowed Step 4 construction option IDs for a Step 1 garment.
- * - Single ID (shirts, dresses, skirts): construction is locked in Step 1 and hidden in Step 4.
+ * - Single ID (shirts, dresses, skirts, suit jackets, waistcoats): construction is locked in Step 1 and hidden in Step 4.
  * - Null (trouser, shorts, agbada): Step 4 keeps the fastening/construction group editable.
  */
 export const getAllowedStep4ConstructionOptionIdsForBaseGarment = (

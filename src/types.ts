@@ -295,7 +295,10 @@ export type Step1GarmentCardPresetId =
   | "long_skirt"
   | "trouser"
   | "standard_shorts"
-  | "bum_shorts";
+  | "bum_shorts"
+  | "male_suit_jacket"
+  | "male_waistcoat"
+  | "female_suit_jacket";
 
 export interface GarmentTypeStepSelection {
   garmentTypes: CanonicalPhysicalGarmentType[];

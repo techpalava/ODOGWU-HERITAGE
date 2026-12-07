@@ -38,6 +38,8 @@ export const STEP1_GARMENT_REFERENCE_IMAGES: {
   dress: garmentReferenceImage("ankara-standard-dress.webp"),
   kaftan: garmentReferenceImage("ankara-kaftan-short-sleeve.webp"),
   full_length_gown: garmentReferenceImage("ankara-long-dress-gown-short-sleeve.webp"),
+  suit_jacket: garmentReferenceImage("ankara-male-suit-jacket.webp"),
+  waistcoat: garmentReferenceImage("ankara-waistcoat-single-breasted.webp"),
 };
 
 /**
@@ -51,6 +53,7 @@ export const STEP1_DUAL_IMAGE_GARMENT_TYPES = [
   "kaftan",
   "dress",
   "full_length_gown",
+  "suit_jacket",
 ] as const satisfies readonly CustomerSelectableGarmentType[];
 
 export type Step1DualImageGarmentType =
@@ -63,10 +66,11 @@ export const STEP1_GARMENT_SECONDARY_REFERENCE_IMAGES: Readonly<
   kaftan: garmentReferenceImage("ankara-kaftan.webp"),
   dress: garmentReferenceImage("ankara-standard-dress-long-sleeve.webp"),
   full_length_gown: garmentReferenceImage("ankara-long-dress-gown.webp"),
+  suit_jacket: garmentReferenceImage("ankara-female-suit-jacket.webp"),
 };
 
 /**
- * Per-card reference image mapping for all 17 Step 1 garment cards.
+ * Per-card reference image mapping for all 20 Step 1 garment cards.
  */
 export const STEP1_GARMENT_PRESET_REFERENCE_IMAGES: Readonly<
   Record<Step1GarmentCardPresetId, Step1GarmentReferenceImageConfig>
@@ -90,6 +94,9 @@ export const STEP1_GARMENT_PRESET_REFERENCE_IMAGES: Readonly<
   trouser: garmentReferenceImage("ankara-trouser.webp"),
   standard_shorts: garmentReferenceImage("ankara-standard-shorts.webp"),
   bum_shorts: garmentReferenceImage("ankara-bum-shorts.webp"),
+  male_suit_jacket: garmentReferenceImage("ankara-male-suit-jacket.webp"),
+  male_waistcoat: garmentReferenceImage("ankara-waistcoat-single-breasted.webp"),
+  female_suit_jacket: garmentReferenceImage("ankara-female-suit-jacket.webp"),
 };
 
 export const STEP1_PLACEHOLDER_DRESS_REFERENCE_IMAGES: readonly Step1GarmentReferenceImageConfig[] = [];
