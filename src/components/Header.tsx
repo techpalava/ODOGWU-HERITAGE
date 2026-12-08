@@ -82,7 +82,7 @@ export function Header() {
               </span>
               <span
                 data-header-community-line
-                className="col-start-1 col-span-3 row-start-2 self-start sm:self-stretch min-w-0 cursor-pointer sm:mt-0.5 text-[10px] md:text-[11px] leading-tight tracking-[0.01em] sm:tracking-wide text-heritage-beige uppercase font-sans font-extrabold break-words"
+                className="col-start-1 col-span-3 row-start-2 self-start sm:self-stretch min-w-0 cursor-pointer sm:mt-0.5 text-[10px] md:text-[11px] leading-tight tracking-[-0.02em] min-[410px]:tracking-[0.01em] sm:tracking-wide text-heritage-beige uppercase font-sans font-extrabold break-words"
               >
                 {businessSettings.applicationSettings.tagline ||
                   "NIGERIAN TRADITIONAL CLOTHING COMMUNITY (NTCC)"}
