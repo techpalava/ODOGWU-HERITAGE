@@ -109,9 +109,10 @@ assert.deepEqual(
   ["risk", "sample_cloth", "alternate_contact", "ai_measurements"],
 );
 assert.equal(optionSections.length, 4);
-// Options 2-4 share one md:grid-cols-3 grid; Option 1 stays full width above it.
+// Options 2-3 share a 2-column grid with Option 4 spanning the full footer row; Option 1 stays full width above.
 const optionGrid = renderer.root.findByProps({ "data-measurement-option-grid": "true" });
-assert.match(optionGrid.props.className, /md:grid-cols-3/);
+assert.match(optionGrid.props.className, /\bmd:grid-cols-2\b/);
+assert.doesNotMatch(optionGrid.props.className, /md:grid-cols-3/);
 assert.deepEqual(
   optionGrid
     .findAll((node) => node.props && node.props["data-measurement-option-section"])
@@ -140,14 +141,14 @@ assert.equal(onsiteHeading.props.className, "block w-full font-serif text-lg fon
 assert.equal(collectText(onsiteHeading), "Option 3: Onsite Physical Measurements");
 assert.match(
   collectText(alternateSection),
-  /Contact us on WhatsApp within 3 days of placing your order to arrange your measurement appointment\. Our team will confirm the time and location\./,
+  /Message us on WhatsApp within 3 days to confirm your measurement time and location\./,
 );
 const onsiteBookingWindow = alternateSection.findByProps({
   "data-measurement-onsite-booking-window": "true",
 });
 assert.equal(
   collectText(onsiteBookingWindow),
-  "So we can keep your tailoring slot and deliver on time.",
+  "Keeps your tailoring slot and delivery on time.",
 );
 const onsiteLink = alternateSection.findByProps({ "data-measurement-onsite-whatsapp": "true" });
 assert.equal(onsiteLink.type, "a");

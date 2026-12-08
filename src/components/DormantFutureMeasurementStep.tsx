@@ -4,8 +4,13 @@ import { DesignStudioStepActions } from "./DesignStudioBackButton";
 import { useReportDesignStudioBlockingOverlay } from "./designStudioBlockingOverlay";
 import {
   MeasurementGuideModal,
+  MEASUREMENT_COMBINED_GUIDE_PDF_DOWNLOAD_FILENAME,
+  MEASUREMENT_COMBINED_GUIDE_PDF_HREF,
   MEASUREMENT_GUIDE_PDF_DOWNLOAD_FILENAME,
   MEASUREMENT_GUIDE_PDF_HREF,
+  MEASUREMENT_SAMPLE_CLOTH_GUIDE_PDF_DOWNLOAD_FILENAME,
+  MEASUREMENT_SAMPLE_CLOTH_GUIDE_PDF_HREF,
+  type MeasurementGuideKind,
 } from "./MeasurementGuideModal";
 import {
   DESIGN_STUDIO_STEP_GUIDE_BEAM_CLASS,
@@ -813,6 +818,12 @@ export const DormantFutureMeasurementStep = ({
   const activeWearerScopeKey = activeWearerId ?? "__sole__";
   const [assignModalOpen, setAssignModalOpen] = useState(false);
   const [guideModalOpen, setGuideModalOpen] = useState(false);
+  const [guideModalKind, setGuideModalKind] =
+    useState<MeasurementGuideKind>("close_to_body");
+  const openGuideModal = (kind: MeasurementGuideKind) => {
+    setGuideModalKind(kind);
+    setGuideModalOpen(true);
+  };
   useReportDesignStudioBlockingOverlay("step7-measurement-guide-modal", guideModalOpen);
   const [assignModalGarmentKey, setAssignModalGarmentKey] = useState<string | null>(
     null,
@@ -1612,6 +1623,39 @@ export const DormantFutureMeasurementStep = ({
           use the unit selected below. Switching between centimetres and inches
           converts saved values.
         </p>
+        <div
+          data-measurement-combined-guide-banner="true"
+          className="mt-4 flex flex-col gap-3 rounded-2xl border border-heritage-gold/35 bg-heritage-cream/55 p-3.5 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <div className="min-w-0">
+            <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-heritage-bronze">
+              All-in-One Reference (38 Pages)
+            </p>
+            <p className="mt-0.5 text-xs font-bold leading-relaxed text-heritage-ink sm:text-sm">
+              Generic garment matrix + Close-to-Body + Sample Cloth in one PDF.
+            </p>
+          </div>
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <button
+              type="button"
+              data-measurement-combined-guide-open="true"
+              onClick={() => openGuideModal("combined")}
+              className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-heritage-green px-3.5 py-2 text-xs font-extrabold uppercase tracking-wider text-white shadow-sm transition hover:bg-heritage-forest focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-heritage-gold focus-visible:ring-offset-2"
+            >
+              <BookOpen size={14} aria-hidden="true" />
+              <span>View Combined Guide</span>
+            </button>
+            <a
+              href={MEASUREMENT_COMBINED_GUIDE_PDF_HREF}
+              download={MEASUREMENT_COMBINED_GUIDE_PDF_DOWNLOAD_FILENAME}
+              data-measurement-combined-guide-download="true"
+              className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-heritage-green/30 bg-white px-3.5 py-2 text-xs font-extrabold uppercase tracking-wider text-heritage-green shadow-sm transition hover:border-heritage-gold hover:bg-heritage-cream focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-heritage-gold focus-visible:ring-offset-2"
+            >
+              <Download size={14} aria-hidden="true" />
+              <span>Download PDF (38p)</span>
+            </a>
+          </div>
+        </div>
       </header>
 
       {wearerAssignmentPanel}
@@ -1814,7 +1858,7 @@ export const DormantFutureMeasurementStep = ({
                 <button
                   type="button"
                   data-measurement-guide-open="true"
-                  onClick={() => setGuideModalOpen(true)}
+                  onClick={() => openGuideModal("close_to_body")}
                   className="inline-flex min-h-11 w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-heritage-green px-4 py-2.5 text-xs font-extrabold uppercase tracking-wider text-white shadow-sm transition hover:bg-heritage-forest focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-heritage-gold focus-visible:ring-offset-2"
                 >
                   <BookOpen size={15} aria-hidden="true" />
@@ -1930,19 +1974,24 @@ export const DormantFutureMeasurementStep = ({
         </fieldset>
       </section>
 
-      <div className="grid gap-4 md:grid-cols-3" data-measurement-option-grid="true">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2" data-measurement-option-grid="true">
       <section
-        className="rounded-2xl border border-heritage-gold/20 bg-white p-4 shadow-sm sm:p-5"
+        className="flex flex-col justify-between gap-4 rounded-2xl border border-heritage-gold/20 bg-white p-4 shadow-sm sm:p-5"
         data-measurement-option-section="sample_cloth"
       >
-        <fieldset data-measurement-sample-selector="true">
-          <legend className="block w-full font-serif text-lg font-bold leading-snug text-heritage-green">
-            Option 2: Sample Cloth Measurements
-          </legend>
-          <p className="mt-2 font-sans text-sm leading-relaxed font-medium text-heritage-ink/80">
-            {MEASUREMENT_SAMPLE_CLOTH_DESCRIPTION}
-          </p>
-          <div className="mt-4">
+        <fieldset
+          data-measurement-sample-selector="true"
+          className="flex flex-1 flex-col justify-between gap-4"
+        >
+          <div>
+            <legend className="block w-full font-serif text-lg font-bold leading-snug text-heritage-green">
+              Option 2: Sample Cloth Measurements
+            </legend>
+            <p className="mt-2 font-sans text-sm leading-relaxed font-medium text-heritage-ink/80">
+              {MEASUREMENT_SAMPLE_CLOTH_DESCRIPTION}
+            </p>
+          </div>
+          <div>
             <label
               data-measurement-sample-option={MEASUREMENT_SAMPLE_CLOTH_METHOD}
               data-measurement-sample-selected={sampleSelected ? "true" : "false"}
@@ -1990,33 +2039,78 @@ export const DormantFutureMeasurementStep = ({
             </label>
           </div>
         </fieldset>
+        <section
+          aria-label="Sample cloth measurement guide and PDF download"
+          data-measurement-sample-guide-banner="true"
+          className="rounded-2xl border border-heritage-gold/40 bg-heritage-cream/70 p-3.5 shadow-sm"
+        >
+          <div className="flex min-w-0 flex-col gap-3">
+            <div className="min-w-0">
+              <p className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.16em] text-heritage-bronze">
+                <BookOpen size={14} aria-hidden="true" className="shrink-0 text-heritage-green" />
+                <span>Sample Cloth Guide · 25 Pages</span>
+              </p>
+              <h4 className="mt-0.5 font-serif text-base font-extrabold text-heritage-green">
+                Need help measuring a flat-laid sample garment?
+              </h4>
+              <p className="mt-1 text-xs font-bold leading-relaxed text-heritage-ink">
+                Flat-lay photo diagrams and 2× width rules, or download the PDF.
+              </p>
+            </div>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <button
+                type="button"
+                data-measurement-sample-guide-open="true"
+                onClick={() => openGuideModal("sample_cloth")}
+                className="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-heritage-green px-3 py-2 text-xs font-extrabold uppercase tracking-wider text-white shadow-sm transition hover:bg-heritage-forest focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-heritage-gold focus-visible:ring-offset-2"
+              >
+                <BookOpen size={14} aria-hidden="true" />
+                <span>View Guide</span>
+              </button>
+              <a
+                href={MEASUREMENT_SAMPLE_CLOTH_GUIDE_PDF_HREF}
+                download={MEASUREMENT_SAMPLE_CLOTH_GUIDE_PDF_DOWNLOAD_FILENAME}
+                data-measurement-sample-guide-download="true"
+                className="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-heritage-green/30 bg-white px-3 py-2 text-xs font-extrabold uppercase tracking-wider text-heritage-green shadow-sm transition hover:border-heritage-gold hover:bg-heritage-cream focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-heritage-gold focus-visible:ring-offset-2"
+              >
+                <Download size={14} aria-hidden="true" />
+                <span>Download PDF</span>
+              </a>
+            </div>
+          </div>
+        </section>
       </section>
 
       <section
-        className="rounded-2xl border border-heritage-gold/20 bg-white p-4 shadow-sm sm:p-5"
+        className="flex flex-col justify-between gap-4 rounded-2xl border border-heritage-gold/20 bg-white p-4 shadow-sm sm:p-5"
         data-measurement-option-section="alternate_contact"
         aria-label="Option 3: Onsite Physical Measurements"
       >
-        <fieldset data-measurement-onsite-selector="true">
-          <legend
-            data-measurement-option-heading="onsite"
-            className="block w-full font-serif text-lg font-bold leading-snug text-heritage-green"
-          >
-            Option 3: Onsite Physical Measurements
-          </legend>
-          <p
-            data-measurement-onsite-instruction="true"
-            className="mt-2 font-sans text-sm leading-relaxed font-medium text-heritage-ink/80"
-          >
-            {MEASUREMENT_ONSITE_BOOKING_INSTRUCTION}
-          </p>
-          <p
-            data-measurement-onsite-booking-window="true"
-            className="mt-1 font-sans text-sm leading-relaxed font-medium text-heritage-ink/80"
-          >
-            {MEASUREMENT_ONSITE_BOOKING_REASON}
-          </p>
-          <div className="mt-4">
+        <fieldset
+          data-measurement-onsite-selector="true"
+          className="flex flex-1 flex-col justify-between gap-4"
+        >
+          <div>
+            <legend
+              data-measurement-option-heading="onsite"
+              className="block w-full font-serif text-lg font-bold leading-snug text-heritage-green"
+            >
+              Option 3: Onsite Physical Measurements
+            </legend>
+            <p
+              data-measurement-onsite-instruction="true"
+              className="mt-2 font-sans text-sm leading-relaxed font-medium text-heritage-ink/80"
+            >
+              {MEASUREMENT_ONSITE_BOOKING_INSTRUCTION}
+            </p>
+            <p
+              data-measurement-onsite-booking-window="true"
+              className="mt-1 font-sans text-sm leading-relaxed font-medium text-heritage-ink/80"
+            >
+              {MEASUREMENT_ONSITE_BOOKING_REASON}
+            </p>
+          </div>
+          <div>
             <label
               data-measurement-onsite-option={MEASUREMENT_ONSITE_PHYSICAL_METHOD}
               data-measurement-onsite-selected={onsiteSelected ? "true" : "false"}
@@ -2060,15 +2154,17 @@ export const DormantFutureMeasurementStep = ({
             </label>
           </div>
         </fieldset>
-        <a
-          href={FUTURE_PICKUP_ATELIER_WHATSAPP_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          data-measurement-onsite-whatsapp="true"
-          className="mt-3 inline-flex min-h-11 w-full max-w-full items-center justify-center break-words rounded-xl bg-heritage-green px-4 py-2.5 text-center text-sm font-bold leading-snug text-white transition hover:bg-heritage-forest focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-heritage-gold focus-visible:ring-offset-2"
-        >
-          {MEASUREMENT_ONSITE_WHATSAPP_BUTTON_LABEL}
-        </a>
+        <div>
+          <a
+            href={FUTURE_PICKUP_ATELIER_WHATSAPP_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-measurement-onsite-whatsapp="true"
+            className="inline-flex min-h-11 w-full max-w-full items-center justify-center break-words rounded-xl bg-heritage-green px-4 py-2.5 text-center text-sm font-bold leading-snug text-white transition hover:bg-heritage-forest focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-heritage-gold focus-visible:ring-offset-2"
+          >
+            {MEASUREMENT_ONSITE_WHATSAPP_BUTTON_LABEL}
+          </a>
+        </div>
         {onsiteSelected && (
           <div
             data-measurement-onsite-info="true"
@@ -2112,7 +2208,7 @@ export const DormantFutureMeasurementStep = ({
       </section>
 
       <section
-        className="rounded-2xl border border-heritage-gold/20 bg-white p-4 shadow-sm sm:p-5"
+        className="flex flex-col gap-3 rounded-2xl border border-heritage-gold/20 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-5 md:col-span-2"
         data-measurement-option-section="ai_measurements"
         aria-label="Option 4: AI Photo Measurements"
       >
@@ -2125,7 +2221,7 @@ export const DormantFutureMeasurementStep = ({
         <div
           data-measurement-ai-coming-soon="true"
           aria-disabled="true"
-          className="mt-4 min-w-0 cursor-not-allowed select-none rounded-xl border border-dashed border-heritage-green/15 bg-heritage-green/5 p-3 font-sans opacity-70"
+          className="min-w-0 cursor-not-allowed select-none rounded-xl border border-dashed border-heritage-green/15 bg-heritage-green/5 px-4 py-2.5 font-sans opacity-70 sm:shrink-0"
         >
           <p className="break-words text-sm font-semibold leading-relaxed text-heritage-green/80">
             Coming soon
@@ -2891,6 +2987,7 @@ export const DormantFutureMeasurementStep = ({
 
       <MeasurementGuideModal
         open={guideModalOpen}
+        initialGuide={guideModalKind}
         onClose={() => setGuideModalOpen(false)}
       />
     </section>
