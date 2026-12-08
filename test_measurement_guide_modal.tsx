@@ -8,10 +8,16 @@ import {
 } from "./src/components/designStudioBlockingOverlay";
 import { DormantFutureMeasurementStep } from "./src/components/DormantFutureMeasurementStep";
 import {
+  MEASUREMENT_COMBINED_GUIDE_PDF_DOWNLOAD_FILENAME,
+  MEASUREMENT_COMBINED_GUIDE_PDF_HREF,
+  MEASUREMENT_COMBINED_GUIDE_PDF_IFRAME_SRC,
   MEASUREMENT_GUIDE_CHECKLIST_SECTIONS,
   MEASUREMENT_GUIDE_PDF_DOWNLOAD_FILENAME,
   MEASUREMENT_GUIDE_PDF_HREF,
   MEASUREMENT_GUIDE_PDF_IFRAME_SRC,
+  MEASUREMENT_SAMPLE_CLOTH_GUIDE_PDF_DOWNLOAD_FILENAME,
+  MEASUREMENT_SAMPLE_CLOTH_GUIDE_PDF_HREF,
+  MEASUREMENT_SAMPLE_CLOTH_GUIDE_PDF_IFRAME_SRC,
   MeasurementGuideModal,
 } from "./src/components/MeasurementGuideModal";
 import { WearerAssignmentPanel } from "./src/components/WearerAssignmentPanel";
@@ -59,16 +65,21 @@ const collectText = (
   return list.map((child) => collectText(child as never)).join(" ");
 };
 
-// 1. Verify the 25-page PDF exists in public/guides and is a real non-empty PDF.
-const pdfPath = "public/guides/odogwu-heritage-measurement-guide.pdf";
-const pdfStat = statSync(pdfPath);
-assert.ok(pdfStat.isFile(), "measurement guide PDF exists as a file");
-assert.ok(
-  pdfStat.size > 100_000,
-  `measurement guide PDF should be non-empty (got ${pdfStat.size} bytes)`,
-);
-const pdfPrefix = readFileSync(pdfPath).subarray(0, 5).toString("ascii");
-assert.equal(pdfPrefix, "%PDF-", "measurement guide asset starts with %PDF-");
+// 1. Verify all 3 measurement guide PDFs exist in public/guides and are real non-empty PDFs.
+for (const pdfPath of [
+  "public/guides/odogwu-heritage-measurement-guide.pdf",
+  "public/guides/odogwu-heritage-sample-cloth-measurement-guide.pdf",
+  "public/guides/odogwu-heritage-combined-measurement-guide.pdf",
+]) {
+  const pdfStat = statSync(pdfPath);
+  assert.ok(pdfStat.isFile(), `${pdfPath} exists as a file`);
+  assert.ok(
+    pdfStat.size > 100_000,
+    `${pdfPath} should be non-empty (got ${pdfStat.size} bytes)`,
+  );
+  const pdfPrefix = readFileSync(pdfPath).subarray(0, 5).toString("ascii");
+  assert.equal(pdfPrefix, "%PDF-", `${pdfPath} starts with %PDF-`);
+}
 
 // 1b. Verify vercel.json permits same-origin iframe embedding for /guides/(.*) while keeping global DENY.
 const vercelConfig = JSON.parse(readFileSync("vercel.json", "utf8")) as {
@@ -294,7 +305,7 @@ const pdfTab = modal.findByProps({
 assert.equal(checklistsTab.props["aria-selected"], true);
 assert.equal(pdfTab.props["aria-selected"], false);
 assert.ok(collectText(checklistsTab).includes("Quick Reference & Checklists"));
-assert.ok(collectText(pdfTab).includes("Illustrated PDF Guide (25 Pages)"));
+assert.ok(collectText(pdfTab).includes("Illustrated PDF Guide (26 Pages)"));
 
 const tab1Panel = modal.findByProps({
   "data-measurement-guide-panel": "checklists",
@@ -369,13 +380,83 @@ assert.equal(
 const iframe = modal.findByType("iframe");
 assert.equal(
   MEASUREMENT_GUIDE_PDF_IFRAME_SRC,
-  `${MEASUREMENT_GUIDE_PDF_HREF}?v=2`,
+  `${MEASUREMENT_GUIDE_PDF_HREF}?v=3`,
 );
 assert.equal(iframe.props.src, MEASUREMENT_GUIDE_PDF_IFRAME_SRC);
 assert.equal(
   iframe.props.title,
   "Odogwu Heritage Illustrated Measurement Guide",
 );
+
+// 5b. Switch between the 3 guide modes inside the modal and verify PDFs, page counts, and rules.
+const sampleClothModeBtn = modal.findByProps({
+  "data-measurement-guide-mode": "sample_cloth",
+});
+act(() => {
+  sampleClothModeBtn.props.onClick();
+});
+assert.equal(
+  modal.findByProps({ "data-measurement-guide-mode": "sample_cloth" }).props["aria-pressed"],
+  true,
+);
+assert.ok(
+  collectText(modal.findByProps({ "data-measurement-guide-tab": "pdf" })).includes(
+    "Illustrated PDF Guide (25 Pages)",
+  ),
+);
+assert.equal(modal.findByType("iframe").props.src, MEASUREMENT_SAMPLE_CLOTH_GUIDE_PDF_IFRAME_SRC);
+assert.equal(
+  modalHeader.findByProps({ "data-measurement-guide-modal-download": "true" }).props.href,
+  MEASUREMENT_SAMPLE_CLOTH_GUIDE_PDF_HREF,
+);
+assert.equal(
+  modalHeader.findByProps({ "data-measurement-guide-modal-download": "true" }).props.download,
+  MEASUREMENT_SAMPLE_CLOTH_GUIDE_PDF_DOWNLOAD_FILENAME,
+);
+act(() => {
+  modal.findByProps({ "data-measurement-guide-tab": "checklists" }).props.onClick();
+});
+const sampleClothPanelText = collectText(
+  modal.findByProps({ "data-measurement-guide-sample-cloth": "true" }),
+);
+assert.ok(sampleClothPanelText.includes("2 × Measured Length"));
+assert.ok(sampleClothPanelText.includes("add all 4 measured neckline lengths"));
+assert.doesNotMatch(collectText(modal), /\bknicker\b/i);
+
+const combinedModeBtn = modal.findByProps({
+  "data-measurement-guide-mode": "combined",
+});
+act(() => {
+  combinedModeBtn.props.onClick();
+});
+assert.equal(
+  modal.findByProps({ "data-measurement-guide-mode": "combined" }).props["aria-pressed"],
+  true,
+);
+assert.ok(
+  collectText(modal.findByProps({ "data-measurement-guide-tab": "pdf" })).includes(
+    "Illustrated PDF Guide (38 Pages)",
+  ),
+);
+const combinedPanelText = collectText(
+  modal.findByProps({ "data-measurement-guide-combined": "true" }),
+);
+assert.ok(combinedPanelText.includes("Section 1 (Pages 1–13)"));
+assert.ok(combinedPanelText.includes("Section 2 (Pages 14–25)"));
+assert.ok(combinedPanelText.includes("Section 3 (Pages 26–38)"));
+act(() => {
+  modal.findByProps({ "data-measurement-guide-tab": "pdf" }).props.onClick();
+});
+assert.equal(modal.findByType("iframe").props.src, MEASUREMENT_COMBINED_GUIDE_PDF_IFRAME_SRC);
+assert.equal(
+  modalHeader.findByProps({ "data-measurement-guide-modal-download": "true" }).props.href,
+  MEASUREMENT_COMBINED_GUIDE_PDF_HREF,
+);
+assert.equal(
+  modalHeader.findByProps({ "data-measurement-guide-modal-download": "true" }).props.download,
+  MEASUREMENT_COMBINED_GUIDE_PDF_DOWNLOAD_FILENAME,
+);
+assert.doesNotMatch(collectText(modal), /\bknicker\b/i);
 
 // 6. Verify Close button, Escape key, and backdrop click all close the modal cleanly.
 act(() => {
@@ -681,7 +762,59 @@ assert.ok(
   "'Who are these measurements for?' appears above 'These clothes are for you.' in multi-person view",
 );
 
-// Verify Option 2 (sample_cloth) hides the guide banner
+// Verify Option 2 (sample_cloth) hides the Option 1 guide banner while exposing the Sample Cloth & Combined guides.
 assert.equal(guideBannerInSampleCloth.length, 0, "Measurement guide banner is hidden when Sample Cloth is selected");
+
+const sampleGuideBanner = sampleClothRenderer.root.findByProps({
+  "data-measurement-sample-guide-banner": "true",
+});
+assert.ok(collectText(sampleGuideBanner).includes("Sample Cloth Guide"));
+const sampleGuideDownload = sampleClothRenderer.root.findByProps({
+  "data-measurement-sample-guide-download": "true",
+});
+assert.equal(sampleGuideDownload.props.href, MEASUREMENT_SAMPLE_CLOTH_GUIDE_PDF_HREF);
+assert.equal(sampleGuideDownload.props.download, MEASUREMENT_SAMPLE_CLOTH_GUIDE_PDF_DOWNLOAD_FILENAME);
+
+act(() => {
+  sampleClothRenderer.root
+    .findByProps({ "data-measurement-sample-guide-open": "true" })
+    .props.onClick();
+});
+const sampleOpenedModal = sampleClothRenderer.root.findByProps({
+  "data-testid": "measurement-guide-modal",
+});
+assert.equal(
+  sampleOpenedModal.findByProps({ "data-measurement-guide-mode": "sample_cloth" }).props["aria-pressed"],
+  true,
+);
+act(() => {
+  sampleOpenedModal.findByProps({ "data-measurement-guide-modal-close": "true" }).props.onClick();
+});
+
+const combinedBanner = sampleClothRenderer.root.findByProps({
+  "data-measurement-combined-guide-banner": "true",
+});
+assert.ok(collectText(combinedBanner).includes("All-in-One Reference (38 Pages)"));
+const combinedDownload = sampleClothRenderer.root.findByProps({
+  "data-measurement-combined-guide-download": "true",
+});
+assert.equal(combinedDownload.props.href, MEASUREMENT_COMBINED_GUIDE_PDF_HREF);
+assert.equal(combinedDownload.props.download, MEASUREMENT_COMBINED_GUIDE_PDF_DOWNLOAD_FILENAME);
+
+act(() => {
+  sampleClothRenderer.root
+    .findByProps({ "data-measurement-combined-guide-open": "true" })
+    .props.onClick();
+});
+const combinedOpenedModal = sampleClothRenderer.root.findByProps({
+  "data-testid": "measurement-guide-modal",
+});
+assert.equal(
+  combinedOpenedModal.findByProps({ "data-measurement-guide-mode": "combined" }).props["aria-pressed"],
+  true,
+);
+act(() => {
+  combinedOpenedModal.findByProps({ "data-measurement-guide-modal-close": "true" }).props.onClick();
+});
 
 console.log("Measurement guide modal and download checks passed.");
