@@ -39,6 +39,7 @@ import {
   AlertTriangle,
   Trash2,
   UserRound,
+  Check,
 } from "lucide-react";
 import type { AiTryOnVerifiedPrivateResultReference } from "../types";
 import type { CanonicalPhysicalGarmentType } from "../types";
@@ -501,6 +502,10 @@ const tryOnChoiceChipClass = (selected: boolean) =>
       ? "border-heritage-green bg-heritage-green text-white"
       : "border-heritage-green/25 bg-white text-heritage-green hover:border-heritage-green/50"
   }`;
+
+/** Phones: "One garment" / "Combined outfit" as an equal two-part toggle. */
+const OUTFIT_TOGGLE_MOBILE_CLASS =
+  "max-sm:w-full max-sm:justify-center max-sm:border-0 max-sm:px-2 max-sm:text-center max-sm:leading-tight";
 
 const defaultThumbnail = (file: File) =>
   typeof URL !== "undefined" && typeof URL.createObjectURL === "function"
@@ -2272,8 +2277,8 @@ export const AiTryOnPhotoPanel = ({
       )}
 
       {showOutfitSwitcher && target && <fieldset className="space-y-3 rounded-xl border border-heritage-gold/30 p-4" data-ai-try-on-outfit-controls>
-        <legend className="px-1 font-serif text-lg font-bold text-heritage-green">What would you like to preview?</legend>
-        <div className="flex flex-wrap gap-2">
+        <legend className="px-1 font-serif text-lg font-bold text-heritage-green max-sm:float-left max-sm:w-full max-sm:px-0">What would you like to preview?</legend>
+        <div className="flex flex-wrap gap-2 max-sm:clear-both max-sm:grid max-sm:grid-cols-2 max-sm:gap-1 max-sm:rounded-full max-sm:border max-sm:border-heritage-green/25 max-sm:bg-white max-sm:p-1" data-ai-try-on-outfit-toggle>
           <button
             type="button"
             aria-pressed={!outfitMode}
@@ -2295,7 +2300,7 @@ export const AiTryOnPhotoPanel = ({
                 );
               }
             }}
-            className={tryOnChoiceChipClass(!outfitMode)}
+            className={`${tryOnChoiceChipClass(!outfitMode)} ${OUTFIT_TOGGLE_MOBILE_CLASS}`}
             data-ai-try-on-single-mode
           >
             One garment
@@ -2315,7 +2320,7 @@ export const AiTryOnPhotoPanel = ({
                   );
                 }
               }}
-              className={tryOnChoiceChipClass(outfitMode)}
+              className={`${tryOnChoiceChipClass(outfitMode)} ${OUTFIT_TOGGLE_MOBILE_CLASS}`}
               data-ai-try-on-outfit-mode
             >
               Combined outfit · 1 try
@@ -2326,7 +2331,7 @@ export const AiTryOnPhotoPanel = ({
               disabled
               aria-pressed={false}
               aria-describedby={outfitEligibilityId}
-              className={`${tryOnChoiceChipClass(false)} cursor-not-allowed opacity-60`}
+              className={`${tryOnChoiceChipClass(false)} ${OUTFIT_TOGGLE_MOBILE_CLASS} cursor-not-allowed opacity-60`}
               data-ai-try-on-outfit-mode
             >
               Combined outfit
@@ -2435,7 +2440,7 @@ export const AiTryOnPhotoPanel = ({
           <legend className="font-serif text-lg font-bold text-heritage-green">
             Which garment?
           </legend>
-          <p className="mt-1 text-sm leading-relaxed text-heritage-ink/70">
+          <p data-hand-guide-avoid className="mt-1 text-sm leading-relaxed text-heritage-ink/70">
             This preview uses one garment and its fabric. Each preview uses one try from this order’s {triesPerOrder} tries, shared across all garments and wearers.
           </p>
           <div className="mt-3 flex flex-wrap gap-2" role="radiogroup" aria-label="Which garment?">
@@ -2675,25 +2680,24 @@ export const AiTryOnPhotoPanel = ({
             <fieldset
               ref={modelPickerRef}
               tabIndex={-1}
-              className="min-w-0 scroll-mt-28 rounded-xl border border-heritage-green/15 bg-white p-4 outline-none sm:scroll-mt-24"
+              aria-label={AI_TRY_ON_MODEL_COPY.heading}
+              className="min-w-0 scroll-mt-28 rounded-xl border border-heritage-green/15 bg-white px-4 pb-4 pt-3 outline-none sm:scroll-mt-24"
               data-ai-try-on-model-picker
               data-ai-try-on-model-length={studioLength}
             >
-              <legend className="px-1 font-serif text-lg font-bold text-heritage-green">
-                {AI_TRY_ON_MODEL_COPY.heading}
-              </legend>
-              <p className="text-sm leading-relaxed text-heritage-ink/70">{AI_TRY_ON_MODEL_COPY.intro}</p>
+              {/* The "Choose a model" option card above already names this
+                  panel, so the panel starts with its filters (no repeat). */}
               {autoSwitchNoticeByWearer[target.wearerId] && (
                 <p
                   role="status"
-                  className="mt-2 rounded-lg bg-heritage-gold/10 px-3 py-2 text-xs text-heritage-ink/80"
+                  className="mt-2 first:mt-0 rounded-lg bg-heritage-gold/10 px-3 py-2 text-xs text-heritage-ink/80"
                   data-ai-try-on-model-auto-switched
                 >
                   {autoSwitchNoticeByWearer[target.wearerId].message}
                 </p>
               )}
               {allowedModelGroups.length === 2 ? (
-                <div className="mt-3 flex flex-wrap gap-2" role="radiogroup" aria-label={`${AI_TRY_ON_MODEL_COPY.heading}: filter`}>
+                <div className="mt-3 first:mt-0 flex flex-wrap gap-2" role="radiogroup" aria-label={`${AI_TRY_ON_MODEL_COPY.heading}: filter`}>
                   {(["all", "men", "women"] as const).map((group) => (
                     <button
                       key={group}
@@ -2716,12 +2720,13 @@ export const AiTryOnPhotoPanel = ({
               {allowedModelGroups
                 .filter((group) => effectiveModelFilter === "all" || effectiveModelFilter === group)
                 .map((group) => (
-                  <div key={group} className="mt-4" data-ai-try-on-model-group={group}>
+                  <div key={group} className="mt-4 first:mt-0" data-ai-try-on-model-group={group}>
                     <h4 className="text-xs font-bold uppercase tracking-[0.14em] text-heritage-gold">
                       {AI_TRY_ON_MODEL_GROUP_LABELS[group]}
                     </h4>
                     <div
-                      className="mt-2 flex gap-3 overflow-x-auto pb-2"
+                      className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] sm:gap-3"
+                      data-ai-try-on-model-grid
                       role="radiogroup"
                       aria-label={`${AI_TRY_ON_MODEL_COPY.heading}: ${AI_TRY_ON_MODEL_GROUP_LABELS[group]}`}
                     >
@@ -2736,7 +2741,7 @@ export const AiTryOnPhotoPanel = ({
                             disabled={generating}
                             onClick={() => chooseModel(entry.id)}
                             data-ai-try-on-model={entry.id}
-                            className={`relative flex w-24 shrink-0 flex-col items-center gap-1 rounded-xl border-2 p-1 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-heritage-gold disabled:cursor-not-allowed disabled:opacity-60 ${
+                            className={`relative flex w-full min-w-0 flex-col items-center gap-1 rounded-xl border-2 p-1 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-heritage-gold disabled:cursor-not-allowed disabled:opacity-60 ${
                               selected ? "border-heritage-green bg-heritage-cream/50" : "border-transparent hover:border-heritage-green/30"
                             }`}
                           >
@@ -2746,8 +2751,17 @@ export const AiTryOnPhotoPanel = ({
                               loading="lazy"
                               width={88}
                               height={120}
-                              className="h-[7.5rem] w-[5.5rem] rounded-lg bg-heritage-cream/40 object-cover"
+                              className="aspect-[3/4] h-auto w-full rounded-lg bg-heritage-cream/40 object-cover"
                             />
+                            {selected && (
+                              <span
+                                aria-hidden="true"
+                                data-ai-try-on-model-selected-badge
+                                className="absolute right-1.5 top-1.5 inline-flex size-5 items-center justify-center rounded-full bg-heritage-green text-white shadow-sm"
+                              >
+                                <Check size={12} strokeWidth={3} />
+                              </span>
+                            )}
                             <span className="text-[11px] leading-tight text-heritage-ink/80">{entry.label}</span>
                             {selected && <span className="sr-only">(selected)</span>}
                           </button>
@@ -2761,7 +2775,7 @@ export const AiTryOnPhotoPanel = ({
                 onClick={closeModelPicker}
                 disabled={generating}
                 data-ai-try-on-model-close
-                className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-heritage-green underline underline-offset-2 hover:text-heritage-gold disabled:cursor-not-allowed disabled:opacity-60"
+                className="mt-4 inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-heritage-green/30 bg-white px-4 text-sm font-semibold text-heritage-green transition hover:bg-heritage-green/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-heritage-gold disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
               >
                 {AI_TRY_ON_MODEL_COPY.usePhotoInstead}
               </button>

@@ -1,6 +1,7 @@
 import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
+  Info,
   RefreshCw,
   ShieldCheck,
   SkipForward,
@@ -127,6 +128,7 @@ export const DormantFutureAiTryOnStep = ({
   forceShowDisclaimerModal = false,
 }: DormantFutureAiTryOnStepProps) => {
   const [disclaimerModalOpen, setDisclaimerModalOpen] = useState(Boolean(forceShowDisclaimerModal));
+  const [disclaimerExpanded, setDisclaimerExpanded] = useState(false);
   const lastFocusedElement = useRef<HTMLElement | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const ctaRef = useRef<HTMLButtonElement | null>(null);
@@ -136,6 +138,9 @@ export const DormantFutureAiTryOnStep = ({
     if (forceShowDisclaimerModal) return;
     if (typeof window === "undefined") return;
     if (!isLive) return;
+    // Phones (<640px) keep only the inline card below; the full-screen popup
+    // is desktop only. Closing the popup never gated anything.
+    if (typeof window.matchMedia === "function" && window.matchMedia("(max-width: 639px)").matches) return;
     try {
       if (window.sessionStorage.getItem(AI_TRY_ON_ACCURACY_DISCLAIMER_SESSION_KEY) !== "1") {
         setDisclaimerModalOpen(true);
@@ -306,14 +311,31 @@ export const DormantFutureAiTryOnStep = ({
       {(isLive || availability === "available") && (
         <div
           data-ai-try-on-accuracy-disclaimer="true"
-          className="rounded-xl border border-heritage-gold/20 bg-heritage-cream/20 p-4"
+          className="rounded-xl border border-heritage-gold/20 bg-heritage-cream/20 p-4 max-sm:flex max-sm:items-start max-sm:gap-2.5 max-sm:border-l-4 max-sm:border-l-heritage-gold max-sm:px-3 max-sm:py-3"
         >
-          <h3 className="font-serif text-base font-bold text-heritage-green">
-            {AI_TRY_ON_ACCURACY_DISCLAIMER_TITLE}
-          </h3>
-          <p className="mt-1 text-sm leading-relaxed text-heritage-ink/70">
-            {AI_TRY_ON_ACCURACY_DISCLAIMER_BODY}
-          </p>
+          <Info aria-hidden="true" size={18} className="mt-0.5 shrink-0 text-heritage-gold sm:hidden" />
+          <div className="min-w-0">
+            <h3 className="font-serif text-base font-bold text-heritage-green">
+              {AI_TRY_ON_ACCURACY_DISCLAIMER_TITLE}
+            </h3>
+            <p
+              id="ai-try-on-accuracy-disclaimer-body"
+              data-ai-try-on-accuracy-disclaimer-body={disclaimerExpanded ? "expanded" : "clamped"}
+              className={`mt-1 text-sm leading-relaxed text-heritage-ink/70 ${disclaimerExpanded ? "" : "max-sm:line-clamp-2"}`}
+            >
+              {AI_TRY_ON_ACCURACY_DISCLAIMER_BODY}
+            </p>
+            <button
+              type="button"
+              data-ai-try-on-accuracy-disclaimer-toggle
+              aria-expanded={disclaimerExpanded}
+              aria-controls="ai-try-on-accuracy-disclaimer-body"
+              onClick={() => setDisclaimerExpanded((current) => !current)}
+              className="mt-1 inline-flex min-h-9 items-center text-xs font-bold text-heritage-green underline underline-offset-2 hover:text-heritage-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-heritage-gold sm:hidden"
+            >
+              {disclaimerExpanded ? "Show less" : "Read more"}
+            </button>
+          </div>
         </div>
       )}
 
