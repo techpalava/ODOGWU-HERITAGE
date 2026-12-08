@@ -967,9 +967,30 @@ for (const subGroupId of ["standard_shirt", "long_shirt", "standard_dress", "lon
     `Sub-group family card ${subGroupId} must render with gold border container`,
   );
 }
-assert.ok(
-  allGarmentsMarkup.includes("flex h-full flex-col gap-2.5 rounded-2xl border border-heritage-gold/40"),
-  "Sub-group family containers must stretch (flex h-full flex-col) and expand their card grid (flex-1) so buttons align horizontally across side-by-side families",
+
+// 3b. Verify uniform card grid: no lg:grid-cols-2 side-by-side subgroup squeeze
+assert.equal(
+  allGarmentsMarkup.includes("lg:grid-cols-2"),
+  false,
+  "Step 1 must NOT render side-by-side subgroup wrapper with lg:grid-cols-2",
+);
+
+// 3c. Verify 8 uniform card grids (4 subgroups + 2 flat groups + 2 suit subgroups) all use data-step1-card-grid="uniform" with grid-cols-1 sm:grid-cols-2 xl:grid-cols-3
+const uniformGridCount = (allGarmentsMarkup.match(/data-step1-card-grid="uniform"/g) || []).length;
+assert.equal(
+  uniformGridCount,
+  8,
+  `Expected 8 uniform card grids (standard_shirt, long_shirt, standard_dress, long_dress, male_suit, female_suit, skirts, trousers_and_shorts), found ${uniformGridCount}`,
+);
+
+// 3d. Verify each uniform grid uses the correct responsive columns
+const uniformGridClassCount = (
+  allGarmentsMarkup.match(/grid min-w-0 grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2\.5/g) || []
+).length;
+assert.equal(
+  uniformGridClassCount,
+  8,
+  `Expected 8 uniform card grids with grid-cols-1 sm:grid-cols-2 xl:grid-cols-3, found ${uniformGridClassCount}`,
 );
 
 // 4. Selecting a preset shows live selection count pill (test with one selection)
