@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { act, create } from "react-test-renderer";
@@ -286,6 +287,27 @@ for (const id of ["measurements", "delivery-contact"]) {
     confirmedMarkup.includes("data-payment-review-sticky-bar"),
     false,
   );
+}
+
+// Task 15 (phones only, presentation only): pencil Edit links, trash icon
+// header, single-line construction total hidden, lock inline with the title,
+// Pay full width with Add to cart + Save Order side by side.
+{
+  assert.ok(markup.includes('data-payment-review-edit-link="true"'), "fabric / Custom Details use the small Edit link");
+  assert.ok(markup.includes("Construction total"), "construction total stays in the DOM (desktop unchanged)");
+  if (markup.includes("data-future-order-v2-pay=")) {
+    assert.ok(markup.includes("data-future-order-v2-pay-actions"), "Pay actions use the phone grid");
+  }
+  const source = readFileSync("src/components/DormantFuturePaymentReviewStep.tsx", "utf8");
+  assert.ok(source.includes('<span className="max-sm:sr-only">Remove</span>'), "Remove becomes an icon-only trash on phones");
+  assert.match(source, /onRequest\?\.\(target, event\.currentTarget\)/, "trash still opens the removal confirm step");
+  assert.match(
+    source,
+    /garment\.construction\.length === 1 &&\s+garment\.constructionTotalCents !== null &&\s+garment\.constructionTotalCents === garment\.construction\[0\]\.priceCents/,
+    "construction total hides only when it repeats the single line",
+  );
+  assert.ok(source.includes('className="shrink-0 text-heritage-gold sm:hidden" size={18}'), "lock icon inline with the payment title on phones");
+  assert.ok(source.includes("max-sm:col-span-2 max-sm:min-h-[52px]"), "Pay spans the full width on phones");
 }
 
 console.log(
