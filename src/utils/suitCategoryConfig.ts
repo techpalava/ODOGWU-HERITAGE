@@ -1,7 +1,24 @@
 import type { FabricGarmentType, Step1GarmentCardPresetId } from "../types.js";
 
 /** Suit garment types (canonical physical pieces for Suits category). */
-export const SUIT_GARMENT_TYPES = ["suit_jacket", "waistcoat"] as const;
+export const SUIT_GARMENT_TYPES = [
+  "suit_jacket",
+  "waistcoat",
+  "crop_blazer",
+] as const;
+
+export type FemaleSuitTrouserFitOptionId = "trouser_fit_slim" | "trouser_fit_loose";
+
+export const DEFAULT_FEMALE_SUIT_TROUSER_FIT_OPTION_ID: FemaleSuitTrouserFitOptionId =
+  "trouser_fit_slim";
+
+export const FEMALE_SUIT_TROUSER_FIT_OPTIONS: readonly {
+  readonly optionId: FemaleSuitTrouserFitOptionId;
+  readonly label: string;
+}[] = [
+  { optionId: "trouser_fit_slim", label: "Slim Fit" },
+  { optionId: "trouser_fit_loose", label: "Loose Fit" },
+];
 
 /** Type guard for suit garment types. */
 export const isSuitGarmentType = (

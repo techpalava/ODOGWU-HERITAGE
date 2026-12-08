@@ -40,6 +40,7 @@ const scrambled = [
   { garmentKey: "base:long_skirt", garmentType: "long_skirt" as const },
   { garmentKey: "base:suit_jacket", garmentType: "suit_jacket" as const },
   { garmentKey: "base:full_length_gown", garmentType: "full_length_gown" as const },
+  { garmentKey: "base:crop_blazer", garmentType: "crop_blazer" as const },
 ];
 
 const ordered = orderByCustomerSelectableGarmentType(
@@ -62,6 +63,7 @@ assert.deepEqual(
     "base:full_length_gown",
     "base:suit_jacket",
     "base:waistcoat",
+    "base:crop_blazer",
     "other:1",
   ],
 );
@@ -130,6 +132,7 @@ assert.deepEqual(
     "skirt",
     "suit_jacket",
     "waistcoat",
+    "crop_blazer",
   ],
 );
 
@@ -294,6 +297,7 @@ assert.deepEqual(
     "Long Dress",
     "Suit Jacket",
     "Waistcoat",
+    "Crop Blazer",
   ],
 );
 

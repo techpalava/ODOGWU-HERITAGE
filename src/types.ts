@@ -51,6 +51,7 @@ export type CustomDetailGarmentGroup =
   | "skirt"
   | "suit_jacket"
   | "waistcoat"
+  | "crop_blazer"
   | "personalized";
 
 export type CustomDetailSelectionGroup =
@@ -65,6 +66,7 @@ export type CustomDetailSelectionGroup =
   | "bum_shorts_fastening"
   | "bum_shorts_pockets"
   | "trouser_fastening"
+  | "trouser_fit"
   | "trouser_pockets"
   | "skirt_length"
   | "skirt_pockets"
@@ -75,6 +77,7 @@ export type CustomDetailSelectionGroup =
   | "suit_jacket_lining"
   | "waistcoat_construction"
   | "waistcoat_pockets"
+  | "crop_blazer_construction"
   | "shirt_additional"
   | "dress_additional"
   | "neck_additional"
@@ -227,6 +230,7 @@ export type FabricGarmentType =
  | "agbada"
  | "suit_jacket"
  | "waistcoat"
+ | "crop_blazer"
   | "other";
 
 export type CanonicalPhysicalGarmentType = Exclude<
@@ -298,7 +302,8 @@ export type Step1GarmentCardPresetId =
   | "bum_shorts"
   | "male_suit_jacket"
   | "male_waistcoat"
-  | "female_suit_jacket";
+  | "female_suit_jacket"
+  | "female_crop_blazer";
 
 export interface GarmentTypeStepSelection {
   garmentTypes: CanonicalPhysicalGarmentType[];

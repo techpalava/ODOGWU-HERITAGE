@@ -69,6 +69,12 @@ const DEFAULT_CUSTOM_DETAILS_BY_GARMENT_TYPE: Readonly<
     waistcoat_construction: "waistcoat_single_breasted",
     waistcoat_pockets: "waistcoat_pocket_welt",
   },
+  crop_blazer: {
+    crop_blazer_construction: "crop_blazer_standard",
+    suit_jacket_lapel: "suit_jacket_lapel_notch",
+    suit_jacket_pockets: "suit_jacket_pocket_flap",
+    suit_jacket_lining: "suit_jacket_lining_full",
+  },
 };
 
 /**
@@ -92,6 +98,7 @@ export const FABRIC_GARMENT_CAPACITY_UNITS: Readonly<
   agbada: 2,
   suit_jacket: 2,
   waistcoat: 1,
+  crop_blazer: 1,
   other: 1,
 };
 
@@ -147,6 +154,7 @@ export const STYLE_BASE_GARMENT_TYPES: readonly FabricGarmentType[] = [
   "agbada",
   "suit_jacket",
   "waistcoat",
+  "crop_blazer",
 ];
 
 export const createStyleBaseGarmentSpec = (
@@ -299,6 +307,7 @@ const BASE_CUSTOM_DETAIL_GROUPS: Readonly<
   agbada: ["shirt", "neck", "trousers"],
   suit_jacket: ["suit_jacket"],
   waistcoat: ["waistcoat"],
+  crop_blazer: ["crop_blazer"],
   other: [],
 };
 

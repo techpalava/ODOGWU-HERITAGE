@@ -125,6 +125,7 @@ export const ADAPTABLE_DESIGN_STYLE_GARMENT_TYPES: readonly CanonicalPhysicalGar
     "agbada",
     "suit_jacket",
     "waistcoat",
+    "crop_blazer",
   ];
 
 export const deriveFeaturesMaleAndFemale = (

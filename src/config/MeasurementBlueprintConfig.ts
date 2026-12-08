@@ -26,7 +26,8 @@ export type MeasurementProfileId =
 
 export type ManualOnlyMeasurementProfileId =
   | "SUIT_JACKET_MANUAL"
-  | "WAISTCOAT_MANUAL";
+  | "WAISTCOAT_MANUAL"
+  | "CROP_BLAZER_MANUAL";
 
 export type AnyMeasurementProfileId =
   | MeasurementProfileId
@@ -72,7 +73,8 @@ export type CanonicalMeasurementId =
   | "waist_to_lap_length"
   | "skirt_bottom_circumference"
   | "suit_jacket_length"
-  | "waistcoat_length";
+  | "waistcoat_length"
+  | "crop_blazer_length";
 
 export type MeasurementKind =
   | "circumference"
@@ -220,6 +222,14 @@ export const MANUAL_ONLY_MEASUREMENT_DEFINITIONS: readonly MeasurementDefinition
     "finished_garment_preference",
     "garment",
     "Measure from shoulder down to just below the waist/belt line.",
+  ),
+  definition(
+    "crop_blazer_length",
+    "Crop Blazer Length",
+    "Crop Blazer Length",
+    "finished_garment_preference",
+    "garment",
+    "Measure from base of neck/shoulder down to desired cropped waist hem.",
   ),
 ] as const;
 
@@ -667,9 +677,31 @@ export const WAISTCOAT_MANUAL: ManualOnlyMeasurementProfile = {
   ],
 };
 
+export const CROP_BLAZER_MANUAL: ManualOnlyMeasurementProfile = {
+  id: "CROP_BLAZER_MANUAL",
+  title: "Crop Blazer",
+  sourceTitle: "CROP BLAZER",
+  sourceHeaderRow: 0,
+  garmentType: "crop_blazer",
+  demographics: ["female", "unisex"],
+  constructionOptionIds: [],
+  fields: [
+    manualProfileField("neck_circumference"),
+    manualProfileField("shoulder_length"),
+    manualProfileField("chest_bust_circumference"),
+    manualProfileField("under_bust_circumference"),
+    manualProfileField("waist_circumference"),
+    manualProfileField("armhole_circumference"),
+    manualProfileField("bicep_circumference"),
+    manualProfileField("sleeve_length_short"),
+    manualProfileField("crop_blazer_length"),
+  ],
+};
+
 export const MANUAL_ONLY_MEASUREMENT_PROFILES: readonly ManualOnlyMeasurementProfile[] = [
   SUIT_JACKET_MANUAL,
   WAISTCOAT_MANUAL,
+  CROP_BLAZER_MANUAL,
 ] as const;
 
 export const ALL_MEASUREMENT_PROFILES: readonly MeasurementProfile[] = [

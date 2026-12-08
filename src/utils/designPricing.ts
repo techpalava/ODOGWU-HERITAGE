@@ -250,6 +250,9 @@ export const CONSTRUCTION_SEWING_COST_MAP = {
     singleBreasted: 5.63,
     doubleBreasted: 6.25,
   },
+  crop_blazer: {
+    standard: 9.38,
+  },
 } as const;
 
 export const getConstructionSewingCost = (
@@ -303,6 +306,8 @@ export const getConstructionSewingCost = (
       CONSTRUCTION_SEWING_COST_MAP.waistcoat.singleBreasted,
     waistcoat_double_breasted:
       CONSTRUCTION_SEWING_COST_MAP.waistcoat.doubleBreasted,
+    crop_blazer_standard:
+      CONSTRUCTION_SEWING_COST_MAP.crop_blazer.standard,
   };
 
   return getSelectedCustomDetailOptionIds(details).reduce(

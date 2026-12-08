@@ -51,7 +51,6 @@ import {
 import { FABRIC_APPEND_GARMENT_CHOICES } from "./src/engine/FabricCapacityEngine.js";
 import type {
   FabricCapacityGarmentSpec,
-  FabricGarmentType,
   GarmentTypeStepSelection,
   Step1GarmentCardPresetId,
 } from "./src/types.js";
@@ -72,8 +71,8 @@ const textContent = (node: ReactTestInstance | string | null): string =>
 
 // 1. Preset, Group & Reference Image Integrity (Revised Ankara Male & Female Suit Scope)
 {
-  assert.deepEqual([...SUIT_GARMENT_TYPES], ["suit_jacket", "waistcoat"]);
-  assert.equal(STEP_1_GARMENT_CARD_PRESETS.length, 20);
+  assert.deepEqual([...SUIT_GARMENT_TYPES], ["suit_jacket", "waistcoat", "crop_blazer"]);
+  assert.equal(STEP_1_GARMENT_CARD_PRESETS.length, 21);
   assert.equal(STEP_1_GARMENT_CATEGORY_GROUPS.length, 5);
 
   const suitsGroup = STEP_1_GARMENT_CATEGORY_GROUPS.find((g) => g.groupId === "suits");
@@ -83,6 +82,7 @@ const textContent = (node: ReactTestInstance | string | null): string =>
     "male_suit_jacket",
     "male_waistcoat",
     "female_suit_jacket",
+    "female_crop_blazer",
   ]);
   assert.ok(suitsGroup.subGroups);
   assert.deepEqual(
@@ -95,7 +95,7 @@ const textContent = (node: ReactTestInstance | string | null): string =>
   );
   assert.deepEqual(
     [...suitsGroup.subGroups[1].presetIds],
-    ["female_suit_jacket"],
+    ["female_suit_jacket", "female_crop_blazer"],
   );
 
   // Zero Double-Breasted presets in Step 1
@@ -137,11 +137,12 @@ const textContent = (node: ReactTestInstance | string | null): string =>
   }
   assert.equal(SUIT_STEP1_ALL_QUICK_ADD_SETS.length, 5);
 
-  assert.equal(CUSTOMER_SELECTABLE_GARMENT_TYPES.length, 11);
+  assert.equal(CUSTOMER_SELECTABLE_GARMENT_TYPES.length, 12);
   assert.equal(CUSTOMER_SELECTABLE_GARMENT_TYPES.includes("suit_jacket"), true);
   assert.equal(CUSTOMER_SELECTABLE_GARMENT_TYPES.includes("waistcoat"), true);
+  assert.equal(CUSTOMER_SELECTABLE_GARMENT_TYPES.includes("crop_blazer"), true);
   assert.equal(CUSTOMER_SELECTABLE_GARMENT_TYPES.includes("agbada"), false);
-  assert.equal(STEP_1_SELECTABLE_GARMENT_TYPES.length, 11);
+  assert.equal(STEP_1_SELECTABLE_GARMENT_TYPES.length, 12);
 
   // Reference image config mapping
   assert.equal(
@@ -157,6 +158,10 @@ const textContent = (node: ReactTestInstance | string | null): string =>
     "ankara-female-suit-jacket.webp",
   );
   assert.equal(
+    STEP1_GARMENT_PRESET_REFERENCE_IMAGES.female_crop_blazer.filename,
+    "ankara-female-crop-blazer.webp",
+  );
+  assert.equal(
     STEP1_GARMENT_REFERENCE_IMAGES.suit_jacket.filename,
     "ankara-male-suit-jacket.webp",
   );
@@ -165,11 +170,19 @@ const textContent = (node: ReactTestInstance | string | null): string =>
     "ankara-waistcoat-single-breasted.webp",
   );
   assert.equal(
+    STEP1_GARMENT_REFERENCE_IMAGES.crop_blazer.filename,
+    "ankara-female-crop-blazer.webp",
+  );
+  assert.equal(
     (STEP1_DUAL_IMAGE_GARMENT_TYPES as readonly string[]).includes("suit_jacket"),
     true,
   );
   assert.equal(
     (STEP1_DUAL_IMAGE_GARMENT_TYPES as readonly string[]).includes("waistcoat"),
+    false,
+  );
+  assert.equal(
+    (STEP1_DUAL_IMAGE_GARMENT_TYPES as readonly string[]).includes("crop_blazer"),
     false,
   );
   assert.equal(
@@ -182,6 +195,7 @@ const textContent = (node: ReactTestInstance | string | null): string =>
     "ankara-male-suit-jacket.webp",
     "ankara-waistcoat-single-breasted.webp",
     "ankara-female-suit-jacket.webp",
+    "ankara-female-crop-blazer.webp",
   ]) {
     assert.equal(existsSync(join(repoRoot, "public", "images", "garments", filename)), true);
   }
@@ -286,6 +300,20 @@ const textContent = (node: ReactTestInstance | string | null): string =>
   );
   assert.equal(
     isBaseGarmentConstructionLockedInStep4("waistcoat", "waistcoat_single_breasted"),
+    true,
+  );
+  const cropBlazerSingle = resolveGarmentConstructionPricingForOptionId(
+    "crop_blazer",
+    "crop_blazer_standard",
+    catalog,
+  );
+  assert.equal(cropBlazerSingle.status, "resolved");
+  if (cropBlazerSingle.status === "resolved") {
+    assert.equal(cropBlazerSingle.totalPriceCents, 9000);
+    assert.equal(cropBlazerSingle.totalPrice, 90);
+  }
+  assert.equal(
+    isBaseGarmentConstructionLockedInStep4("crop_blazer", "crop_blazer_standard"),
     true,
   );
 
@@ -406,22 +434,20 @@ const textContent = (node: ReactTestInstance | string | null): string =>
   console.log("PASS: 3. Additive Quick-Add & Couple Dual-Suit Disambiguation");
 }
 
-// 4. GarmentTypeStep UI Render (Male Suit & Female Suit Subgroups, Sets, Bottom Toggles, Dynamic Prices)
+// 4. GarmentTypeStep UI Render (Uniform 2x2 Suits: Male Suit [2 cards] & Female Suit [2 cards])
 {
-  let quickAddFired: readonly Step1GarmentCardPresetId[] | null = null;
   let presetToggleFired: Step1GarmentCardPresetId | null = null;
   let renderer!: ReturnType<typeof create>;
   act(() => {
     renderer = create(
       createElement(GarmentTypeStep, {
         selectedGarmentTypes: [],
-        selectedDemographics: ["male"],
+        selectedDemographics: ["unisex"],
         normalizedCustomDetailCatalog: catalog,
         onGarmentTypesChange: () => undefined,
         onDemographicsChange: () => undefined,
         onConstructionDefaultsChange: () => undefined,
         onPresetToggle: (pid) => { presetToggleFired = pid; },
-        onPresetsQuickAdd: (presetIds) => { quickAddFired = presetIds; },
       }),
     );
   });
@@ -434,9 +460,20 @@ const textContent = (node: ReactTestInstance | string | null): string =>
   assert.ok(femaleSubGroup);
 
   // Standard Step 1 preset cards render cleanly inside their respective subgroups
-  assert.ok(maleSubGroup.findByProps({ "data-testid": "step1-garment-card-male_suit_jacket" }));
-  assert.ok(maleSubGroup.findByProps({ "data-testid": "step1-garment-card-male_waistcoat" }));
-  assert.ok(femaleSubGroup.findByProps({ "data-testid": "step1-garment-card-female_suit_jacket" }));
+  const maleJacketCard = maleSubGroup.findByProps({ "data-testid": "step1-garment-card-male_suit_jacket" });
+  const maleWaistcoatCard = maleSubGroup.findByProps({ "data-testid": "step1-garment-card-male_waistcoat" });
+  const femaleJacketCard = femaleSubGroup.findByProps({ "data-testid": "step1-garment-card-female_suit_jacket" });
+  const femaleCropBlazerCard = femaleSubGroup.findByProps({ "data-testid": "step1-garment-card-female_crop_blazer" });
+
+  assert.ok(maleJacketCard);
+  assert.ok(maleWaistcoatCard);
+  assert.ok(femaleJacketCard);
+  assert.ok(femaleCropBlazerCard);
+
+  assert.ok(textContent(maleJacketCard).includes(formatGarmentTypeStepEuro(110)));
+  assert.ok(textContent(maleWaistcoatCard).includes(formatGarmentTypeStepEuro(55)));
+  assert.ok(textContent(femaleJacketCard).includes(formatGarmentTypeStepEuro(110)));
+  assert.ok(textContent(femaleCropBlazerCard).includes(formatGarmentTypeStepEuro(90)));
 
   // Waistcoat MUST NEVER appear inside Female Suit subgroup
   assert.equal(
@@ -445,102 +482,37 @@ const textContent = (node: ReactTestInstance | string | null): string =>
   );
   assert.equal(/waistcoat/i.test(textContent(femaleSubGroup)), false);
 
-  // Complete set quick-add buttons render dynamic EUR sums
-  const btnMale2Piece = maleSubGroup.findByProps({ "data-testid": "step1-suit-set-male_two_piece" });
-  const btnMale3Piece = maleSubGroup.findByProps({ "data-testid": "step1-suit-set-male_three_piece" });
-  const btnFemaleTrouser = femaleSubGroup.findByProps({ "data-testid": "step1-suit-set-female_trouser_suit" });
-  const btnFemaleStdSkirt = femaleSubGroup.findByProps({ "data-testid": "step1-suit-set-female_standard_skirt_suit" });
-  const btnFemaleLongSkirt = femaleSubGroup.findByProps({ "data-testid": "step1-suit-set-female_long_skirt_suit" });
+  // Zero old custom UI controls
+  assert.equal(renderer.root.findAllByProps({ "data-testid": "step1-suit-couple-trouser-note" }).length, 0);
+  assert.equal(suitsGroup.findAll((el) => {
+    const tid = (el.props as Record<string, unknown>)["data-testid"];
+    return typeof tid === "string" && (tid.startsWith("step1-suit-set-") || tid.startsWith("step1-suit-piece-") || tid.startsWith("step1-suit-controls-"));
+  }).length, 0);
 
-  assert.ok(textContent(btnMale2Piece).includes(formatGarmentTypeStepEuro(185)));
-  assert.ok(textContent(btnMale3Piece).includes(formatGarmentTypeStepEuro(240)));
-  assert.ok(textContent(btnFemaleTrouser).includes(formatGarmentTypeStepEuro(185)));
-  assert.ok(textContent(btnFemaleStdSkirt).includes(formatGarmentTypeStepEuro(185)));
-  assert.ok(textContent(btnFemaleLongSkirt).includes(formatGarmentTypeStepEuro(190)));
-
-  // Bottom piece toggles (Male: Trouser Only; Female: Trouser / Standard Skirt / Long Skirt)
-  const maleTrouserToggle = maleSubGroup.findByProps({ "data-testid": "step1-suit-piece-male_suit-trouser" });
-  const femaleLongSkirtToggle = femaleSubGroup.findByProps({ "data-testid": "step1-suit-piece-female_suit-long_skirt" });
-  assert.ok(textContent(maleTrouserToggle).includes(formatGarmentTypeStepEuro(75)));
-  assert.ok(textContent(femaleLongSkirtToggle).includes(formatGarmentTypeStepEuro(80)));
-
-  act(() => { btnMale3Piece.props.onClick(); });
-  assert.deepEqual(quickAddFired, ["male_suit_jacket", "male_waistcoat", "trouser"]);
-
-  act(() => { femaleLongSkirtToggle.props.onClick(); });
-  assert.equal(presetToggleFired, "long_skirt");
-
-  // Selected state preserves set label alongside "All pieces selected" and shows couple note when both tops selected
-  act(() => {
-    renderer.update(
-      createElement(GarmentTypeStep, {
-        selectedGarmentTypes: ["suit_jacket", "trouser"],
-        selectedPresetIds: ["male_suit_jacket", "female_suit_jacket", "trouser"],
-        selectedDemographics: ["unisex"],
-        normalizedCustomDetailCatalog: catalog,
-        onGarmentTypesChange: () => undefined,
-        onDemographicsChange: () => undefined,
-        onConstructionDefaultsChange: () => undefined,
-      }),
-    );
-  });
-  const selectedMale2 = renderer.root.findByProps({ "data-testid": "step1-suit-set-male_two_piece" });
-  assert.equal(selectedMale2.props["aria-pressed"], true);
-  assert.match(textContent(selectedMale2), /Male 2-Piece Suit/);
-  assert.match(textContent(selectedMale2), /All pieces selected/);
-  assert.ok(renderer.root.findByProps({ "data-testid": "step1-suit-couple-trouser-note" }));
-
-  // Admin catalog price override flows dynamically to quick-add set buttons & fallback quickAdd works
-  const repricedCatalog = normalizeCustomDetailCatalog([
-    { id: "suit_jacket_single_breasted", priceCents: 11500 },
-    { id: "waistcoat_single_breasted", priceCents: 6200 },
-  ]);
-  let fallbackGarments: FabricGarmentType[] = [];
-  let fallbackPresets: Step1GarmentCardPresetId[] = [];
-  act(() => {
-    renderer.update(
-      createElement(GarmentTypeStep, {
-        selectedGarmentTypes: [],
-        selectedPresetIds: [],
-        selectedDemographics: ["female"],
-        normalizedCustomDetailCatalog: repricedCatalog,
-        onGarmentTypesChange: (next) => { fallbackGarments = next; },
-        onPresetIdsChange: (nextIds) => { fallbackPresets = nextIds; },
-        onDemographicsChange: () => undefined,
-        onConstructionDefaultsChange: () => undefined,
-      }),
-    );
-  });
-  assert.ok(
-    textContent(renderer.root.findByProps({ "data-testid": "step1-suit-set-male_three_piece" })).includes(
-      formatGarmentTypeStepEuro(252),
-    ),
-  );
-  const repricedFemaleLong = renderer.root.findByProps({
-    "data-testid": "step1-suit-set-female_long_skirt_suit",
-  });
-  assert.ok(textContent(repricedFemaleLong).includes(formatGarmentTypeStepEuro(195)));
-  act(() => { repricedFemaleLong.props.onClick(); });
-  assert.deepEqual([...fallbackGarments].sort(), ["long_skirt", "suit_jacket"]);
-  assert.deepEqual([...fallbackPresets].sort(), ["female_suit_jacket", "long_skirt"]);
+  // Clicking SELECT on female_crop_blazer triggers onPresetToggle("female_crop_blazer")
+  const cropSelectBtn = femaleCropBlazerCard.findByProps({ "data-testid": "step1-garment-select-female_crop_blazer" });
+  act(() => { cropSelectBtn.props.onClick(); });
+  assert.equal(presetToggleFired, "female_crop_blazer");
 
   act(() => { renderer.unmount(); });
-  console.log("PASS: 4. GarmentTypeStep UI Render (Male & Female Suits)");
+  console.log("PASS: 4. GarmentTypeStep UI Render (Uniform 2x2 Suits: Male & Female)");
 }
 
 // 5. Step 5 Same-Type Additions & Male-Only Waistcoat Guard
 {
   assert.equal(isAdditionalGarmentType("suit_jacket"), true);
   assert.equal(isAdditionalGarmentType("waistcoat"), true);
+  assert.equal(isAdditionalGarmentType("crop_blazer"), true);
   assert.equal(isAdditionalGarmentType("long_skirt"), false);
   assert.equal(isAdditionalGarmentType("other"), false);
 
   const mainSpecs: FabricCapacityGarmentSpec[] = [
     { key: "base:suit_jacket", garmentType: "suit_jacket", fabricUnits: 2 },
     { key: "base:waistcoat", garmentType: "waistcoat", fabricUnits: 1 },
+    { key: "base:crop_blazer", garmentType: "crop_blazer", fabricUnits: 1 },
   ];
 
-  // Male / unspecified design allows both suit_jacket & waistcoat same-type additions
+  // Male / unspecified design allows suit_jacket & waistcoat same-type additions; crop_blazer excluded for male-only
   const maleCandidates = resolveAdditionalGarmentPolicyCandidates(mainSpecs, {
     id: "test-male-suit",
     name: "Test Male Suit",
@@ -556,8 +528,13 @@ const textContent = (node: ReactTestInstance | string | null): string =>
     maleCandidates.find((c) => c.garmentType === "waistcoat")?.eligibilityRule,
     "same_type",
   );
+  assert.equal(
+    maleCandidates.some((c) => c.garmentType === "crop_blazer"),
+    false,
+    "Crop blazer must not be eligible as a Male-only additional garment",
+  );
 
-  // Female-only design excludes waistcoat even if present in composition
+  // Female-only design allows suit_jacket & crop_blazer same-type additions; waistcoat excluded
   const femaleCandidates = resolveAdditionalGarmentPolicyCandidates(mainSpecs, {
     id: "test-female-suit",
     name: "Test Female Suit",
@@ -574,9 +551,35 @@ const textContent = (node: ReactTestInstance | string | null): string =>
     false,
     "Waistcoat must not be eligible as a Female-only additional garment",
   );
+  assert.equal(
+    femaleCandidates.some((c) => c.garmentType === "crop_blazer"),
+    true,
+  );
+
+  // Unisex design allows all three
+  const unisexCandidates = resolveAdditionalGarmentPolicyCandidates(mainSpecs, {
+    id: "test-unisex-suit",
+    name: "Test Unisex Suit",
+    description: "Test",
+    gender: "unisex",
+    options: [],
+  });
+  assert.equal(
+    unisexCandidates.some((c) => c.garmentType === "suit_jacket"),
+    true,
+  );
+  assert.equal(
+    unisexCandidates.some((c) => c.garmentType === "waistcoat"),
+    true,
+  );
+  assert.equal(
+    unisexCandidates.some((c) => c.garmentType === "crop_blazer"),
+    true,
+  );
 
   assert.ok(FABRIC_APPEND_GARMENT_CHOICES.find((c) => c.id === "suit_jacket"));
   assert.ok(FABRIC_APPEND_GARMENT_CHOICES.find((c) => c.id === "waistcoat"));
+  assert.ok(FABRIC_APPEND_GARMENT_CHOICES.find((c) => c.id === "crop_blazer"));
 
   console.log("PASS: 5. Step 5 Same-Type Additions & Male-Only Waistcoat Guard");
 }

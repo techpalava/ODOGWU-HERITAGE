@@ -2385,7 +2385,7 @@ export default function DatabaseView({
                         onChange={(e) => setEditingCatalogOption({ ...editingCatalogOption, garmentGroup: e.target.value })}
                         className="w-full px-3 py-2 border border-heritage-gold/20 bg-white rounded-lg"
                       >
-                        {['shirt', 'dress', 'neck', 'standard_shorts', 'bum_shorts', 'trousers', 'skirt', 'suit_jacket', 'waistcoat', 'personalized'].map(g => (
+                        {['shirt', 'dress', 'neck', 'standard_shorts', 'bum_shorts', 'trousers', 'skirt', 'suit_jacket', 'waistcoat', 'crop_blazer', 'personalized'].map(g => (
                           <option key={g} value={g}>{g}</option>
                         ))}
                       </select>
@@ -3568,7 +3568,7 @@ export default function DatabaseView({
                             it does not filter the Step 3 catalogue.
                           </p>
                           <div className="flex flex-wrap gap-2">
-                            {['shirt', 'dress', 'neck', 'standard_shorts', 'bum_shorts', 'trousers', 'skirt', 'suit_jacket', 'waistcoat'].map(g => (
+                            {['shirt', 'dress', 'neck', 'standard_shorts', 'bum_shorts', 'trousers', 'skirt', 'suit_jacket', 'waistcoat', 'crop_blazer'].map(g => (
                               <label key={g} className="flex items-center gap-2 cursor-pointer bg-white px-3 py-1.5 rounded border border-gray-150 text-xs">
                                 <input
                                   type="checkbox"

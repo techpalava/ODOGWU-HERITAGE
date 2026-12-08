@@ -66,6 +66,7 @@ const VISIBLE_GROUP_FIELDS: Partial<Record<CustomDetailSelectionGroup, string>> 
   standard_shorts_pockets: "Pockets",
   bum_shorts_pockets: "Pockets",
   trouser_fastening: "Waistband",
+  trouser_fit: "Fit",
   standard_shorts_fastening: "Waistband",
   bum_shorts_fastening: "Waistband",
   dress_additional: "Accessories",
@@ -78,6 +79,7 @@ export const AI_TRY_ON_ORDER_FIELD_ORDER = [
   "Neckline and collar",
   "Pockets",
   "Waistband",
+  "Fit",
   "Extras",
   "Accessories",
 ] as const;

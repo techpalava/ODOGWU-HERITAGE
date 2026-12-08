@@ -53,13 +53,14 @@ assert.deepEqual(
 );
 assert.equal(isMeasurementProfilelessGarmentType("suit_jacket"), false);
 assert.equal(isMeasurementProfilelessGarmentType("waistcoat"), false);
+assert.equal(isMeasurementProfilelessGarmentType("crop_blazer"), false);
 assert.equal(isMeasurementProfilelessGarmentType("agbada"), true);
 assert.equal(isMeasurementProfilelessGarmentType("other"), true);
 
-assert.equal(MANUAL_ONLY_MEASUREMENT_DEFINITIONS.length, 2);
-assert.equal(ALL_MEASUREMENT_DEFINITIONS.length, 40);
-assert.equal(MANUAL_ONLY_MEASUREMENT_PROFILES.length, 2);
-assert.equal(ALL_MEASUREMENT_PROFILES.length, 15);
+assert.equal(MANUAL_ONLY_MEASUREMENT_DEFINITIONS.length, 3);
+assert.equal(ALL_MEASUREMENT_DEFINITIONS.length, 41);
+assert.equal(MANUAL_ONLY_MEASUREMENT_PROFILES.length, 3);
+assert.equal(ALL_MEASUREMENT_PROFILES.length, 16);
 assert.equal(Object.keys(EXPECTED_MEASUREMENT_SOURCE_MARKER_COUNTS).length, 13);
 // ===========================================================================
 // 2. Profile mapping: suit_jacket & waistcoat

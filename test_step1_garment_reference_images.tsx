@@ -51,6 +51,7 @@ const approvedImageFiles = {
   long_skirt: "ankara-long-skirt.webp",
   suit_jacket: "ankara-male-suit-jacket.webp",
   waistcoat: "ankara-waistcoat-single-breasted.webp",
+  crop_blazer: "ankara-female-crop-blazer.webp",
 };
 const approvedImageDimensions = {
   shirt: [720, 1080],
@@ -62,8 +63,9 @@ const approvedImageDimensions = {
   trouser: [720, 1080],
   skirt: [720, 1080],
   long_skirt: [1086, 1448],
-  suit_jacket: [686, 1024],
+  suit_jacket: [720, 1080],
   waistcoat: [848, 1264],
+  crop_blazer: [720, 1080],
 };
 const approvedSecondaryImageFiles = {
   shirt: "ankara-standard-shirt-long-sleeve.webp",
@@ -77,7 +79,7 @@ const approvedSecondaryImageDimensions = {
   kaftan: [720, 1080],
   dress: [1024, 1536],
   full_length_gown: [720, 1080],
-  suit_jacket: [686, 1024],
+  suit_jacket: [720, 1080],
 } as const;
 
 const webpDimensions = (data: Buffer): number[] => {
@@ -292,7 +294,7 @@ for (const preset of STEP_1_GARMENT_CARD_PRESETS) {
 assert.deepEqual(
   STEP1_PLACEHOLDER_DRESS_REFERENCE_IMAGES,
   [],
-  "All 20 Step 1 cards have real WebP assets with zero remaining placeholders",
+  "All 21 Step 1 cards have real WebP assets with zero remaining placeholders",
 );
 
 const selectedMarkup = renderStepMarkup(["shirt"]);

@@ -72,6 +72,7 @@ const FUTURE_CUSTOM_DETAIL_GARMENT_ORDER: readonly CanonicalPhysicalGarmentType[
   "agbada",
   "suit_jacket",
   "waistcoat",
+  "crop_blazer",
 ];
 
 const GARMENT_ORDER = new Map(
@@ -94,6 +95,7 @@ const CONSTRUCTION_GROUP_GARMENT_GROUP: Readonly<
   skirt_length: "skirt",
   suit_jacket_construction: "suit_jacket",
   waistcoat_construction: "waistcoat",
+  crop_blazer_construction: "crop_blazer",
 };
 
 const compareSelectionGroups = (
@@ -541,6 +543,20 @@ const optionMatchesSubject = (
   subject: FutureCustomDetailPhysicalSubject,
 ): boolean => {
   if (option.selectionGroup === "additional_physical_garment") return false;
+  if (option.selectionGroup === "trouser_fit") {
+    return (
+      subject.parentGarmentType === "trouser" &&
+      (subject.demographic === "female" || subject.demographic === "unisex")
+    );
+  }
+  if (subject.parentGarmentType === "crop_blazer") {
+    if (
+      option.selectionGroup === "suit_jacket_construction" ||
+      option.selectionGroup === "suit_jacket_vents"
+    ) {
+      return false;
+    }
+  }
   const isPersonalized = option.garmentGroup === "personalized";
   if (!isPersonalized && !subject.garmentGroups.includes(option.garmentGroup)) {
     return false;

@@ -40,6 +40,7 @@ export const STEP1_GARMENT_REFERENCE_IMAGES: {
   full_length_gown: garmentReferenceImage("ankara-long-dress-gown-short-sleeve.webp"),
   suit_jacket: garmentReferenceImage("ankara-male-suit-jacket.webp"),
   waistcoat: garmentReferenceImage("ankara-waistcoat-single-breasted.webp"),
+  crop_blazer: garmentReferenceImage("ankara-female-crop-blazer.webp"),
 };
 
 /**
@@ -70,7 +71,7 @@ export const STEP1_GARMENT_SECONDARY_REFERENCE_IMAGES: Readonly<
 };
 
 /**
- * Per-card reference image mapping for all 20 Step 1 garment cards.
+ * Per-card reference image mapping for all 21 Step 1 garment cards.
  */
 export const STEP1_GARMENT_PRESET_REFERENCE_IMAGES: Readonly<
   Record<Step1GarmentCardPresetId, Step1GarmentReferenceImageConfig>
@@ -97,6 +98,7 @@ export const STEP1_GARMENT_PRESET_REFERENCE_IMAGES: Readonly<
   male_suit_jacket: garmentReferenceImage("ankara-male-suit-jacket.webp"),
   male_waistcoat: garmentReferenceImage("ankara-waistcoat-single-breasted.webp"),
   female_suit_jacket: garmentReferenceImage("ankara-female-suit-jacket.webp"),
+  female_crop_blazer: garmentReferenceImage("ankara-female-crop-blazer.webp"),
 };
 
 export const STEP1_PLACEHOLDER_DRESS_REFERENCE_IMAGES: readonly Step1GarmentReferenceImageConfig[] = [];

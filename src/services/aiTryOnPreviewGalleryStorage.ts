@@ -54,6 +54,7 @@ const GARMENT_TYPE_LABELS: Readonly<Record<CanonicalPhysicalGarmentType, string>
   agbada: "Agbada",
   suit_jacket: "Suit Jacket",
   waistcoat: "Waistcoat",
+  crop_blazer: "Crop Blazer",
 };
 
 const defaultGalleryStore = (): AiTryOnGalleryStore | null => {
