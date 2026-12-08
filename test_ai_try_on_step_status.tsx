@@ -134,4 +134,23 @@ assert.ok(!dormantSource.includes("Kaftan"), "no Kaftan in DormantFutureAiTryOnS
 const aiTryOnPhotoPanelSource = readFileSync("src/components/AiTryOnPhotoPanel.tsx", "utf8");
 assert.ok(!aiTryOnPhotoPanelSource.includes("Kaftan"), "no Kaftan in AiTryOnPhotoPanel.tsx");
 
+// 10. Task 14a/b: phones get the inline card only (no full-screen popup);
+// the card clamps to 2 lines with Read more. The popup gated nothing, so no
+// acknowledgement checkbox is needed.
+assert.ok(
+  modalOpenSource.includes('window.matchMedia("(max-width: 639px)").matches) return;'),
+  "the popup never auto-opens below 640px",
+);
+assert.ok(withLivePanel.includes("max-sm:line-clamp-2"), "card body clamps to 2 lines on phones");
+assert.ok(withLivePanel.includes("max-sm:border-l-4"), "card has the gold left border on phones");
+assert.ok(withLivePanel.includes("data-ai-try-on-accuracy-disclaimer-toggle"), "Read more toggle renders");
+assert.ok(withLivePanel.includes("Read more"), "Read more label renders");
+assert.ok(photoPanelSource.includes("OUTFIT_TOGGLE_MOBILE_CLASS"), "One garment / Combined outfit share the mobile toggle class");
+assert.ok(photoPanelSource.includes("max-sm:float-left"), "preview heading sits inside its card on phones");
+assert.ok(photoPanelSource.includes("data-hand-guide-avoid"), "Which garment? description is guarded from the guide");
+assert.ok(
+  readFileSync("src/components/DesignStudioHandGuide.tsx", "utf8").includes('"[data-hand-guide-avoid]"'),
+  "hand guide avoids opted-in descriptions",
+);
+
 console.log("AI Try-on step status tests passed");
