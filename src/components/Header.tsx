@@ -62,7 +62,7 @@ export function Header() {
               setActiveTab("home");
               setIsMobileMenuOpen(false);
             }}
-            className="flex items-center gap-2.5 sm:gap-3 min-w-0 sm:flex-1 cursor-pointer select-none"
+            className="flex items-center justify-center sm:justify-start gap-2.5 sm:gap-3 min-w-0 sm:flex-1 cursor-pointer select-none"
           >
             <img
               loading="lazy"
@@ -71,7 +71,7 @@ export function Header() {
               className="w-11 h-11 rounded-full border border-heritage-gold/35 object-cover bg-heritage-forest shrink-0 shadow-md cursor-pointer"
               referrerPolicy="no-referrer"
             />
-            <div className="flex flex-col justify-center min-w-0 flex-1">
+            <div className="flex flex-col justify-center min-w-0 flex-initial max-w-[230px] min-[390px]:max-w-[245px] sm:max-w-none sm:flex-1">
               <span
                 data-header-brand-title
                 className="text-[13px] min-[390px]:text-sm md:text-base leading-tight font-bold tracking-[0.06em] sm:tracking-[0.16em] xl:tracking-[0.14em] text-heritage-gold uppercase font-display break-words"
