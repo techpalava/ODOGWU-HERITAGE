@@ -643,6 +643,8 @@ export function DesignStudioHandGuide({
         "[role=\"option\"]",
         "h1, h2, h3, h4, h5, h6",
         "[data-hand-guide-target]",
+        // Opt-in: short descriptions/labels the guide must never cover.
+        "[data-hand-guide-avoid]",
         ".group-header",
         ".step-header",
       ];

@@ -857,7 +857,20 @@ const hasConsent = (renderer: ReturnType<typeof create>) => byData(renderer, "da
   assert.equal(byData(renderer, "data-ai-try-on-model-option").length, 1, "both source cards remain available");
   assert.equal(byData(renderer, "data-ai-try-on-model-option")[0].props["aria-expanded"], true);
   const picker = byData(renderer, "data-ai-try-on-model-picker")[0];
-  assert.match(textOf(picker), new RegExp(AI_TRY_ON_MODEL_COPY.heading));
+  // Task 14c: the option card already says "Choose a model", so the panel
+  // keeps it only as its accessible name and does not repeat heading or intro.
+  assert.equal(picker.props["aria-label"], AI_TRY_ON_MODEL_COPY.heading);
+  assert.equal(textOf(picker).includes(AI_TRY_ON_MODEL_COPY.heading), false, "no duplicate panel heading");
+  assert.equal(textOf(picker).includes(AI_TRY_ON_MODEL_COPY.intro), false, "no duplicate panel intro");
+  // Task 14d: model rows are a 3-column grid on phones, never a sideways scroller.
+  const grids = byData(renderer, "data-ai-try-on-model-grid");
+  assert.equal(grids.length, 2, "one grid per gender with All");
+  for (const grid of grids) {
+    assert.match(String(grid.props.className), /\bgrid-cols-3\b/);
+    assert.equal(/overflow-x-auto/.test(String(grid.props.className)), false);
+  }
+  assert.equal(byData(renderer, "data-ai-try-on-model-selected-badge").length, 1, "selected model shows a check badge");
+  assert.match(String(byData(renderer, "data-ai-try-on-model-close")[0].props.className), /\bborder\b/, "Use a photo instead is an outline button");
   assert.equal(byData(renderer, "data-ai-try-on-model").length, 6, "all six models");
   assert.deepEqual(byData(renderer, "data-ai-try-on-model-group").map((node) => node.props["data-ai-try-on-model-group"]), ["men", "women"]);
   // Filter by Men / Women.

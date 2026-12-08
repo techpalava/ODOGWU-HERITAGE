@@ -769,7 +769,7 @@ export const FutureOrderV2StripeCard = ({
       </div>
 
       <div
-        className="relative z-10 flex flex-wrap gap-2"
+        className="relative z-10 flex flex-wrap gap-2 max-sm:gap-3"
         role="radiogroup"
         aria-label="Payment method"
         data-future-order-v2-payment-methods
@@ -782,7 +782,7 @@ export const FutureOrderV2StripeCard = ({
             data-future-order-v2-method-card
             disabled={disabled}
             onClick={() => selectMethod("card")}
-            className={`inline-flex min-w-fit items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border-2 px-2 py-2.5 text-xs font-bold uppercase tracking-wider transition sm:px-3 ${stripeMethodPillBasisClass(methodPillCount)} ${
+            className={`inline-flex min-w-fit items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border-2 px-2 py-2.5 text-xs font-bold uppercase tracking-wider transition max-sm:min-h-[52px] sm:px-3 ${stripeMethodPillBasisClass(methodPillCount)} ${
               method === "card"
                 ? "border-heritage-gold bg-heritage-gold/15 text-white"
                 : "border-white/50 bg-white/5 text-white/70 hover:border-white/70"
@@ -800,7 +800,7 @@ export const FutureOrderV2StripeCard = ({
             data-future-order-v2-method-ideal
             disabled={disabled}
             onClick={() => selectMethod("ideal")}
-            className={`inline-flex min-w-fit items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border-2 px-2 py-2.5 text-xs font-bold uppercase tracking-wider transition sm:px-3 ${stripeMethodPillBasisClass(methodPillCount)} ${
+            className={`inline-flex min-w-fit items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border-2 px-2 py-2.5 text-xs font-bold uppercase tracking-wider transition max-sm:min-h-[52px] sm:px-3 ${stripeMethodPillBasisClass(methodPillCount)} ${
               method === "ideal"
                 ? "border-heritage-gold bg-heritage-gold/15 text-white"
                 : "border-white/50 bg-white/5 text-white/70 hover:border-white/70"
@@ -818,7 +818,7 @@ export const FutureOrderV2StripeCard = ({
             data-future-order-v2-method-klarna
             disabled={disabled}
             onClick={() => selectMethod("klarna")}
-            className={`inline-flex min-w-fit items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border-2 px-2 py-2.5 text-xs font-bold uppercase tracking-wider transition sm:px-3 ${stripeMethodPillBasisClass(methodPillCount)} ${
+            className={`inline-flex min-w-fit items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border-2 px-2 py-2.5 text-xs font-bold uppercase tracking-wider transition max-sm:min-h-[52px] sm:px-3 ${stripeMethodPillBasisClass(methodPillCount)} ${
               method === "klarna"
                 ? "border-heritage-gold bg-heritage-gold/15 text-white"
                 : "border-white/50 bg-white/5 text-white/70 hover:border-white/70"
@@ -836,7 +836,7 @@ export const FutureOrderV2StripeCard = ({
             data-future-order-v2-method-pix
             disabled={disabled}
             onClick={() => selectMethod("pix")}
-            className={`inline-flex min-w-fit items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border-2 px-2 py-2.5 text-xs font-bold uppercase tracking-wider transition sm:px-3 ${stripeMethodPillBasisClass(methodPillCount)} ${
+            className={`inline-flex min-w-fit items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border-2 px-2 py-2.5 text-xs font-bold uppercase tracking-wider transition max-sm:min-h-[52px] sm:px-3 ${stripeMethodPillBasisClass(methodPillCount)} ${
               method === "pix"
                 ? "border-heritage-gold bg-heritage-gold/15 text-white"
                 : "border-white/50 bg-white/5 text-white/70 hover:border-white/70"
@@ -889,7 +889,7 @@ export const FutureOrderV2StripeCard = ({
         <div
           ref={mountRef}
           data-future-order-v2-card
-          className="min-h-11 rounded-xl border border-white/30 bg-white px-3 py-3"
+          className="min-h-11 rounded-xl border border-white/30 bg-white px-3 py-3 max-sm:min-h-[52px] max-sm:py-3.5"
         />
         {shouldShowFutureOrderV2CardLoading({ method, cardReady, loadFailed: cardLoadFailed }) && (
           <p

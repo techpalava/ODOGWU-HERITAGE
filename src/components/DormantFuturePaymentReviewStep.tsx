@@ -163,18 +163,33 @@ const isV2PaymentReviewCandidate = (
 const EditButton = ({
   label,
   onClick,
+  mobileLink = false,
 }: {
   label: string;
   onClick: () => void;
+  /** Phones: a small pencil "Edit" link instead of a full-width button. */
+  mobileLink?: boolean;
 }) => (
   <button
     type="button"
     onClick={onClick}
     aria-label={label}
-    className="inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-2 rounded-xl border border-heritage-green/20 px-3 text-[10px] font-bold uppercase tracking-wider text-heritage-green transition hover:bg-heritage-green hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-heritage-gold focus-visible:ring-offset-2 sm:w-auto"
+    data-payment-review-edit-link={mobileLink ? "true" : undefined}
+    className={`inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-2 rounded-xl border border-heritage-green/20 px-3 text-[10px] font-bold uppercase tracking-wider text-heritage-green transition hover:bg-heritage-green hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-heritage-gold focus-visible:ring-offset-2 sm:w-auto${
+      mobileLink
+        ? " max-sm:w-auto max-sm:gap-1 max-sm:border-transparent max-sm:px-1.5 max-sm:text-xs max-sm:normal-case max-sm:tracking-normal max-sm:underline max-sm:underline-offset-2 max-sm:hover:bg-transparent max-sm:hover:text-heritage-gold"
+        : ""
+    }`}
   >
     <Pencil aria-hidden="true" size={13} />
-    {label}
+    {mobileLink ? (
+      <>
+        <span className="max-sm:hidden">{label}</span>
+        <span aria-hidden="true" className="sm:hidden">Edit</span>
+      </>
+    ) : (
+      label
+    )}
   </button>
 );
 
@@ -191,7 +206,7 @@ const GarmentRemovalAction = ({
 }) => {
   const [reasonRevealed, setReasonRevealed] = useState(false);
   return (
-  <div className="min-w-0 sm:text-right">
+  <div className="min-w-0 max-sm:flex max-sm:flex-col max-sm:items-end sm:text-right">
     <button
       type="button"
       aria-disabled={!target.canRequestRemoval || undefined}
@@ -208,16 +223,16 @@ const GarmentRemovalAction = ({
         }
         onRequest?.(target, event.currentTarget);
       }}
-      className={`inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-2 rounded-xl border border-red-200 px-3 text-xs font-bold text-red-700 transition hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-45 sm:w-auto ${BLOCKED_GARMENT_REMOVAL_BUTTON_CLASS}`}
+      className={`inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-2 rounded-xl border border-red-200 px-3 text-xs font-bold text-red-700 transition hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-45 sm:w-auto max-sm:size-11 max-sm:border-transparent max-sm:px-0 ${BLOCKED_GARMENT_REMOVAL_BUTTON_CLASS}`}
     >
       <Trash2 aria-hidden="true" size={15} />
-      Remove
+      <span className="max-sm:sr-only">Remove</span>
     </button>
     <BlockedGarmentRemovalReason
       id={reasonId}
       reason={target.disabledReason}
       revealed={reasonRevealed}
-      className="mt-2 break-words text-left text-xs leading-relaxed text-heritage-ink/65 sm:max-w-56 sm:text-right"
+      className="mt-2 break-words text-left text-xs leading-relaxed text-heritage-ink/65 max-sm:max-w-40 max-sm:text-right sm:max-w-56 sm:text-right"
     />
   </div>
   );
@@ -344,8 +359,15 @@ const GarmentReview = ({
             garment.construction.length > PAYMENT_REVIEW_LONG_LIST_THRESHOLD;
           const customDetailsAreLong =
             customDetails.length > PAYMENT_REVIEW_LONG_LIST_THRESHOLD;
+          const constructionTotalRepeatsSingleLine =
+            garment.construction.length === 1 &&
+            garment.constructionTotalCents !== null &&
+            garment.constructionTotalCents === garment.construction[0].priceCents;
           const constructionTotalRow = (
-                <div className="flex min-w-0 flex-wrap justify-between gap-2 border-t border-heritage-green/10 pt-1.5">
+                <div
+                  data-construction-total-repeats-single-line={constructionTotalRepeatsSingleLine ? "true" : undefined}
+                  className={`flex min-w-0 flex-wrap justify-between gap-2 border-t border-heritage-green/10 pt-1.5${constructionTotalRepeatsSingleLine ? " max-sm:hidden" : ""}`}
+                >
                   <dt className="font-bold text-heritage-green">Construction total</dt>
                   <dd className="min-w-0 max-w-full break-words text-right font-mono font-bold text-heritage-green">
                     {garment.constructionTotalCents === null ? (
@@ -366,7 +388,7 @@ const GarmentReview = ({
               className="min-w-0 rounded-xl border border-heritage-green/15 bg-heritage-cream/20 p-3 sm:p-4"
               data-garment-removal-row={garment.garmentKey}
             >
-              <div className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
+              <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
                 <div className="flex min-w-0 flex-wrap items-center gap-2">
                   <Shirt aria-hidden="true" className="shrink-0 text-heritage-gold" size={18} />
                   <h4
@@ -437,8 +459,8 @@ const GarmentReview = ({
               ) : null}
             </div>
 
-            <div className="mt-3 rounded-lg border border-heritage-gold/15 bg-white p-2.5">
-              <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+            <div className="mt-3 rounded-lg border border-heritage-gold/15 bg-white p-2.5 max-sm:rounded-none max-sm:border-x-0 max-sm:border-b-0 max-sm:border-heritage-green/10 max-sm:bg-transparent max-sm:px-0 max-sm:pb-0 max-sm:pt-3">
+              <div className="flex min-w-0 flex-col gap-2 max-sm:flex-row max-sm:items-start max-sm:justify-between sm:flex-row sm:items-start sm:justify-between">
                 <div className="min-w-0">
                   <p className="text-[10px] font-bold uppercase tracking-wider text-heritage-ink/55">
                     Assigned fabric
@@ -463,18 +485,20 @@ const GarmentReview = ({
                 <EditButton
                   label={`Edit ${formatCustomDetailsGarmentLabel(garment.label)} fabric`}
                   onClick={() => onEditStage("fabric")}
+                  mobileLink
                 />
               </div>
             </div>
 
-            <div className="mt-3 min-w-0">
-              <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+            <div className="mt-3 min-w-0 max-sm:border-t max-sm:border-heritage-green/10 max-sm:pt-3">
+              <div className="flex min-w-0 flex-col gap-2 max-sm:flex-row max-sm:items-center max-sm:justify-between sm:flex-row sm:items-start sm:justify-between">
                 <p className="text-[10px] font-bold uppercase tracking-wider text-heritage-ink/55">
                   Custom Details
                 </p>
                 <EditButton
                   label={`Edit ${formatCustomDetailsGarmentLabel(garment.label)} Custom Details`}
                   onClick={() => onEditStage("custom_details")}
+                  mobileLink
                 />
               </div>
               {customDetails.length === 0 ? (
@@ -487,11 +511,11 @@ const GarmentReview = ({
                   hideLabel="Hide Custom Details"
                   className="mt-2"
                 >
-                <ul className={customDetailsAreLong ? "space-y-2" : "mt-2 space-y-2"}>
+                <ul className={`${customDetailsAreLong ? "space-y-2" : "mt-2 space-y-2"} max-sm:space-y-0 max-sm:divide-y max-sm:divide-heritage-green/10`}>
                   {customDetails.map((detail) => (
                     <li
                       key={detail.occurrenceKey}
-                      className="min-w-0 rounded-lg bg-white/80 p-2.5"
+                      className="min-w-0 rounded-lg bg-white/80 p-2.5 max-sm:rounded-none max-sm:bg-transparent max-sm:px-0 max-sm:py-2"
                     >
                       <div className="flex min-w-0 flex-wrap justify-between gap-2">
                         <div className="min-w-0">
@@ -578,7 +602,7 @@ const RetainedGarmentReview = ({
             data-garment-removal-row={garment.garmentKey}
             className="min-w-0 rounded-xl border border-heritage-green/15 bg-heritage-cream/20 p-3 sm:p-4"
           >
-            <div className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
+            <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
               <div className="flex min-w-0 flex-wrap items-center gap-2">
                 <Shirt
                   aria-hidden="true"
@@ -622,7 +646,7 @@ const RetainedGarmentReview = ({
               ))}
             </dl>
 
-            <div className="mt-3 rounded-lg border border-heritage-gold/15 bg-white p-2.5">
+            <div className="mt-3 rounded-lg border border-heritage-gold/15 bg-white p-2.5 max-sm:rounded-none max-sm:border-x-0 max-sm:border-b-0 max-sm:border-heritage-green/10 max-sm:bg-transparent max-sm:px-0 max-sm:pb-0 max-sm:pt-3">
               <p className="text-[10px] font-bold uppercase tracking-wider text-heritage-ink/55">
                 Assigned fabric
               </p>
@@ -1620,13 +1644,14 @@ export const DormantFuturePaymentReviewStep = ({
         data-future-order-v2-prepared={preparation?.status}
         className="min-w-0 rounded-2xl border border-heritage-gold/30 bg-heritage-green p-5 text-white shadow-sm sm:p-6"
       >
-        <div className="flex min-w-0 items-start gap-3">
-          <LockKeyhole aria-hidden="true" className="mt-0.5 shrink-0 text-heritage-gold" size={20} />
+        <div className="flex min-w-0 items-start gap-3 max-sm:block">
+          <LockKeyhole aria-hidden="true" className="mt-0.5 shrink-0 text-heritage-gold max-sm:hidden" size={20} />
           <div className="min-w-0 flex-1">
             <h2
               id="future-payment-unavailable-title"
-              className="font-serif text-xl font-bold"
+              className="font-serif text-xl font-bold max-sm:flex max-sm:items-center max-sm:gap-2"
             >
+              <LockKeyhole aria-hidden="true" className="shrink-0 text-heritage-gold sm:hidden" size={18} />
               {paymentIsAuthorized
                 ? "Payment received"
                 : v2Payable
@@ -1699,7 +1724,7 @@ export const DormantFuturePaymentReviewStep = ({
                     {COMMUNITY_BATCH_CHECKING_MESSAGE}
                   </p>
                 ) : null}
-                <div className="mt-4 flex min-w-0 flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+                <div className="mt-4 flex min-w-0 flex-col gap-3 max-sm:grid max-sm:grid-cols-2 sm:flex-row sm:flex-wrap sm:items-center" data-future-order-v2-pay-actions>
                     <button
                     type="button"
                     data-future-order-v2-pay={true}
@@ -1718,7 +1743,7 @@ export const DormantFuturePaymentReviewStep = ({
                     aria-busy={payIsBusy}
                     aria-describedby="future-payment-pending-explanation"
                     onClick={communityBatchClosed || communityBatchChecking ? undefined : onPay}
-                    className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-heritage-gold px-5 py-2 text-xs font-bold uppercase tracking-wider text-heritage-green transition hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-heritage-green disabled:cursor-not-allowed disabled:bg-white/20 disabled:text-white sm:w-auto"
+                    className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-heritage-gold px-5 py-2 text-xs font-bold uppercase tracking-wider text-heritage-green transition hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-heritage-green disabled:cursor-not-allowed disabled:bg-white/20 disabled:text-white sm:w-auto max-sm:col-span-2 max-sm:min-h-[52px]"
                   >
                     <LockKeyhole aria-hidden="true" size={14} />
                     {payLabel}
@@ -1729,7 +1754,7 @@ export const DormantFuturePaymentReviewStep = ({
                         data-testid="future-order-v2-add-to-cart"
                         disabled={communityBatchClosed || communityBatchChecking || !canSettleReviewedOrder || payIsBusy}
                         onClick={communityBatchClosed || communityBatchChecking ? undefined : onParkCompleteOrder}
-                        className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-heritage-gold/50 bg-heritage-forest px-5 py-2 text-xs font-bold uppercase tracking-wider text-heritage-gold transition hover:bg-heritage-gold hover:text-heritage-green focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-heritage-gold focus-visible:ring-offset-2 focus-visible:ring-offset-heritage-green disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto"
+                        className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-heritage-gold/50 bg-heritage-forest px-5 py-2 text-xs font-bold uppercase tracking-wider text-heritage-gold transition hover:bg-heritage-gold hover:text-heritage-green focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-heritage-gold focus-visible:ring-offset-2 focus-visible:ring-offset-heritage-green disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto max-sm:bg-transparent max-sm:px-2"
                       >
                         <ShoppingBag aria-hidden="true" size={14} />
                         {parkCompleteOrderStatus === "already_present"
@@ -1739,7 +1764,10 @@ export const DormantFuturePaymentReviewStep = ({
                             : "Add to cart"}
                       </button>
                     ) : null}
-                    <SaveOrderButton variant="payment-panel" />
+                    <SaveOrderButton
+                      variant="payment-panel"
+                      className={onParkCompleteOrder ? "max-sm:bg-transparent max-sm:px-2" : "max-sm:col-span-2 max-sm:bg-transparent"}
+                    />
                   </div>
                 {onParkCompleteOrder && parkCompleteOrderStatus !== "idle" ? (
                   <p className="mt-3 text-xs leading-relaxed text-white/75">
