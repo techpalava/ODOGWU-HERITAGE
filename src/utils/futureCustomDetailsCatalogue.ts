@@ -44,6 +44,7 @@ export const CUSTOM_DETAILS_CORE_SECTION_ORDER = [
   "bum_shorts_fastening",
   "bum_shorts_pockets",
   "trouser_fastening",
+  "trouser_fit",
   "trouser_pockets",
   "skirt_length",
   "skirt_pockets",
@@ -57,7 +58,7 @@ const CORE_GROUPS_BY_PARENT_SECTION: Readonly<
   neck: ["neck_design"],
   standard_shorts: ["standard_shorts_fastening", "standard_shorts_pockets"],
   bum_shorts: ["bum_shorts_fastening", "bum_shorts_pockets"],
-  trousers: ["trouser_fastening", "trouser_pockets"],
+  trousers: ["trouser_fastening", "trouser_fit", "trouser_pockets"],
   skirts: ["skirt_length", "skirt_pockets"],
   suit_jacket: [
     "suit_jacket_construction",
@@ -69,6 +70,12 @@ const CORE_GROUPS_BY_PARENT_SECTION: Readonly<
   waistcoat: [
     "waistcoat_construction",
     "waistcoat_pockets",
+  ],
+  crop_blazer: [
+    "crop_blazer_construction",
+    "suit_jacket_lapel",
+    "suit_jacket_pockets",
+    "suit_jacket_lining",
   ],
 };
 
@@ -87,6 +94,7 @@ const PARENT_SECTIONS_BY_GARMENT: Readonly<
   agbada: ["shirt", "neck", "trousers"],
   suit_jacket: ["suit_jacket"],
   waistcoat: ["waistcoat"],
+  crop_blazer: ["crop_blazer"],
 };
 
 const ADDITIONAL_COST_PARENT_SECTION: Readonly<
@@ -113,6 +121,7 @@ export const CUSTOM_DETAILS_CONSTRUCTION_GROUPS = new Set<
   "skirt_length",
   "suit_jacket_construction",
   "waistcoat_construction",
+  "crop_blazer_construction",
 ]);
 
 export interface FutureCustomDetailsCatalogueOccurrence {
@@ -329,9 +338,13 @@ export const projectFutureCustomDetailsCatalogue = ({
     style,
     additionalGarmentConstructions,
   });
-  const coreOrder = relevantParentSections.flatMap(
-    (section) => CORE_GROUPS_BY_PARENT_SECTION[section],
-  );
+  const coreOrder = [
+    ...new Set(
+      relevantParentSections.flatMap(
+        (section) => CORE_GROUPS_BY_PARENT_SECTION[section],
+      ),
+    ),
+  ];
   const relevantParentSectionSet = new Set(relevantParentSections);
   const additionalRoleByKey = new Set(
     Object.keys(additionalGarmentConstructions?.byGarmentKey || {}),
@@ -389,7 +402,9 @@ export const projectFutureCustomDetailsCatalogue = ({
   };
 
   return {
-    coreGroups: coreOrder.map(makeGroup),
+    coreGroups: coreOrder
+      .map(makeGroup)
+      .filter((group) => group.selectionGroup !== "trouser_fit" || group.occurrences.length > 0),
     additionalCostGroups: ADDITIONAL_CLOTHES_COST_SECTION_ORDER.filter(
       (group) =>
         group !== "personalized_additional" &&

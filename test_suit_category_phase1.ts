@@ -91,9 +91,10 @@ for (const piece of SUIT_PIECES) {
     `${piece} must be a canonical physical garment type`,
   );
 }
-assert.deepEqual([...SUIT_GARMENT_TYPES], ["suit_jacket", "waistcoat"]);
+assert.deepEqual([...SUIT_GARMENT_TYPES], ["suit_jacket", "waistcoat", "crop_blazer"]);
 assert.equal(isSuitGarmentType("suit_jacket"), true);
 assert.equal(isSuitGarmentType("waistcoat"), true);
+assert.equal(isSuitGarmentType("crop_blazer"), true);
 for (const other of ["shirt", "trouser", "skirt", "agbada", "other"] as const) {
   assert.equal(isSuitGarmentType(other), false, `${other} is not a suit piece`);
 }

@@ -100,6 +100,7 @@ export const STEP_1_SELECTABLE_GARMENT_TYPES: readonly CanonicalPhysicalGarmentT
   "long_skirt",
   "suit_jacket",
   "waistcoat",
+  "crop_blazer",
 ];
 
 const step1GarmentDisplayRank = (garmentType: FabricGarmentType): number => {
@@ -149,6 +150,7 @@ export const STEP_1_GARMENT_DISPLAY_LABELS: Readonly<
   agbada: "Long Shirt (Agbada)",
   suit_jacket: "Suit Jacket",
   waistcoat: "Waistcoat",
+  crop_blazer: "Crop Blazer",
 };
 
 /**
@@ -556,6 +558,15 @@ export const STEP_1_GARMENT_CARD_PRESETS: readonly Step1GarmentCardPreset[] = [
     step4AllowedOptionIds: ["suit_jacket_single_breasted"],
     referenceImageVariant: "secondary",
   },
+  {
+    id: "female_crop_blazer",
+    garmentType: "crop_blazer",
+    label: "Crop Blazer",
+    selectionGroup: "crop_blazer_construction",
+    optionId: "crop_blazer_standard",
+    step4AllowedOptionIds: ["crop_blazer_standard"],
+    referenceImageVariant: "primary",
+  },
 ];
 
 const STEP_1_GARMENT_CARD_PRESET_BY_ID = new Map<
@@ -689,24 +700,25 @@ export const STEP_1_GARMENT_CATEGORY_GROUPS: readonly Step1CategoryGroup[] = [
   {
     groupId: "suits",
     title: "Suits",
-    helper: "Choose Male Suit or Female Suit — order a complete set or individual pieces",
+    helper: "Select individual suit pieces — pair with Trouser or Skirt above for a 2-piece or 3-piece set",
     presetIds: [
       "male_suit_jacket",
       "male_waistcoat",
       "female_suit_jacket",
+      "female_crop_blazer",
     ] as const,
     subGroups: [
       {
         subGroupId: "male_suit",
-        title: "Male Suit",
-        helper: "Top, Waistcoat (Men only), or full set",
+        title: "Male",
+        helper: "Select Suit Jacket, Waistcoat, or both",
         presetIds: ["male_suit_jacket", "male_waistcoat"] as const,
       },
       {
         subGroupId: "female_suit",
-        title: "Female Suit",
-        helper: "Top, Trouser, Standard Skirt, or Long Skirt",
-        presetIds: ["female_suit_jacket"] as const,
+        title: "Female",
+        helper: "Select Suit Jacket, Crop Blazer, or both",
+        presetIds: ["female_suit_jacket", "female_crop_blazer"] as const,
       },
     ],
   },

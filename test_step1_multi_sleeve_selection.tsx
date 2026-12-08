@@ -198,7 +198,7 @@ const shirtStyle = {
 } as unknown as StyleCategory;
 
 // =============================================================================
-// 1. All 20 cards additive selection, key uniqueness, Step 1 totals & Private Batch < 10
+// 1. All 21 cards additive selection, key uniqueness, Step 1 totals & Private Batch < 10
 // =============================================================================
 {
   let selection: GarmentTypeStepSelection = reconcileGarmentTypeStepSelection({
@@ -225,14 +225,14 @@ const shirtStyle = {
     }
   }
 
-  assert.equal(selection.selectedPresetIds?.length, 20, "All 20 Step 1 cards can be selected simultaneously");
-  assert.equal(selection.garmentTypes.length, 11, "garmentTypes stays deduplicated across 11 canonical customer types");
+  assert.equal(selection.selectedPresetIds?.length, 21, "All 21 Step 1 cards can be selected simultaneously");
+  assert.equal(selection.garmentTypes.length, 12, "garmentTypes stays deduplicated across 12 canonical customer types");
   const allSpecs = getStep1BaseGarmentSpecs(selection);
-  assert.equal(allSpecs.length, 20, "getStep1BaseGarmentSpecs emits all 20 occurrences");
+  assert.equal(allSpecs.length, 21, "getStep1BaseGarmentSpecs emits all 21 occurrences");
   assert.equal(
     new Set(allSpecs.map((spec) => spec.key)).size,
-    20,
-    "All 20 Step 1 occurrences have distinct keys",
+    21,
+    "All 21 Step 1 occurrences have distinct keys",
   );
   assert.equal(
     allSpecs.filter((spec) => spec.key.startsWith("base:preset:")).length,
@@ -241,8 +241,8 @@ const shirtStyle = {
   );
   assert.equal(
     allSpecs.filter((spec) => !spec.key.startsWith("base:preset:")).length,
-    11,
-    "11 primary cards keep canonical base:<garmentType> keys",
+    12,
+    "12 primary cards keep canonical base:<garmentType> keys",
   );
 
   assert.equal(parseBasePresetIdFromKey("base:preset:shirt_long_sleeve"), "shirt_long_sleeve");
@@ -260,13 +260,13 @@ const shirtStyle = {
     selectedBasePresetByGarment: selection.basePresetByGarment,
     normalizedCustomDetailCatalog: catalog,
   });
-  assert.equal(presentation.garmentCount, 20, "Step 1 garmentCount counts all 20 selected preset cards");
-  assert.equal(presentation.capacityUnits, 26, "14 x 1 unit + 4 Long Dress x 2 units + 2 Suit Jacket x 2 units = 26 half-fabric units");
-  assert.equal(presentation.fabricQuantity, 13, "26 half-fabric units require 13 fabrics");
+  assert.equal(presentation.garmentCount, 21, "Step 1 garmentCount counts all 21 selected preset cards");
+  assert.equal(presentation.capacityUnits, 27, "15 x 1 unit + 4 Long Dress x 2 units + 2 Suit Jacket x 2 units = 27 half-fabric units");
+  assert.equal(presentation.fabricQuantity, 14, "27 half-fabric units require 14 fabrics");
   assert.equal(
     presentation.constructionSubtotalCents,
     expectedSubtotalCents,
-    "Step 1 subtotal sums all 20 exact card prices without dropping or double-counting",
+    "Step 1 subtotal sums all 21 exact card prices without dropping or double-counting",
   );
   assert.equal(getGarmentTypeStageCompletion(selection).isComplete, true);
 

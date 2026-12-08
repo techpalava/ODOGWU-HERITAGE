@@ -119,6 +119,7 @@ const appendChoiceUnits = new Map([
   ["full_length_gown", 2],
   ["suit_jacket", 2],
   ["waistcoat", 1],
+  ["crop_blazer", 1],
 ]);
 
 assert.deepEqual(

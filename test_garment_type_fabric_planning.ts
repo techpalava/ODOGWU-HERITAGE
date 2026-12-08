@@ -335,7 +335,7 @@ assertPlanning([...halfCapacityGarments, "full_length_gown"], emptyState(), {
   requiredFabricQuantity: 5,
 });
 assertPlanning([...STEP_1_SELECTABLE_GARMENT_TYPES], emptyState(), {
-  requiredGarmentCount: 11,
+  requiredGarmentCount: 12,
   requiredFabricQuantity: 7,
 });
 
@@ -361,7 +361,7 @@ const staleInflatedState: FabricAllocationState = {
   awaitingFabricForPendingGarment: false,
 };
 assertPlanning([...STEP_1_SELECTABLE_GARMENT_TYPES], staleInflatedState, {
-  requiredGarmentCount: 11,
+  requiredGarmentCount: 12,
   requiredFabricQuantity: 7,
 });
 
@@ -433,8 +433,8 @@ const allEightWithAdditionalShirtState: FabricAllocationState = {
   awaitingFabricForPendingGarment: false,
 };
 assertPlanning([...STEP_1_SELECTABLE_GARMENT_TYPES], allEightWithAdditionalShirtState, {
-  requiredGarmentCount: 12,
-  requiredFabricQuantity: 7,
+  requiredGarmentCount: 13,
+  requiredFabricQuantity: 8,
 });
 assert.equal(
   getFutureGarmentFabricPlanning({
@@ -604,7 +604,7 @@ assertPlanning(
     awaitingFabricForPendingGarment: false,
   },
   {
-    requiredGarmentCount: 12,
+    requiredGarmentCount: 13,
     requiredFabricQuantity: 8,
   },
 );
@@ -666,10 +666,10 @@ const step2AllEight = getFutureGarmentFabricPlanning({
   garmentTypeSelection: createSelection([...STEP_1_SELECTABLE_GARMENT_TYPES]),
   fabricAllocationState: emptyState(),
 });
-assert.equal(step1AllEight.capacityUnits, 13);
-assert.equal(step1AllEight.garmentCount, 11);
+assert.equal(step1AllEight.capacityUnits, 14);
+assert.equal(step1AllEight.garmentCount, 12);
 assert.equal(step1AllEight.fabricQuantity, 7);
-assert.equal(step2AllEight.requiredGarmentCount, 11);
+assert.equal(step2AllEight.requiredGarmentCount, 12);
 assert.equal(step2AllEight.requiredFabricQuantity, 7);
 assert.equal(
   step1AllEight.fabricQuantity,
