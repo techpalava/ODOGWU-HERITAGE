@@ -43,6 +43,8 @@ try {
 
   assert.ok(classes(brand).has("flex") && classes(brand).has("items-center") && classes(brand).has("min-w-0"),
     "Brand uses flex, items-center, min-w-0");
+  assert.ok(classes(brand).has("justify-center") && classes(brand).has("sm:justify-start"),
+    "Brand lockup centers horizontally on mobile and left-aligns from sm up");
   assert.ok(classes(logo).has("shrink-0"), "Logo keeps its size without shrinking");
   assert.ok(![...classes(logo)].some(token => token.includes("translate-y")),
     "No translate-y logo offset hacks");
