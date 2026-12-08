@@ -22,7 +22,11 @@ import {
 } from "./src/utils/catalogHelpers";
 import {
   createEmptyGarmentScopedCustomDetailsState,
+  setGarmentScopedCustomDetailSelection,
 } from "./src/utils/garmentScopedCustomDetailsState";
+import { createEmptyAdditionalGarmentConstructionState } from "./src/utils/additionalGarmentConstructionState";
+import { projectFutureCustomDetailsCatalogue } from "./src/utils/futureCustomDetailsCatalogue";
+import { reconcileGarmentTypeStepSelection } from "./src/utils/garmentTypeStepState";
 import {
   GarmentTypeStep,
   formatGarmentTypeStepEuro,
@@ -43,11 +47,8 @@ import {
   resolveMeasurementProfile,
 } from "./src/utils/measurementBlueprint";
 import type {
-  CustomDetailDemographic,
   Step1GarmentCardPresetId,
-  CanonicalPhysicalGarmentType,
   FabricCapacityGarmentSpec,
-  CustomDetailSelectionGroup,
 } from "./src/types";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -124,7 +125,7 @@ console.log("=== Phase 3C Suit Category Tests ===\n");
 
 // 2. Uniform 2×2 Step 1 GarmentTypeStep UI
 {
-// let presetToggleFired: Step1GarmentCardPresetId | null = null;
+  let presetToggleFired: Step1GarmentCardPresetId | null = null;
   let renderer!: ReturnType<typeof create>;
   act(() => {
     renderer = create(
@@ -135,7 +136,7 @@ console.log("=== Phase 3C Suit Category Tests ===\n");
         onGarmentTypesChange: () => undefined,
         onDemographicsChange: () => undefined,
         onConstructionDefaultsChange: () => undefined,
-        // onPresetToggle: (pid) => { presetToggleFired = pid; },
+        onPresetToggle: (pid) => { presetToggleFired = pid; },
       }),
     );
   });
@@ -198,6 +199,14 @@ console.log("=== Phase 3C Suit Category Tests ===\n");
   assert.equal(/kaftan/i.test(allText), false, "Customer-visible text must never contain Kaftan");
   assert.equal(/knicker/i.test(allText), false, "Customer-visible text must never contain Knicker");
 
+  const cropBlazerSelectBtn = femaleCropBlazerCard.findByProps({
+    "data-testid": "step1-garment-select-female_crop_blazer",
+  });
+  act(() => {
+    cropBlazerSelectBtn.props.onClick();
+  });
+  assert.equal(presetToggleFired, "female_crop_blazer");
+
   act(() => { renderer.unmount(); });
   console.log("PASS: 2. Uniform 2×2 Step 1 UI (Male 2 cards, Female 2 cards, zero legacy controls, zero forbidden copy)");
 }
@@ -250,12 +259,13 @@ console.log("=== Phase 3C Suit Category Tests ===\n");
 
   // 3.6 Deduplicated Step 4 groups when both suit_jacket + crop_blazer ordered
   // crop_blazer shares suit_jacket_lapel, suit_jacket_pockets, suit_jacket_lining (but has its own crop_blazer_construction)
+  const bothSelection = reconcileGarmentTypeStepSelection({
+    selectedGarmentTypes: ["suit_jacket", "crop_blazer"],
+    selectedDemographic: "unisex",
+    normalizedCustomDetailCatalog: catalog,
+  }).selection;
   const bothReconciliation = reconcileGarmentScopedCustomDetails({
-    garmentTypeSelection: {
-      garmentTypes: ["suit_jacket", "crop_blazer"],
-      demographic: "unisex",
-      constructionByGarment: {},
-    },
+    garmentTypeSelection: bothSelection,
     catalogInspection,
     existingState: createEmptyGarmentScopedCustomDetailsState(),
   });
@@ -285,6 +295,48 @@ console.log("=== Phase 3C Suit Category Tests ===\n");
     cropBlazerGroupsBoth.some((g) => g.selectionGroup === "suit_jacket_vents"),
     false,
     "crop_blazer must not have suit_jacket_vents",
+  );
+
+  // Verify projectFutureCustomDetailsCatalogue deduplicates shared groups across suit_jacket + crop_blazer
+  const emptyAdditionalConstructions = createEmptyAdditionalGarmentConstructionState();
+  const bothCatalogue = projectFutureCustomDetailsCatalogue({
+    garmentTypeSelection: bothSelection,
+    style: null,
+    reconciliation: bothReconciliation,
+    activeOptions: catalogInspection.activeOptions,
+    additionalGarments: [],
+    additionalGarmentConstructions: emptyAdditionalConstructions,
+    showAdditionalClothesCosts: true,
+  });
+  for (const sg of sharedSelectionGroups) {
+    const matchingGroups = bothCatalogue.coreGroups.filter(
+      (g) => g.selectionGroup === sg,
+    );
+    assert.equal(
+      matchingGroups.length,
+      1,
+      `projectFutureCustomDetailsCatalogue must emit ${sg} once when both suit_jacket and crop_blazer are selected`,
+    );
+    assert.deepEqual(
+      matchingGroups[0].occurrences.map((o) => o.subject.garmentKey).sort(),
+      ["base:crop_blazer", "base:suit_jacket"],
+    );
+  }
+  const ventsGroup = bothCatalogue.coreGroups.find(
+    (g) => g.selectionGroup === "suit_jacket_vents",
+  );
+  assert.ok(ventsGroup);
+  assert.deepEqual(
+    ventsGroup.occurrences.map((o) => o.subject.garmentKey),
+    ["base:suit_jacket"],
+  );
+  const cropConstructionGroup = bothCatalogue.coreGroups.find(
+    (g) => g.selectionGroup === "crop_blazer_construction",
+  );
+  assert.ok(cropConstructionGroup);
+  assert.deepEqual(
+    cropConstructionGroup.occurrences.map((o) => o.subject.garmentKey),
+    ["base:crop_blazer"],
   );
 
   console.log("PASS: 3a. Canonical crop_blazer (€90, 1/2 fabric, Step 4 locked, no vents, deduplicated groups)");
@@ -384,54 +436,96 @@ console.log("=== Phase 3C Suit Category Tests ===\n");
     "trouser_fit must NOT appear for Male-only trouser",
   );
 
+  const emptyAdditionalForTrouser = createEmptyAdditionalGarmentConstructionState();
+  const femaleTrouserCatalogue = projectFutureCustomDetailsCatalogue({
+    garmentTypeSelection: {
+      garmentTypes: ["trouser"],
+      demographic: "female",
+      constructionByGarment: {},
+    },
+    style: null,
+    reconciliation: femaleTrouserRecon,
+    activeOptions: catalogInspection.activeOptions,
+    additionalGarments: [],
+    additionalGarmentConstructions: emptyAdditionalForTrouser,
+    showAdditionalClothesCosts: true,
+  });
+  const femaleFitGroup = femaleTrouserCatalogue.coreGroups.find(
+    (g) => g.selectionGroup === "trouser_fit",
+  );
+  assert.ok(femaleFitGroup);
+  assert.deepEqual(
+    femaleFitGroup.occurrences.map((o) => o.subject.garmentKey),
+    ["base:trouser"],
+  );
+  const maleTrouserCatalogue = projectFutureCustomDetailsCatalogue({
+    garmentTypeSelection: {
+      garmentTypes: ["trouser"],
+      demographic: "male",
+      constructionByGarment: {},
+    },
+    style: null,
+    reconciliation: maleTrouserRecon,
+    activeOptions: catalogInspection.activeOptions,
+    additionalGarments: [],
+    additionalGarmentConstructions: emptyAdditionalForTrouser,
+    showAdditionalClothesCosts: true,
+  });
+  assert.equal(
+    maleTrouserCatalogue.coreGroups.some((g) => g.selectionGroup === "trouser_fit"),
+    false,
+    "projectFutureCustomDetailsCatalogue must omit trouser_fit completely for Male-only trouser orders",
+  );
+
   // 4.3 AI Try-On exposes trouser_fit as "Fit"
   const fitEntry = Array.from(AI_TRY_ON_VISIBLE_OPTIONS.values()).find((opt) => opt.field === "Fit");
   assert.ok(fitEntry, "AI_TRY_ON_VISIBLE_OPTIONS must contain a 'Fit' field for trouser_fit");
   assert.equal(fitEntry.field, "Fit");
 
-  // 4.4 AI Try-On details include trouser_fit for female/unisex
-  const femaleSource = {
-    occurrences: [{ garmentKey: "base:trouser", garmentType: "trouser" as CanonicalPhysicalGarmentType }],
-    garmentTypeSelection: {
-      garmentTypes: ["trouser" as CanonicalPhysicalGarmentType],
-      demographic: "female" as CustomDetailDemographic,
-      constructionByGarment: {
-        trouser: {
-          status: "resolved" as const,
-          garmentType: "trouser" as CanonicalPhysicalGarmentType,
-          totalPriceCents: 0,
-          totalPrice: 0,
-          components: [{ componentKey: "trouser:trouser_fit:trouser_fit_slim", optionId: "trouser_fit_slim", selectionGroup: "trouser_fit" as CustomDetailSelectionGroup, priceCents: 0, price: 0 }],
-        },
-      },
-    },
-    additionalGarmentConstructions: null,
-    garmentScopedCustomDetails: null,
-    decorativeFeaturesByGarmentKey: {},
-    monogramPlacementByGarmentKey: {},
-    fabricAllocations: null,
-    fabrics: null,
-    swatchFabricCode: null,
-  };
-  const femaleOrderDetails = buildAiTryOnOrderDetails(femaleSource);
-  assert.ok(femaleOrderDetails, "AI Try-On order details must be generated for female trouser");
-  const fitDetail = femaleOrderDetails?.garments.flatMap((g) => g.optionIds).find((id) => id.startsWith("trouser_fit_"));
-  assert.ok(fitDetail, "AI Try-On order details must include trouser_fit option for female trouser");
+  // 4.4 AI Try-On details read trouser_fit from real garmentScopedCustomDetails state
+  const trouserConstruction = resolveGarmentConstructionPricingForOptionId(
+    "trouser",
+    "trouser_rope",
+    catalog,
+  );
+  assert.equal(trouserConstruction.status, "resolved");
 
-  const maleSource = {
-    occurrences: [{ garmentKey: "base:trouser", garmentType: "trouser" as CanonicalPhysicalGarmentType }],
-    garmentTypeSelection: {
-      garmentTypes: ["trouser" as CanonicalPhysicalGarmentType],
-      demographic: "male" as CustomDetailDemographic,
-      constructionByGarment: {
-        trouser: {
-          status: "resolved" as const,
-          garmentType: "trouser" as CanonicalPhysicalGarmentType,
-          totalPriceCents: 0,
-          totalPrice: 0,
-          components: [],
-        },
+  for (const fitOptionId of ["trouser_fit_slim", "trouser_fit_loose"] as const) {
+    const scopedWithFit = setGarmentScopedCustomDetailSelection(
+      createEmptyGarmentScopedCustomDetailsState(),
+      "base:trouser",
+      "trouser_fit",
+      fitOptionId,
+    );
+    const femaleOrderDetails = buildAiTryOnOrderDetails({
+      occurrences: [{ garmentKey: "base:trouser", garmentType: "trouser" }],
+      garmentTypeSelection: {
+        garmentTypes: ["trouser"],
+        demographic: "female",
+        constructionByGarment: { trouser: trouserConstruction },
       },
+      additionalGarmentConstructions: null,
+      garmentScopedCustomDetails: scopedWithFit,
+      decorativeFeaturesByGarmentKey: {},
+      monogramPlacementByGarmentKey: {},
+      fabricAllocations: null,
+      fabrics: null,
+      swatchFabricCode: null,
+    });
+    assert.ok(femaleOrderDetails, "AI Try-On order details must be generated for female trouser");
+    assert.equal(
+      femaleOrderDetails?.garments.flatMap((g) => g.optionIds).includes(fitOptionId),
+      true,
+      `AI Try-On order details must include ${fitOptionId} from garmentScopedCustomDetails`,
+    );
+  }
+
+  const maleOrderDetails = buildAiTryOnOrderDetails({
+    occurrences: [{ garmentKey: "base:trouser", garmentType: "trouser" }],
+    garmentTypeSelection: {
+      garmentTypes: ["trouser"],
+      demographic: "male",
+      constructionByGarment: { trouser: trouserConstruction },
     },
     additionalGarmentConstructions: null,
     garmentScopedCustomDetails: null,
@@ -440,8 +534,7 @@ console.log("=== Phase 3C Suit Category Tests ===\n");
     fabricAllocations: null,
     fabrics: null,
     swatchFabricCode: null,
-  };
-  const maleOrderDetails = buildAiTryOnOrderDetails(maleSource);
+  });
   assert.ok(maleOrderDetails, "AI Try-On order details must be generated for male trouser");
   const maleFitOption = maleOrderDetails?.garments.flatMap((g) => g.optionIds).find((id) => id.startsWith("trouser_fit_"));
   assert.equal(maleFitOption, undefined, "AI Try-On order details must NOT include trouser_fit option for male trouser");
