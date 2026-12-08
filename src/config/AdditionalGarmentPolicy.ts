@@ -87,6 +87,9 @@ export const resolveAdditionalGarmentPolicyCandidates = (
     if (spec.garmentType === "waistcoat" && demographic?.isFemale) {
       continue;
     }
+    if (spec.garmentType === "crop_blazer" && demographic?.isMale) {
+      continue;
+    }
     candidates.set(spec.garmentType, {
       garmentType: spec.garmentType,
       eligibilityRule: "same_type",
@@ -136,6 +139,7 @@ export const ADDITIONAL_GARMENT_DISPLAY_ORDER: Readonly<
   other: 100,
   suit_jacket: 110,
   waistcoat: 115,
+  crop_blazer: 118,
 };
 
 export const sortAdditionalGarmentPolicyCandidates = <

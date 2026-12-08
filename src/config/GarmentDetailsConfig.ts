@@ -47,6 +47,7 @@ export const CUSTOM_DETAIL_SELECTION_GROUPS: StandardCustomDetailSelectionGroup[
   "bum_shorts_fastening",
   "bum_shorts_pockets",
   "trouser_fastening",
+  "trouser_fit",
   "trouser_pockets",
   "skirt_length",
   "skirt_pockets",
@@ -57,6 +58,7 @@ export const CUSTOM_DETAIL_SELECTION_GROUPS: StandardCustomDetailSelectionGroup[
   "suit_jacket_lining",
   "waistcoat_construction",
   "waistcoat_pockets",
+  "crop_blazer_construction",
 ];
 
 export const CUSTOM_DETAIL_SELECTION_GROUP_ORDER: Readonly<
@@ -73,6 +75,7 @@ export const CUSTOM_DETAIL_SELECTION_GROUP_ORDER: Readonly<
   bum_shorts_fastening: 80,
   bum_shorts_pockets: 90,
   trouser_fastening: 100,
+  trouser_fit: 105,
   trouser_pockets: 110,
   standard_shorts_fastening: 120,
   standard_shorts_pockets: 130,
@@ -83,6 +86,7 @@ export const CUSTOM_DETAIL_SELECTION_GROUP_ORDER: Readonly<
   suit_jacket_lining: 180,
   waistcoat_construction: 190,
   waistcoat_pockets: 200,
+  crop_blazer_construction: 210,
 };
 
 export const CUSTOM_DETAIL_OPTION_ORDER: Readonly<Record<string, number>> = {
@@ -96,6 +100,7 @@ export const CUSTOM_DETAIL_OPTION_ORDER: Readonly<Record<string, number>> = {
   additional_garment_full_length_gown: 80,
   additional_garment_suit_jacket: 90,
   additional_garment_waistcoat: 100,
+  additional_garment_crop_blazer: 110,
   shirt_std_short: 10,
   shirt_std_midlong: 20,
   shirt_long_short: 30,
@@ -143,6 +148,8 @@ export const CUSTOM_DETAIL_OPTION_ORDER: Readonly<Record<string, number>> = {
   trouser_elastic: 20,
   trouser_belt: 30,
   trouser_rope_elastic: 40,
+  trouser_fit_slim: 10,
+  trouser_fit_loose: 20,
   trouser_pocket_regular: 10,
   trouser_pocket_back: 20,
   trouser_pocket_none: 30,
@@ -190,6 +197,10 @@ export const CUSTOM_DETAIL_SELECTION_GROUP_PRESENTATION: Readonly<
     title: "Fastening",
     description: "Up to the ankle",
   },
+  trouser_fit: {
+    title: "Trouser Fit",
+    description: "Up to the ankle",
+  },
   trouser_pockets: {
     title: "Pockets",
     description: "Up to the ankle",
@@ -220,6 +231,9 @@ export const CUSTOM_DETAIL_SELECTION_GROUP_PRESENTATION: Readonly<
   },
   waistcoat_pockets: {
     title: "Pockets",
+  },
+  crop_blazer_construction: {
+    title: "Crop Blazer Construction",
   },
 };
 
@@ -258,7 +272,8 @@ export type CustomDetailParentSectionId =
   | "trousers"
   | "skirts"
   | "suit_jacket"
-  | "waistcoat";
+  | "waistcoat"
+  | "crop_blazer";
 
 export const CUSTOM_DETAIL_PARENT_SECTION_ORDER: readonly CustomDetailParentSectionId[] = [
   "additional_garment",
@@ -270,7 +285,8 @@ export const CUSTOM_DETAIL_PARENT_SECTION_ORDER: readonly CustomDetailParentSect
   "trousers",
   "standard_shorts",
   "suit_jacket",
-  "waistcoat"
+  "waistcoat",
+  "crop_blazer"
 ];
 
 export const CUSTOM_DETAIL_PARENT_SECTION_PRESENTATION: Readonly<
@@ -286,6 +302,7 @@ export const CUSTOM_DETAIL_PARENT_SECTION_PRESENTATION: Readonly<
   skirts: { title: "SKIRTS (LADIES)" },
   suit_jacket: { title: "SUIT JACKET" },
   waistcoat: { title: "WAISTCOAT" },
+  crop_blazer: { title: "CROP BLAZER" },
 };
 
 export const CUSTOM_DETAIL_SELECTION_GROUP_TO_PARENT_SECTION: Readonly<
@@ -302,6 +319,7 @@ export const CUSTOM_DETAIL_SELECTION_GROUP_TO_PARENT_SECTION: Readonly<
   bum_shorts_fastening: "bum_shorts",
   bum_shorts_pockets: "bum_shorts",
   trouser_fastening: "trousers",
+  trouser_fit: "trousers",
   trouser_pockets: "trousers",
   skirt_length: "skirts",
   skirt_pockets: "skirts",
@@ -312,6 +330,7 @@ export const CUSTOM_DETAIL_SELECTION_GROUP_TO_PARENT_SECTION: Readonly<
   suit_jacket_lining: "suit_jacket",
   waistcoat_construction: "waistcoat",
   waistcoat_pockets: "waistcoat",
+  crop_blazer_construction: "crop_blazer",
 };
 
 
@@ -445,6 +464,7 @@ export const CUSTOM_DETAIL_SELECTION_GROUP_SUMMARY_TITLE: Readonly<
   bum_shorts_fastening: "Bum Shorts Fastening",
   bum_shorts_pockets: "Bum Shorts Pockets",
   trouser_fastening: "Trouser Fastening",
+  trouser_fit: "Trouser Fit",
   trouser_pockets: "Trouser Pockets",
   skirt_length: "Skirt Length",
   skirt_pockets: "Skirt Pockets",
@@ -455,6 +475,7 @@ export const CUSTOM_DETAIL_SELECTION_GROUP_SUMMARY_TITLE: Readonly<
   suit_jacket_lining: "Jacket Lining",
   waistcoat_construction: "Waistcoat Construction",
   waistcoat_pockets: "Pockets",
+  crop_blazer_construction: "Crop Blazer Construction",
   shirt_additional: "Shirts - Additional",
   dress_additional: "Dress - Additional",
   neck_additional: "Neck Design - Additional",
@@ -524,6 +545,7 @@ const ADDITIONAL_PHYSICAL_GARMENT_OPTION_ORDER: Readonly<
   additional_garment_full_length_gown: 80,
   additional_garment_suit_jacket: 90,
   additional_garment_waistcoat: 100,
+  additional_garment_crop_blazer: 110,
 };
 
 const createAdditionalPhysicalGarmentOption = (
@@ -608,6 +630,11 @@ export const SEED_CUSTOM_DETAIL_CATALOG: CustomDetailOption[] = [
     "waistcoat",
     "Waistcoat",
     "Add one separately tailored waistcoat.",
+  ),
+  createAdditionalPhysicalGarmentOption(
+    "crop_blazer",
+    "Crop Blazer",
+    "Add one separately tailored female crop blazer.",
   ),
 
   // SHIRT LENGTH AND SLEEVE LENGTH
@@ -1331,6 +1358,36 @@ export const SEED_CUSTOM_DETAIL_CATALOG: CustomDetailOption[] = [
     updatedAt: new Date().toISOString()
   },
 {
+    id: "trouser_fit_slim",
+    label: "Slim Fit",
+    description: "Tailored slim-cut trouser silhouette.",
+    priceCents: 0,
+    garmentGroup: "trousers",
+    eligibleDemographics: ["female", "unisex"],
+    selectionGroup: "trouser_fit",
+    displayOrder: 10,
+    required: false,
+    active: true,
+    allowMultiple: false,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString()
+  },
+{
+    id: "trouser_fit_loose",
+    label: "Loose Fit",
+    description: "Relaxed wide-leg loose-cut trouser silhouette.",
+    priceCents: 0,
+    garmentGroup: "trousers",
+    eligibleDemographics: ["female", "unisex"],
+    selectionGroup: "trouser_fit",
+    displayOrder: 20,
+    required: false,
+    active: true,
+    allowMultiple: false,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString()
+  },
+{
     id: "trouser_pocket_regular",
     label: "Regular Side Waist Pockets",
     description: "Standard side pockets on the waist.",
@@ -1939,6 +1996,23 @@ export const SEED_CUSTOM_DETAIL_CATALOG: CustomDetailOption[] = [
     eligibleDemographics: ["unisex"],
     selectionGroup: "waistcoat_pockets",
     displayOrder: 20,
+    required: true,
+    active: true,
+    allowMultiple: false,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString()
+  },
+
+  // FEMALE CROP BLAZER — CONSTRUCTION
+  {
+    id: "crop_blazer_standard",
+    label: "Crop Blazer",
+    description: "Tailored short-sleeve cropped blazer for women's Ankara suits.",
+    priceCents: 9000,
+    garmentGroup: "crop_blazer",
+    eligibleDemographics: ["female", "unisex"],
+    selectionGroup: "crop_blazer_construction",
+    displayOrder: 10,
     required: true,
     active: true,
     allowMultiple: false,

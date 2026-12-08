@@ -75,8 +75,9 @@ const textContent = (node: ReactTestInstance | string | null): string =>
     ["male_suit_jacket", "Suit Jacket — Male", 110],
     ["male_waistcoat", "Waistcoat (Men)", 55],
     ["female_suit_jacket", "Suit Jacket — Female", 110],
+    ["female_crop_blazer", "Crop Blazer", 90],
   ];
-  assert.equal(STEP_1_GARMENT_CARD_PRESETS.length, 20);
+  assert.equal(STEP_1_GARMENT_CARD_PRESETS.length, 21);
 
   const markup = renderToStaticMarkup(
     createElement(GarmentTypeStep, {

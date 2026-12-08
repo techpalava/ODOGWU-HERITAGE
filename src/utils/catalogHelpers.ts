@@ -49,6 +49,7 @@ const VALID_GARMENT_GROUPS = new Set<CustomDetailGarmentGroup>([
   "skirt",
   "suit_jacket",
   "waistcoat",
+  "crop_blazer",
   "personalized",
 ]);
 
@@ -65,6 +66,7 @@ export const CLOTHING_PRICE_SELECTION_GROUPS: readonly CustomDetailSelectionGrou
   "skirt_length",
   "suit_jacket_construction",
   "waistcoat_construction",
+  "crop_blazer_construction",
 ];
 
 const CLOTHING_PRICE_SELECTION_GROUP_SET =

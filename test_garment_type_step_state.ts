@@ -49,6 +49,7 @@ const initial = reconcileGarmentTypeStepSelection({
     "standard_shorts",
     "bum_shorts",
     "kaftan",
+    "crop_blazer",
   ],
   selectedDemographic: "unisex",
   normalizedCustomDetailCatalog: catalog,
@@ -59,7 +60,7 @@ assert.deepEqual(initial.selection.audienceSelection, {
   schemaVersion: GARMENT_TYPE_AUDIENCE_SCHEMA_VERSION,
   demographics: ["unisex"],
 });
-assert.equal(Object.keys(initial.selection.constructionByGarment).length, 10);
+assert.equal(Object.keys(initial.selection.constructionByGarment).length, 11);
 
 const shirt = initial.selection.constructionByGarment.shirt;
 const kaftan = initial.selection.constructionByGarment.kaftan;
@@ -422,7 +423,7 @@ const controlled = getGarmentTypeStepControlledState(initial.selection);
 assert.deepEqual(controlled.selectedGarmentTypes, allGarments);
 assert.deepEqual(controlled.selectedDemographics, ["unisex"]);
 assert.equal(controlled.selectedDemographic, "unisex");
-assert.equal(controlled.constructionDefaults.length, 10);
+assert.equal(controlled.constructionDefaults.length, 11);
 
 const demographicChanged = reduceGarmentTypeStepSelection(
   initial.selection,

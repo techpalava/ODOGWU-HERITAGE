@@ -24,6 +24,7 @@ const CUSTOM_DETAIL_GARMENT_GROUP_SET = new Set<CustomDetailGarmentGroup>([
   "skirt",
   "suit_jacket",
   "waistcoat",
+  "crop_blazer",
   "personalized",
 ]);
 const CUSTOM_DETAIL_GROUP_ORDER = new Map(

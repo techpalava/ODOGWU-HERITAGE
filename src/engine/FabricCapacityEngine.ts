@@ -52,6 +52,7 @@ export const FABRIC_APPEND_GARMENT_CHOICES: readonly FabricAppendGarmentChoice[]
   createAppendGarmentChoice("full_length_gown"),
   createAppendGarmentChoice("suit_jacket"),
   createAppendGarmentChoice("waistcoat"),
+  createAppendGarmentChoice("crop_blazer"),
 ];
 
 export function getFabricGarmentLabel(
@@ -77,6 +78,7 @@ export function getFabricGarmentLabel(
     case "bum_shorts": return "Bum Shorts";
     case "suit_jacket": return "Suit Jacket";
     case "waistcoat": return "Waistcoat";
+    case "crop_blazer": return "Crop Blazer";
     case "agbada": return "Agbada";
     case "other": return "Other Garment";
   }

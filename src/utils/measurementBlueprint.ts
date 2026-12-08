@@ -1754,6 +1754,7 @@ const MEASUREMENT_CM_BOUNDS_BY_ID: Partial<
   chest_bust_circumference: { minCm: 30, maxCm: 200 },
   suit_jacket_length: { minCm: 50, maxCm: 100 },
   waistcoat_length: { minCm: 35, maxCm: 80 },
+  crop_blazer_length: { minCm: 30, maxCm: 75 },
 };
 
 const MEASUREMENT_CM_BOUNDS_BY_KIND: Record<MeasurementKind, MeasurementCmBounds> = {

@@ -96,6 +96,10 @@ export const CUSTOM_DETAIL_PHYSICAL_COMPONENTS_BY_GARMENT: Readonly<
   ],
   suit_jacket: parentComponent("suit_jacket", "suit_jacket", ["suit_jacket"]),
   waistcoat: parentComponent("waistcoat", "waistcoat", ["waistcoat"]),
+  crop_blazer: parentComponent("crop_blazer", "crop_blazer", [
+    "crop_blazer",
+    "suit_jacket",
+  ]),
 };
 
 const CANONICAL_PHYSICAL_GARMENT_TYPE_SET = new Set<string>(
