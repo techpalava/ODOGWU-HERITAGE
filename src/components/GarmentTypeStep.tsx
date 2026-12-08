@@ -99,6 +99,10 @@ export const STEP1_GARMENT_REFERENCE_FRAME_CLASS =
 export const STEP1_GARMENT_REFERENCE_FRAME_CLASS_MOBILE =
   STEP1_GARMENT_REFERENCE_FRAME_CLASS;
 
+/** Uniform card grid used by all Step 1 category groups (shirts, dresses, suits, skirts, trousers). */
+export const STEP1_GARMENT_CARD_GRID_CLASS =
+  "grid min-w-0 grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2.5";
+
 export const STEP1_GARMENT_SELECT_ATTENTION_CLASS =
   "motion-safe:animate-step1-select-attention motion-reduce:animate-none";
 
@@ -999,12 +1003,16 @@ export const GarmentTypeStep = ({
                   )}
                 </div>
                 {group.subGroups ? (
-                  <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                    {group.subGroups.map((subGroup) => (
+                  <div className="space-y-4">
+                    {group.subGroups.map((subGroup, subIndex) => (
                       <div
                         key={subGroup.subGroupId}
                         data-testid={`step1-category-subgroup-${subGroup.subGroupId}`}
-                        className="flex h-full flex-col gap-2.5 rounded-2xl border border-heritage-gold/40 bg-white/55 p-3 sm:p-3.5"
+                        className={
+                          subIndex > 0
+                            ? "space-y-2.5 border-t border-heritage-gold/20 pt-3.5"
+                            : "space-y-2.5"
+                        }
                       >
                         <div className="flex min-w-0 items-center justify-between gap-2">
                           <h5 className="font-semibold text-heritage-ink">{subGroup.title}</h5>
@@ -1013,9 +1021,8 @@ export const GarmentTypeStep = ({
                           </span>
                         </div>
                         <div
-                          className={`grid min-w-0 flex-1 grid-cols-1 gap-2.5 ${
-                            subGroup.presetIds.length > 1 ? "sm:grid-cols-2" : ""
-                          }`}
+                          data-step1-card-grid="uniform"
+                          className={STEP1_GARMENT_CARD_GRID_CLASS}
                         >
                           {subGroup.presetIds.map((presetId) => {
                             const category = presentation.categories.find((c) => c.presetId === presetId);
@@ -1028,7 +1035,10 @@ export const GarmentTypeStep = ({
                     ))}
                   </div>
                 ) : (
-                  <div className="grid min-w-0 grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2.5">
+                  <div
+                    data-step1-card-grid="uniform"
+                    className={STEP1_GARMENT_CARD_GRID_CLASS}
+                  >
                     {group.presetIds.map((presetId) => {
                       const category = presentation.categories.find((c) => c.presetId === presetId);
                       if (!category) return null;
