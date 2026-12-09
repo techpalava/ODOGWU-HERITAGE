@@ -63,6 +63,23 @@ const emitAdminSnapshot = () => {
   subscribers.forEach((subscriber) => subscriber(snapshot));
 };
 
+const uploadedStyleImages: string[] = [];
+const cardScrollCalls: string[] = [];
+const cardFocusCalls: string[] = [];
+
+// Minimal FileReader so the Add Design upload path runs under Node.
+class FakeFileReader {
+  result: string | null = null;
+  error: unknown = null;
+  onload: (() => void) | null = null;
+  onerror: (() => void) | null = null;
+  readAsDataURL(_file: unknown) {
+    this.result = "data:image/png;base64,iVBORw0KGgo=";
+    queueMicrotask(() => this.onload?.());
+  }
+}
+Object.assign(globalThis, { FileReader: FakeFileReader });
+
 const persistence: DesignStylePublicationDependencies = {
   readCurrent: async () =>
     committedRecord
@@ -72,8 +89,10 @@ const persistence: DesignStylePublicationDependencies = {
           currentImage: committedRecord.presentation.image,
         }
       : null,
-  uploadReplacementImage: async () => {
-    throw new Error("No replacement upload expected in defaults test.");
+  uploadReplacementImage: async (styleId, dataUrl) => {
+    assert.match(dataUrl, /^data:image\//, "only the Add Design data URL is uploaded");
+    uploadedStyleImages.push(styleId);
+    return `https://example.test/uploads/${styleId}.webp`;
   },
   commitAuthoritativeRecord: async ({ record, expectedPublicRevision }) => {
     assert.equal(expectedPublicRevision, committedRecord?.publicRevision ?? 0);
@@ -130,10 +149,23 @@ const submitStyleForm = async () => {
   });
 };
 
-const openFirstStyleInList = async () => {
-  const editButton = renderer!.root
+const findEditButton = () =>
+  renderer!.root
     .findAllByType("button")
     .find((btn) => textContent(btn).trim() === "Edit Garment Option");
+
+const openFirstStyleInList = async () => {
+  if (!findEditButton()) {
+    // Published/disabled styles are listed under Style Configuration, not Drafts.
+    const allStylesTab = renderer!.root
+      .findAllByProps({ role: "tab" })
+      .find((tab) => textContent(tab).trim() === "Style Configuration");
+    assert.ok(allStylesTab, "Style Configuration tab must exist.");
+    await act(async () => {
+      allStylesTab.props.onClick();
+    });
+  }
+  const editButton = findEditButton();
   assert.ok(editButton, "Edit Garment Option button must exist.");
   await act(async () => {
     editButton.props.onClick();
@@ -208,29 +240,127 @@ try {
         initialTab: "styles",
       }),
       {
-        createNodeMock: (element) =>
-          element.props?.["data-testid"] === "admin-record-editor"
-            ? {
-                scrollIntoView: (options?: unknown) => {
-                  editorScrollCalls.push(options);
-                },
-                focus: (options?: unknown) => {
-                  editorFocusCalls.push(options);
-                },
-              }
-            : null,
+        createNodeMock: (element) => {
+          const testId = String(element.props?.["data-testid"] ?? "");
+          if (testId === "admin-record-editor") {
+            return {
+              scrollIntoView: (options?: unknown) => {
+                editorScrollCalls.push(options);
+              },
+              focus: (options?: unknown) => {
+                editorFocusCalls.push(options);
+              },
+            };
+          }
+          if (testId.startsWith("admin-style-card-")) {
+            const cardId = testId.slice("admin-style-card-".length);
+            return {
+              scrollIntoView: () => {
+                cardScrollCalls.push(cardId);
+              },
+              focus: () => {
+                cardFocusCalls.push(cardId);
+              },
+            };
+          }
+          return null;
+        },
       },
     );
   });
 
-  const addButton = renderer!.root
-    .findAllByType("button")
-    .find((btn) => textContent(btn).includes("Add Design Style"));
-  assert.ok(addButton, "Add Design Style button must exist.");
+  // The old "Add Design Style" button is now an "Add Design" tab whose panel
+  // only shows an upload dropzone.
+  assert.equal(
+    renderer!.root
+      .findAllByType("button")
+      .some((btn) => textContent(btn).includes("Add Design Style")),
+    false,
+    "The Add Design Style button must be replaced by the Add Design tab.",
+  );
+  const tabs = () => renderer!.root.findAllByProps({ role: "tab" });
+  assert.deepEqual(
+    tabs().map((tab) => textContent(tab).replace(/\d+$/, "").trim()),
+    ["Add Design", "Style Configuration", "Drafts", "Categories", "Custom Detail Catalogue"],
+  );
+  assert.equal(
+    renderer!.root.findAllByProps({ role: "tablist" }).length,
+    1,
+  );
+  const selectedTabLabel = () =>
+    textContent(tabs().find((tab) => tab.props["aria-selected"] === true)!)
+      .replace(/\d+$/, "")
+      .trim();
+  assert.equal(selectedTabLabel(), "Style Configuration");
+  assert.deepEqual(
+    tabs().map((tab) => tab.props.tabIndex),
+    [-1, 0, -1, -1, -1],
+    "roving tabindex: only the selected tab is tabbable",
+  );
 
+  // Arrow keys move between tabs (wrapping) and Home/End jump to the ends.
+  const pressTabKey = async (key: string) => {
+    await act(async () => {
+      renderer!.root.findByProps({ role: "tablist" }).props.onKeyDown({
+        key,
+        preventDefault: () => undefined,
+      });
+    });
+  };
+  await pressTabKey("ArrowRight");
+  assert.equal(selectedTabLabel(), "Drafts");
+  await pressTabKey("ArrowLeft");
+  assert.equal(selectedTabLabel(), "Style Configuration");
+  await pressTabKey("Home");
+  assert.equal(selectedTabLabel(), "Add Design");
+  await pressTabKey("ArrowLeft");
+  assert.equal(selectedTabLabel(), "Custom Detail Catalogue");
+  await pressTabKey("End");
+  assert.equal(selectedTabLabel(), "Custom Detail Catalogue");
+  await pressTabKey("ArrowRight");
+  assert.equal(selectedTabLabel(), "Add Design");
+
+  // Add Design panel: only the upload dropzone (no form fields, no buttons).
+  const addPanel = renderer!.root.findByProps({ "data-testid": "admin-add-design-panel" });
+  assert.equal(addPanel.props.role, "tabpanel");
+  assert.equal(addPanel.props["aria-labelledby"], "style-tab-add");
+  assert.equal(addPanel.findAllByType("button").length, 0);
+  assert.equal(addPanel.findAllByType("select").length, 0);
+  assert.equal(addPanel.findAllByType("textarea").length, 0);
+  assert.equal(addPanel.findAllByType("input").length, 1);
+  assert.equal(addPanel.findByType("input").props.type, "file");
+  assert.equal(addPanel.findByType("input").props.accept, "image/*");
+  assert.match(textContent(addPanel), /Upload a design image/);
+  assert.doesNotMatch(textContent(addPanel), /kaftan|knicker/i);
+
+  // A non-image file is rejected without opening the editor.
   await act(async () => {
-    addButton.props.onClick();
+    addPanel.findByType("input").props.onChange({
+      target: { files: [{ type: "text/plain", name: "notes.txt" }], value: "" },
+    });
   });
+  assert.equal(
+    renderer!.root.findAllByProps({ "data-testid": "admin-record-editor" }).length,
+    0,
+    "A non-image upload must not open the editor.",
+  );
+
+  // Uploading an image opens the new-style editor with the image prefilled.
+  await act(async () => {
+    addPanel.findByType("input").props.onChange({
+      target: { files: [{ type: "image/png", name: "suit.png" }], value: "" },
+    });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  });
+  assert.ok(
+    renderer!.root.findAllByProps({ "data-testid": "admin-record-editor" }).length > 0,
+    "Uploading an image must open the new-style editor.",
+  );
+  assert.equal(
+    renderer!.root.findByProps({ alt: "Style Preview" }).props.src,
+    "data:image/png;base64,iVBORw0KGgo=",
+    "The uploaded image must be prefilled in the editor.",
+  );
 
   const audienceSelect = renderer!.root.findByProps({
     "aria-label": "Collection Audience",
@@ -309,6 +439,25 @@ try {
 
   assert.equal(publicationInputs.length, 1);
   assert.ok(committedRecord, "New draft record must be committed.");
+  assert.deepEqual(uploadedStyleImages, [committedRecord.id]);
+
+  // After saving, the Drafts tab (which contains the new draft) is selected,
+  // the saved card is scrolled into view, focused and highlighted.
+  assert.equal(selectedTabLabel(), "Drafts");
+  assert.equal(
+    renderer!.root.findByProps({ "data-testid": "admin-style-drafts-count" }).children[0],
+    "1",
+  );
+  const savedCardId = `admin-style-card-${committedRecord.id}`;
+  const savedCard = renderer!.root.findByProps({ "data-testid": savedCardId });
+  assert.equal(savedCard.props.tabIndex, -1);
+  assert.equal(savedCard.props["data-highlighted"], "true");
+  assert.ok(cardScrollCalls.includes(committedRecord.id), "saved card must be scrolled into view");
+  assert.ok(cardFocusCalls.includes(committedRecord.id), "saved card must receive focus");
+  assert.equal(
+    renderer!.root.findByProps({ role: "tabpanel" }).props["aria-labelledby"],
+    "style-tab-drafts",
+  );
   const parsed = parseAuthoritativeDesignStyleRecord(
     committedRecord.id,
     committedRecord,
@@ -597,6 +746,68 @@ try {
     block: "start",
   });
   assert.deepEqual(editorFocusCalls.at(-1), { preventScroll: true });
+
+  // Saving a style lands on the tab that lists it: Drafts for a draft, Style
+  // Configuration otherwise, even when a search filter would have hidden it.
+  const findLifecycleSelect = () => {
+    const select = renderer!.root
+      .findAllByType("select")
+      .find(
+        (candidate) =>
+          candidate.findAllByType("option").some((option) => option.props.value === "published") &&
+          candidate.findAllByType("option").some((option) => option.props.value === "archived"),
+      );
+    assert.ok(select, "Publication Lifecycle select must exist.");
+    return select;
+  };
+  await openFirstStyleInList();
+  await act(async () => {
+    findLifecycleSelect().props.onChange({ target: { value: "draft" } });
+  });
+  await submitStyleForm();
+  assert.equal(committedRecord.lifecycle, "draft");
+  assert.equal(selectedTabLabel(), "Drafts");
+  assert.equal(cardFocusCalls.at(-1), committedRecord.id);
+
+  await openFirstStyleInList();
+  await act(async () => {
+    renderer!.root
+      .findByProps({ placeholder: "Search styles..." })
+      .props.onChange({ target: { value: "zzz-no-such-style" } });
+  });
+  await act(async () => {
+    findLifecycleSelect().props.onChange({ target: { value: "published" } });
+  });
+  const focusCallsBeforePublish = cardFocusCalls.length;
+  await submitStyleForm();
+  assert.equal(committedRecord.lifecycle, "published");
+  assert.equal(selectedTabLabel(), "Style Configuration");
+  assert.equal(
+    renderer!.root.findByProps({ placeholder: "Search styles..." }).props.value,
+    "",
+    "Saving clears the search filter so the saved style is visible.",
+  );
+  assert.equal(cardFocusCalls.length, focusCallsBeforePublish + 1);
+  assert.equal(cardFocusCalls.at(-1), committedRecord.id);
+  assert.equal(
+    renderer!.root.findByProps({ "data-testid": `admin-style-card-${committedRecord.id}` }).props["data-highlighted"],
+    "true",
+  );
+  // The Drafts tab no longer lists the published style.
+  await act(async () => {
+    renderer!.root
+      .findAllByProps({ role: "tab" })
+      .find((tab) => textContent(tab).trim() === "Drafts")!
+      .props.onClick();
+  });
+  assert.equal(
+    renderer!.root.findAllByProps({ "data-testid": "admin-style-drafts-count" }).length,
+    0,
+  );
+  assert.match(
+    textContent(renderer!.root.findByProps({ "data-testid": "admin-style-list-empty" })),
+    /No draft Design Styles/,
+  );
 
   // 5. Floating side photo panel & collapsible auto-synced overrides
   await openFirstStyleInList();
