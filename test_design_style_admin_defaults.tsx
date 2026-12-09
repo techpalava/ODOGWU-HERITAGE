@@ -648,6 +648,22 @@ try {
   // 6. Suit Jacket & Waistcoat / Suit Jacket / Crop Blazer outfit types sync
   // "Garments Included" and the Garment Guidance checkboxes.
   await openFirstStyleInList();
+
+  // Garment Guidance: fabric-units helper note under the checkbox grid (labels unchanged).
+  {
+    const unitsNote = renderer!.root.findByProps({
+      "data-testid": "admin-style-fabric-units-note",
+    });
+    assert.equal(
+      textContent(unitsNote),
+      "Number = fabric units. 1 Fabric = 2 units, so (1) shares a Fabric and (2) needs a whole one.",
+    );
+    assert.equal(
+      String(unitsNote.props.className),
+      "text-[10px] text-heritage-ink/60",
+    );
+  }
+
   const guidanceChecked = (label: string): boolean => {
     const row = renderer!.root
       .findAllByType("label")
