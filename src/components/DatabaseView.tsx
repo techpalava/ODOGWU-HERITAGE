@@ -389,7 +389,7 @@ export default function DatabaseView({
   // Search states for each table
   const [userSearch, setUserSearch] = useState("");
   const [styleSubTab, setStyleSubTab] = useState<
-    "styles" | "categories" | "catalogue"
+    "styles" | "drafts" | "add" | "categories" | "catalogue"
   >("styles");
   const [styleSearch, setStyleSearch] = useState("");
   const [styleCategoryFilter, setStyleCategoryFilter] = useState<string>("all");
@@ -518,6 +518,34 @@ export default function DatabaseView({
     editorEl.scrollIntoView?.({ behavior: "auto", block: "start" });
     editorEl.focus?.({ preventScroll: true });
   }, [editingType, editorFocusRequestCount]);
+
+  // Design Styles tabs: after a save, jump to the saved style's tab, scroll it
+  // into view, focus it and briefly highlight it.
+  const [pendingStyleFocusId, setPendingStyleFocusId] = useState<string | null>(null);
+  const [highlightedStyleId, setHighlightedStyleId] = useState<string | null>(null);
+  const [isAddDesignDragging, setIsAddDesignDragging] = useState(false);
+  const styleCardRefs = useRef(new Map<string, HTMLElement>());
+  const adminStylesRef = useRef<DesignStyleAdminProjection[]>([]);
+  adminStylesRef.current = adminStyles;
+  useEffect(() => {
+    if (!pendingStyleFocusId || activeTab !== "styles") return;
+    const cardEl = styleCardRefs.current.get(pendingStyleFocusId);
+    if (!cardEl) return; // wait for the saved style to appear in the list
+    cardEl.scrollIntoView?.({ behavior: "auto", block: "center" });
+    cardEl.focus?.({ preventScroll: true });
+    setHighlightedStyleId(pendingStyleFocusId);
+    setPendingStyleFocusId(null);
+  });
+  useEffect(() => {
+    if (!pendingStyleFocusId) return;
+    const timer = setTimeout(() => setPendingStyleFocusId(null), 5000);
+    return () => clearTimeout(timer);
+  }, [pendingStyleFocusId]);
+  useEffect(() => {
+    if (!highlightedStyleId) return;
+    const timer = setTimeout(() => setHighlightedStyleId(null), 3000);
+    return () => clearTimeout(timer);
+  }, [highlightedStyleId]);
   const [fabricNameSuggestions, setFabricNameSuggestions] = useState<string[]>([]);
   const [suggestionHistory, setSuggestionHistory] = useState<string[]>([]);
   const [isGeneratingSuggestions, setIsGeneratingSuggestions] = useState(false);
@@ -1091,6 +1119,62 @@ export default function DatabaseView({
     }
   };
 
+  // Starts a new Design Style draft (optionally pre-filled with an uploaded image).
+  const startNewStyleDraft = (initial?: {
+    image: string;
+    detectedColors: { main: string; secondary: string };
+  }) => {
+    const existingStyles = adminStylesRef.current;
+    let nextStyleId: string;
+    try {
+      nextStyleId = getNextDesignStyleId(existingStyles.map((style) => style.id));
+    } catch (error) {
+      console.error("Unable to generate a Design Style ID", error);
+      triggerStatus("A new Design Style ID cannot be generated safely.", "error");
+      return;
+    }
+    const draft = createDefaultDesignStyleDraft(nextStyleId, existingStyles.length);
+    openStyleEditor(initial ? { ...draft, ...initial } : draft, true);
+  };
+
+  // "Add Design" tab: an uploaded image becomes a new draft with the same
+  // compression + colour detection as the editor's own image upload.
+  const handleAddDesignFile = async (file: File) => {
+    if (!file.type.startsWith("image/")) {
+      triggerStatus("Please upload an image file.", "error");
+      return;
+    }
+    try {
+      triggerStatus("Processing image file...", "info");
+      const dataURL = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result as string);
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(file);
+      });
+      let image = dataURL;
+      try {
+        image = await compressImage(dataURL);
+      } catch {
+        // keep the original image when compression is unavailable
+      }
+      let detectedColors = { main: "#2c3e50", secondary: "#e67e22" };
+      try {
+        detectedColors = await extractColors(image);
+      } catch {
+        // keep neutral default colours when detection is unavailable
+      }
+      startNewStyleDraft({ image, detectedColors });
+      triggerStatus(
+        "Image processed. Complete the details, then save the draft.",
+        "success",
+      );
+    } catch (error) {
+      console.error("Error processing Add Design image:", error);
+      triggerStatus("Error processing image. Please try again.", "error");
+    }
+  };
+
   // ----------------------------------------------------
   // CRUD Action Handlers
   // ----------------------------------------------------
@@ -1234,6 +1318,12 @@ export default function DatabaseView({
       triggerStatus(
         `${isNewRecord ? "Created" : "Updated"} ${authority.lifecycle} style ${styleToPublish.name} successfully!`,
       );
+      // Land on the tab that lists the saved style (drafts live under Drafts)
+      // and clear any filter that could hide it, then focus its card.
+      setStyleSearch("");
+      setStyleCategoryFilter("all");
+      setStyleSubTab(authority.lifecycle === "draft" ? "drafts" : "styles");
+      setPendingStyleFocusId(styleToPublish.id);
       setEditingType(null);
     } catch (error) {
       console.error("Failed to persist style configuration", error);
@@ -1941,6 +2031,37 @@ export default function DatabaseView({
     }
     return Boolean(s.categoryIds?.includes(styleCategoryFilter));
   });
+  const draftStyleCount = adminStyles.filter(
+    (s) => s.designStyleAuthority.lifecycle === "draft",
+  ).length;
+  const visibleStyles =
+    styleSubTab === "drafts"
+      ? filteredStyles.filter((s) => s.designStyleAuthority.lifecycle === "draft")
+      : filteredStyles;
+  const styleTabs = [
+    { id: "add", label: "Add Design" },
+    { id: "styles", label: "Style Configuration" },
+    { id: "drafts", label: "Drafts" },
+    { id: "categories", label: "Categories" },
+    { id: "catalogue", label: "Custom Detail Catalogue" },
+  ] as const;
+  const handleStyleTabKeyDown = (event: React.KeyboardEvent) => {
+    const currentIndex = styleTabs.findIndex((tab) => tab.id === styleSubTab);
+    let nextIndex = -1;
+    if (event.key === "ArrowRight") nextIndex = (currentIndex + 1) % styleTabs.length;
+    else if (event.key === "ArrowLeft")
+      nextIndex = (currentIndex - 1 + styleTabs.length) % styleTabs.length;
+    else if (event.key === "Home") nextIndex = 0;
+    else if (event.key === "End") nextIndex = styleTabs.length - 1;
+    if (nextIndex < 0) return;
+    event.preventDefault();
+    const nextTab = styleTabs[nextIndex];
+    setStyleSubTab(nextTab.id);
+    setEditingType(null);
+    if (typeof document !== "undefined") {
+      document.getElementById(`style-tab-${nextTab.id}`)?.focus?.();
+    }
+  };
   const editingStyleAuthority =
     editingType === "style" && editingItem
       ? getDesignStyleAuthorityMetadata(editingItem as StyleCategory)
@@ -5760,41 +5881,49 @@ export default function DatabaseView({
 
             {activeTab === "styles" && (
               <div className="space-y-6 text-left">
-                <div className="flex bg-heritage-cream rounded-t-2xl border-b border-heritage-gold/20 overflow-x-auto">
-                  <div
-                    onClick={() => { setStyleSubTab("styles"); setEditingType(null); }}
-                    className={`px-4 py-2 text-xs font-bold uppercase tracking-widest transition-all rounded-t-xl select-none cursor-pointer flex items-center gap-1.5 ${
-                      styleSubTab === "styles"
-                        ? "bg-white text-heritage-green border-t border-l border-r border-heritage-gold/20 -mb-[1px]"
-                        : "text-heritage-ink/40 hover:text-heritage-green hover:bg-white/50"
-                    }`}
-                  >
-                    Style Configuration
-                  </div>
-                  <div
-                    onClick={() => { setStyleSubTab("categories"); setEditingType(null); }}
-                    className={`px-4 py-2 text-xs font-bold uppercase tracking-widest transition-all rounded-t-xl select-none cursor-pointer flex items-center gap-1.5 ${
-                      styleSubTab === "categories"
-                        ? "bg-white text-heritage-green border-t border-l border-r border-heritage-gold/20 -mb-[1px]"
-                        : "text-heritage-ink/40 hover:text-heritage-green hover:bg-white/50"
-                    }`}
-                  >
-                    Categories
-                  </div>
-                  <div
-                    onClick={() => { setStyleSubTab("catalogue"); setEditingType(null); }}
-                    className={`px-4 py-2 text-xs font-bold uppercase tracking-widest transition-all rounded-t-xl select-none cursor-pointer flex items-center gap-1.5 ${
-                      styleSubTab === "catalogue"
-                        ? "bg-white text-heritage-green border-t border-l border-r border-heritage-gold/20 -mb-[1px]"
-                        : "text-heritage-ink/40 hover:text-heritage-green hover:bg-white/50"
-                    }`}
-                  >
-                    Custom Detail Catalogue
-                  </div>
+                <div
+                  role="tablist"
+                  aria-label="Design Styles sections"
+                  onKeyDown={handleStyleTabKeyDown}
+                  className="flex bg-heritage-cream rounded-t-2xl border-b border-heritage-gold/20 overflow-x-auto"
+                >
+                  {styleTabs.map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      role="tab"
+                      id={`style-tab-${tab.id}`}
+                      aria-selected={styleSubTab === tab.id}
+                      aria-controls={`style-tabpanel-${tab.id}`}
+                      tabIndex={styleSubTab === tab.id ? 0 : -1}
+                      onClick={() => { setStyleSubTab(tab.id); setEditingType(null); }}
+                      className={`px-4 py-2 text-xs font-bold uppercase tracking-widest transition-all rounded-t-xl select-none cursor-pointer flex items-center gap-1.5 whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-heritage-gold ${
+                        styleSubTab === tab.id
+                          ? "bg-white text-heritage-green border-t border-l border-r border-heritage-gold/20 -mb-[1px]"
+                          : "text-heritage-ink/40 hover:text-heritage-green hover:bg-white/50"
+                      }`}
+                    >
+                      {tab.id === "add" && <Plus size={13} aria-hidden="true" />}
+                      {tab.label}
+                      {tab.id === "drafts" && draftStyleCount > 0 && (
+                        <span
+                          data-testid="admin-style-drafts-count"
+                          className="rounded-full bg-heritage-gold/20 px-1.5 text-[9px] text-heritage-green"
+                        >
+                          {draftStyleCount}
+                        </span>
+                      )}
+                    </button>
+                  ))}
                 </div>
 
-                {styleSubTab === "styles" && (
-                  <div className="space-y-6">
+                {(styleSubTab === "styles" || styleSubTab === "drafts") && (
+                  <div
+                    role="tabpanel"
+                    id={`style-tabpanel-${styleSubTab}`}
+                    aria-labelledby={`style-tab-${styleSubTab}`}
+                    className="space-y-6"
+                  >
                     <div className="flex flex-col sm:flex-row gap-4 items-center justify-between">
                   <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto flex-grow">
                     <div className="relative w-full sm:w-72">
@@ -5825,33 +5954,6 @@ export default function DatabaseView({
                       <option value="uncategorized">Uncategorized</option>
                     </select>
                   </div>
-                  <button
-                    onClick={() => {
-                      let nextStyleId: string;
-                      try {
-                        nextStyleId = getNextDesignStyleId(
-                          adminStyles.map((style) => style.id),
-                        );
-                      } catch (error) {
-                        console.error("Unable to generate a Design Style ID", error);
-                        triggerStatus(
-                          "A new Design Style ID cannot be generated safely.",
-                          "error",
-                        );
-                        return;
-                      }
-                      openStyleEditor(
-                        createDefaultDesignStyleDraft(
-                          nextStyleId,
-                          adminStyles.length,
-                        ),
-                        true,
-                      );
-                    }}
-                    className="flex items-center gap-1.5 px-4 py-2 bg-heritage-green text-heritage-gold text-xs font-bold rounded-xl border border-heritage-gold/20 shadow-sm cursor-pointer select-none uppercase tracking-wider shrink-0"
-                  >
-                    <Plus size={13} /> Add Design Style
-                  </button>
                 </div>
 
                 {adminStylesLoadState === "loading" && (
@@ -5877,11 +5979,34 @@ export default function DatabaseView({
                   </div>
                 )}
 
+                {adminStylesLoadState === "ready" && visibleStyles.length === 0 && (
+                  <div
+                    role="status"
+                    data-testid="admin-style-list-empty"
+                    className="rounded-xl border border-heritage-gold/20 bg-white p-6 text-center text-xs text-heritage-ink/60"
+                  >
+                    {styleSubTab === "drafts"
+                      ? "No draft Design Styles. Use the Add Design tab to start one."
+                      : "No Design Styles match your search."}
+                  </div>
+                )}
+
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {filteredStyles.map((s) => (
+                  {visibleStyles.map((s) => (
                     <div
                       key={s.id}
-                      className="bg-white border border-heritage-gold/15 rounded-2xl p-5 space-y-3 shadow-sm hover:border-heritage-gold/30 transition flex flex-col justify-between"
+                      ref={(node) => {
+                        if (node) styleCardRefs.current.set(s.id, node);
+                        else styleCardRefs.current.delete(s.id);
+                      }}
+                      tabIndex={-1}
+                      data-testid={`admin-style-card-${s.id}`}
+                      data-highlighted={highlightedStyleId === s.id ? "true" : undefined}
+                      className={`scroll-mt-28 bg-white border rounded-2xl p-5 space-y-3 shadow-sm transition flex flex-col justify-between focus:outline-none focus:ring-2 focus:ring-heritage-gold ${
+                        highlightedStyleId === s.id
+                          ? "border-heritage-gold ring-2 ring-heritage-gold bg-heritage-gold/10"
+                          : "border-heritage-gold/15 hover:border-heritage-gold/30"
+                      }`}
                     >
                       <div className="flex gap-4">
                         {s.image && (
@@ -6025,6 +6150,9 @@ export default function DatabaseView({
 
                 {styleSubTab === "categories" && (
                   <div
+                    role="tabpanel"
+                    id="style-tabpanel-categories"
+                    aria-labelledby="style-tab-categories"
                     className="space-y-6"
                     data-testid="admin-categories-manager"
                   >
@@ -6243,8 +6371,65 @@ export default function DatabaseView({
                   </div>
                 )}
 
+                {styleSubTab === "add" && (
+                  <div
+                    role="tabpanel"
+                    id="style-tabpanel-add"
+                    aria-labelledby="style-tab-add"
+                    data-testid="admin-add-design-panel"
+                  >
+                    <label
+                      htmlFor="add-design-file-input"
+                      onDragOver={(event) => {
+                        event.preventDefault();
+                        setIsAddDesignDragging(true);
+                      }}
+                      onDragLeave={() => setIsAddDesignDragging(false)}
+                      onDrop={(event) => {
+                        event.preventDefault();
+                        setIsAddDesignDragging(false);
+                        const file = event.dataTransfer.files?.[0];
+                        if (file) void handleAddDesignFile(file);
+                      }}
+                      data-testid="admin-add-design-dropzone"
+                      className={`flex min-h-[320px] w-full cursor-pointer items-center justify-center rounded-2xl border-2 border-dashed transition-colors focus-within:ring-2 focus-within:ring-heritage-gold ${
+                        isAddDesignDragging
+                          ? "border-heritage-gold bg-heritage-gold/10"
+                          : "border-heritage-gold/40 bg-heritage-cream/30 hover:border-heritage-gold hover:bg-heritage-cream/60"
+                      }`}
+                    >
+                      <Upload
+                        size={72}
+                        strokeWidth={1.25}
+                        aria-hidden="true"
+                        className="text-heritage-green/70"
+                      />
+                      <span className="sr-only">
+                        Upload a design image to start a new draft Design Style
+                      </span>
+                      <input
+                        type="file"
+                        id="add-design-file-input"
+                        data-testid="admin-add-design-input"
+                        accept="image/*"
+                        className="sr-only"
+                        onChange={(event) => {
+                          const file = event.target.files?.[0];
+                          event.target.value = "";
+                          if (file) void handleAddDesignFile(file);
+                        }}
+                      />
+                    </label>
+                  </div>
+                )}
+
                 {styleSubTab === "catalogue" && (
-                  <div className="space-y-6">
+                  <div
+                    role="tabpanel"
+                    id="style-tabpanel-catalogue"
+                    aria-labelledby="style-tab-catalogue"
+                    className="space-y-6"
+                  >
                     <div className="flex flex-col sm:flex-row gap-4 items-center justify-between">
                       <div className="relative w-full sm:w-80">
                         <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-heritage-beige">
