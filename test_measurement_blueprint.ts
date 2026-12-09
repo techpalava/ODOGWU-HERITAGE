@@ -136,7 +136,7 @@ const markerDigest = createHash("sha256")
     ]),
   ])))
   .digest("hex");
-assert.equal(markerDigest, "6f261086fae94aed3b21931f8995859371fd682fc6e6c67b48a26cdb68b92c9d");
+assert.equal(markerDigest, "05d4e8e4643c4651e0cb0b89c3278ebd1f3b352a3378a2c0ea463b8f36d31dda");
 
 assert.equal(
   MEASUREMENT_PROFILES.find(({ id }) => id === "A")?.fields.find(
@@ -755,7 +755,7 @@ assert.equal(
   isOrderAiTryOnFinishedForSummary({ schemaVersion: 1, status: "completed", inputFingerprint: "x", resultReference: { kind: "verified_private_try_on_result", assetId: "a", ownerBindingId: "u" } }),
   true,
 );
-assert.equal(MEASUREMENT_FORMULA_VERSION, "height-factor-v1b");
+assert.equal(MEASUREMENT_FORMULA_VERSION, "height-factor-v1c");
 assert.equal(state.blueprintVersion, MEASUREMENT_BLUEPRINT_VERSION);
 
 assert.deepEqual(MEASUREMENT_RISK_ROUTE_LABELS, {

@@ -7,7 +7,7 @@ import type {
 
 export const MEASUREMENT_BLUEPRINT_VERSION =
   "measurements-steps-website-v3@9b181ec9" as const;
-export const MEASUREMENT_FORMULA_VERSION = "height-factor-v1b" as const;
+export const MEASUREMENT_FORMULA_VERSION = "height-factor-v1c" as const;
 export const MEASUREMENT_SOURCE_SHA256 =
   "9B181EC9212C51C72D60194F3D946DFF8382ADAE6BF1CB05D3C3573D1EA7AAC6" as const;
 
@@ -268,12 +268,16 @@ const BICEP = factor(0.21, 0.157891891891892, 0.328705882352941, 0.0405735955602
 const ELBOW = factor(0.19, 0.146242424242424, 0.194829545454545, 0.0161390518098091);
 const ARMHOLE = factor(0.32, 0.247135135135135, 0.343318681318681, 0.0265752264684223);
 const SHORT_SLEEVE = factor(0.16, 0.102183908045977, 0.16, 0.0139349674052043);
-/** Column K supplies 0.26 directly for B, D, F, H; O/P/Q are blank in V3 so min/max/std are midpoint-interpolated between Short and Long Sleeve. */
+/** Column K supplies 0.26 directly for B, D, F, H; O/P/Q are blank in V3.
+ * min/max/std are approved estimates from Xavier (2026-12-09) because the workbook leaves them blank.
+ * Method: proportional interpolation between SHORT_SLEEVE and LONG_SLEEVE using the old sample means
+ * (0.1405 / 0.3469), checked against ratio-scaling and the guide that a three-quarter sleeve is
+ * about 75% of a full sleeve. To be replaced if Fredrick supplies real values. */
 const MID_SLEEVE = factor(
   0.26,
-  (0.102183908045977 + 0.321067415730337) / 2,
-  Math.max((0.15608938547486 + 0.372241379310345) / 2, 0.26),
-  (0.0139349674052043 + 0.0117596136159499) / 2);
+  0.229,
+  0.281,
+  0.0127);
 const LONG_SLEEVE = factor(0.36, 0.321067415730337, 0.372241379310345, 0.0117596136159499);
 const WRIST = factor(0.14, 0.111365079365079, 0.149411764705882, 0.00912864685417029);
 const STANDARD_SHIRT_DRESS_LENGTH = factor(0.47, 0.354852941176471, 0.627701149425287, 0.0521377686773065);

@@ -59,7 +59,7 @@ const shirtOccurrences = [
 ];
 
 assert.equal(MEASUREMENT_BLUEPRINT_VERSION, "measurements-steps-website-v3@9b181ec9");
-assert.equal(MEASUREMENT_FORMULA_VERSION, "height-factor-v1b");
+assert.equal(MEASUREMENT_FORMULA_VERSION, "height-factor-v1c");
 assert.equal(
   getMeasurementProfileField("A", "head_circumference")?.averageFactor,
   0.38,
