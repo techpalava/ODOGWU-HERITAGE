@@ -35,6 +35,14 @@ export function Header() {
   );
   const businessSettings = useAppStore((state) => state.businessSettings);
 
+  const ntccTagline =
+    businessSettings.applicationSettings.tagline ||
+    "NIGERIAN TRADITIONAL CLOTHING COMMUNITY (NTCC)";
+  // Split a trailing "(ABBR)" so desktop can break before it. The text stays in one span.
+  const ntccParts = /^(.*\S)\s+(\([^()]+\))$/.exec(ntccTagline);
+  const ntccLead = ntccParts ? ntccParts[1] : ntccTagline;
+  const ntccAbbreviation = ntccParts ? ntccParts[2] : "";
+
   const { currentUser, setCurrentUser } = useAppStore();
   const handleAuth = async () => {
     try {
@@ -52,10 +60,10 @@ export function Header() {
 
   return (
     <header className="sticky top-0 z-40 bg-heritage-green border-b border-heritage-gold/25 shadow-md">
-      <div className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8 xl:max-w-[1536px] xl:px-4">
         {/* Mobile (< sm): stacked brand row + dedicated 44px action bar
             Tablet/Desktop (sm+): single row layout */}
-        <div className="flex flex-col py-2 min-h-20 sm:flex-row sm:h-20 sm:py-0 sm:items-center sm:justify-between sm:gap-4">
+        <div className="flex flex-col py-2 min-h-20 sm:flex-row sm:h-20 sm:py-0 sm:items-center sm:justify-between sm:gap-4 xl:gap-3">
           {/* Brand lockup */}
           <div
             onClick={() => {
@@ -74,16 +82,22 @@ export function Header() {
             <div className="flex flex-col justify-center min-w-0 flex-initial max-w-[230px] min-[390px]:max-w-[245px] sm:max-w-none sm:flex-1">
               <span
                 data-header-brand-title
-                className="text-[13px] min-[390px]:text-sm md:text-base leading-tight font-bold tracking-[0.06em] sm:tracking-[0.16em] xl:tracking-[0.14em] text-heritage-gold uppercase font-display break-words"
+                className="text-[13px] min-[390px]:text-sm md:text-base leading-tight font-bold tracking-[0.06em] sm:tracking-[0.16em] text-heritage-gold uppercase font-display break-words xl:text-[15px] xl:tracking-[0.06em]"
               >
                 THE ODOGWU HERITAGE
               </span>
               <span
                 data-header-community-line
-                className="mt-0.5 text-[10px] md:text-[11px] leading-tight tracking-[0.01em] sm:tracking-wide text-heritage-beige uppercase font-sans font-extrabold break-words"
+                className="mt-0.5 text-[10px] md:text-[11px] leading-tight tracking-[0.01em] sm:tracking-wide xl:tracking-[0.01em] text-heritage-beige uppercase font-sans font-extrabold break-words"
               >
-                {businessSettings.applicationSettings.tagline ||
-                  "NIGERIAN TRADITIONAL CLOTHING COMMUNITY (NTCC)"}
+                {ntccLead}
+                {ntccAbbreviation && (
+                  <>
+                    {/* xl+: the "(NTCC)" abbreviation drops to its own line. */}
+                    <br className="hidden xl:inline" />
+                    {` ${ntccAbbreviation}`}
+                  </>
+                )}
               </span>
             </div>
           </div>
@@ -122,7 +136,7 @@ export function Header() {
                       }
                       setActiveTab(tab.id as any);
                     }}
-                    className={`flex items-center gap-2 px-2 py-1.5 min-h-[38px] text-[10px] font-bold uppercase tracking-wider whitespace-nowrap rounded-xl transition-all duration-200 ${
+                    className={`flex items-center gap-2 px-2 xl:px-1.5 py-1.5 min-h-[38px] text-[10px] font-bold uppercase tracking-wider xl:tracking-wide whitespace-nowrap rounded-xl transition-all duration-200 ${
                       isActive
                         ? "bg-heritage-green text-heritage-gold border border-heritage-gold/25 shadow-md font-extrabold"
                         : "text-heritage-beige hover:text-heritage-gold"
@@ -138,7 +152,7 @@ export function Header() {
             <button
               type="button"
               onClick={() => setIsCartOpen(true)}
-              className="relative flex items-center justify-center min-h-[38px] px-3 rounded-xl bg-heritage-forest text-heritage-gold hover:bg-heritage-gold hover:text-heritage-forest transition border border-heritage-gold/20 cursor-pointer select-none"
+              className="relative flex items-center justify-center min-h-[38px] px-3 xl:px-2 rounded-xl bg-heritage-forest text-heritage-gold hover:bg-heritage-gold hover:text-heritage-forest transition border border-heritage-gold/20 cursor-pointer select-none"
               title="View Tailoring Cart"
             >
               <ShoppingCart size={12} className="mr-1.5 shrink-0" />
@@ -154,7 +168,7 @@ export function Header() {
             <button
               type="button"
               onClick={handleAuth}
-              className="flex items-center justify-center min-h-[38px] px-3 rounded-xl bg-heritage-forest text-heritage-gold hover:bg-heritage-gold hover:text-heritage-forest transition border border-heritage-gold/20 cursor-pointer select-none"
+              className="flex items-center justify-center min-h-[38px] px-3 xl:px-2 rounded-xl bg-heritage-forest text-heritage-gold hover:bg-heritage-gold hover:text-heritage-forest transition border border-heritage-gold/20 cursor-pointer select-none"
               title={currentUser ? "Logout" : "Login"}
             >
               {currentUser ? (
@@ -173,7 +187,7 @@ export function Header() {
               aria-label="Send feedback"
               aria-haspopup="dialog"
               title="Send feedback"
-              className="flex items-center justify-center min-h-[38px] px-3.5 rounded-xl bg-heritage-gold text-heritage-forest hover:brightness-110 transition border border-heritage-gold shadow-md cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-heritage-beige focus-visible:ring-offset-2 focus-visible:ring-offset-heritage-green"
+              className="flex items-center justify-center min-h-[38px] px-3.5 xl:px-2.5 rounded-xl bg-heritage-gold text-heritage-forest hover:brightness-110 transition border border-heritage-gold shadow-md cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-heritage-beige focus-visible:ring-offset-2 focus-visible:ring-offset-heritage-green"
             >
               <MessageSquare size={14} aria-hidden="true" className="mr-1.5 shrink-0" />
               <span className="text-[11px] font-extrabold uppercase tracking-wider">
