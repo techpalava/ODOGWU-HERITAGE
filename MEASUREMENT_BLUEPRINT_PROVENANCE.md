@@ -4,7 +4,7 @@
 
 - Workbook: `Shared-with-Xavier-Dec8-Website-Info-Process-NTCC-Wk2625-2652-v8-wk45.xlsx`
 - SHA-256: `9B181EC9212C51C72D60194F3D946DFF8382ADAE6BF1CB05D3C3573D1EA7AAC6`
-- Worksheet: `Measurements-Steps-WebS-V3`, Column K (`New Factor v1b`), v1c min/max/std for MID_SLEEVE approved 2026-12-09
+- Worksheet: `Measurements-Steps-WebS-V3`, Column K (`New Factor v1b`)
 - Header and definitions: rows 3-11
 - Imported profile data: columns E-I and K, rows 13-266
 - Blueprint version: `measurements-steps-website-v3@9b181ec9`
