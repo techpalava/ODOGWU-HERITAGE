@@ -539,7 +539,7 @@ try {
 
   // Switch to Categories Manager sub-tab
   const categoriesTab = adminRenderer!.root
-    .findAllByType("div")
+    .findAllByProps({ role: "tab" })
     .find((node) => textContent(node).trim() === "Categories");
   assert.ok(categoriesTab, "Categories sub-tab must exist.");
   await act(async () => {
@@ -645,7 +645,7 @@ try {
 
   // Switch back to Style Configuration and test chip picker (archived visible, max-3 enforced)
   const stylesSubTab = adminRenderer!.root
-    .findAllByType("div")
+    .findAllByProps({ role: "tab" })
     .find((node) => textContent(node).trim() === "Style Configuration")!;
   await act(async () => {
     stylesSubTab.props.onClick();

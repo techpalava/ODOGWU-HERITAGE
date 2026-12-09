@@ -489,9 +489,8 @@ const persistence: DesignStylePublicationDependencies = {
           currentImage: committedRecord.presentation.image,
         }
       : null,
-  uploadReplacementImage: async () => {
-    throw new Error("No replacement upload expected in sleeve option test.");
-  },
+  uploadReplacementImage: async (styleId: string) =>
+    `https://example.test/uploads/${styleId}.webp`,
   commitAuthoritativeRecord: async ({ record, expectedPublicRevision }) => {
     nodeAssert.equal(expectedPublicRevision, committedRecord?.publicRevision ?? 0);
     committedRecord = record;
@@ -589,12 +588,33 @@ try {
     );
   });
 
-  const addButton = adminRenderer!.root
-    .findAllByType("button")
-    .find((btn) => textContent(btn).includes("Add Design Style"));
-  assert.ok(addButton, "Add Design Style button must exist.");
+  // New styles start from the Add Design tab: upload an image to open the editor.
+  Object.assign(globalThis, {
+    FileReader: class {
+      result: string | null = null;
+      error: unknown = null;
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      readAsDataURL() {
+        this.result = "data:image/png;base64,iVBORw0KGgo=";
+        queueMicrotask(() => this.onload?.());
+      }
+    },
+  });
+  const addDesignTab = adminRenderer!.root
+    .findAllByProps({ role: "tab" })
+    .find((tab) => textContent(tab).trim() === "Add Design");
+  assert.ok(addDesignTab, "Add Design tab must exist.");
   await act(async () => {
-    addButton.props.onClick();
+    addDesignTab.props.onClick();
+  });
+  await act(async () => {
+    adminRenderer!.root
+      .findByProps({ "data-testid": "admin-add-design-input" })
+      .props.onChange({
+        target: { files: [{ type: "image/png", name: "design.png" }], value: "" },
+      });
+    await new Promise((resolve) => setTimeout(resolve, 20));
   });
 
   const select = sleeveSelect();
