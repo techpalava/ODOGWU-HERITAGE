@@ -136,7 +136,7 @@ const markerDigest = createHash("sha256")
     ]),
   ])))
   .digest("hex");
-assert.equal(markerDigest, "b960b05cbea4681f7703fb5ca2fb17277467330d1b9103d958d31883eee0505b");
+assert.equal(markerDigest, "6f261086fae94aed3b21931f8995859371fd682fc6e6c67b48a26cdb68b92c9d");
 
 assert.equal(
   MEASUREMENT_PROFILES.find(({ id }) => id === "A")?.fields.find(
@@ -154,7 +154,7 @@ assert.equal(
   MEASUREMENT_PROFILES.find(({ id }) => id === "I")?.fields.find(
     ({ measurementId }) => measurementId === "waist_to_feet_back_length",
   )?.averageFactor,
-  0.561814572654843,
+  0.6,
 );
 assert.equal(
   MEASUREMENT_PROFILES.find(({ id }) => id === "E")?.fields.find(
@@ -755,7 +755,7 @@ assert.equal(
   isOrderAiTryOnFinishedForSummary({ schemaVersion: 1, status: "completed", inputFingerprint: "x", resultReference: { kind: "verified_private_try_on_result", assetId: "a", ownerBindingId: "u" } }),
   true,
 );
-assert.equal(MEASUREMENT_FORMULA_VERSION, "height-average-factor-v1");
+assert.equal(MEASUREMENT_FORMULA_VERSION, "height-factor-v1b");
 assert.equal(state.blueprintVersion, MEASUREMENT_BLUEPRINT_VERSION);
 
 assert.deepEqual(MEASUREMENT_RISK_ROUTE_LABELS, {

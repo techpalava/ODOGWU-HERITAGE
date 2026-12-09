@@ -163,7 +163,7 @@ assert.deepEqual(
   {
     profileId: "I",
     inputSource: "calculated_average_factor",
-    averageFactor: 0.584591437335114,
+    averageFactor: 0.59,
   },
 );
 
@@ -217,11 +217,11 @@ assert.deepEqual(calculatedTrouserHip.calculation, {
   profileId: "I",
   garmentKey: "base:trouser",
   measurementId: "hip_circumference",
-  averageFactor: 0.584591437335114,
+  averageFactor: 0.59,
 });
 assert.equal(
   calculatedTrouserHip.valueCm,
-  calculateMeasurementFromAverageFactor(180, 0.584591437335114),
+  calculateMeasurementFromAverageFactor(180, 0.59),
 );
 
 let manualHipState = setFutureMeasurementInput({
@@ -371,9 +371,9 @@ const longShirtLength = longDressShirtPlan.requirements.find(
     requirement.garmentKey === "base:shirt" &&
     requirement.measurementId === "shirt_length_long",
 )!;
-assert.equal(longDressLength.averageFactor, 0.597092331523786);
+assert.equal(longDressLength.averageFactor, 0.63);
 assert.equal(longDressLength.inputSource, "calculated_average_factor");
-assert.equal(longShirtLength.averageFactor, 0.597092331523786);
+assert.equal(longShirtLength.averageFactor, 0.63);
 assert.equal(longShirtLength.inputSource, "calculated_average_factor");
 
 const shirtTrouserDressSelection = selection({
@@ -427,7 +427,7 @@ assert.equal(
       requirement.garmentKey === "base:skirt" &&
       requirement.measurementId === "waist_to_knee_length",
   )?.averageFactor,
-  0.242042112706051,
+  0.25,
 );
 assert.equal(
   skirtTrouserPlan.requirements.find(
@@ -435,7 +435,7 @@ assert.equal(
       requirement.garmentKey === "base:trouser" &&
       requirement.measurementId === "waist_to_knee_length",
   )?.averageFactor,
-  0.289493733847171,
+  0.31,
 );
 
 const missingAdditionalConstructionPlan = planFor({

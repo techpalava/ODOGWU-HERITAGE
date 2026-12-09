@@ -1222,8 +1222,18 @@ const resolveCriticalFieldApplicability = ({
     (candidate) => candidate.alternativeGroup === field.alternativeGroup,
   );
   const factored = siblings.filter((candidate) => candidate.averageFactor !== null);
-  if (factored.length !== 1) return "unresolved";
-  return factored[0]!.measurementId === field.measurementId ? "include" : "exclude";
+  if (factored.length === 1) {
+    return factored[0]!.measurementId === field.measurementId ? "include" : "exclude";
+  }
+  if (factored.length === 2) {
+    const hasMid = factored.some((f) => f.measurementId === "sleeve_length_mid");
+    const hasLong = factored.some((f) => f.measurementId === "sleeve_length_long");
+    if (hasMid && hasLong) {
+      // Unresolved mid/long group on Critical Risk defaults to sleeve_length_long
+      return field.measurementId === "sleeve_length_long" ? "include" : "exclude";
+    }
+  }
+  return "unresolved";
 };
 
 const isCompleteSetField = (field: MeasurementProfileField): boolean =>

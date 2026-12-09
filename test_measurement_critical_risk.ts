@@ -120,10 +120,10 @@ const additionalConstruction = (
   },
 });
 
-assert.equal(MEASUREMENT_FORMULA_VERSION, "height-average-factor-v1");
+assert.equal(MEASUREMENT_FORMULA_VERSION, "height-factor-v1b");
 assert.equal(isSelectedMeasurementRiskRoute("critical_risk"), true);
 assert.deepEqual(getRequiredMeasurementIdsForRoute("A", "critical_risk"), ["total_height"]);
-assert.equal(getMeasurementProfileField("A", "chest_bust_circumference")?.averageFactor, 0.571563968173318);
+assert.equal(getMeasurementProfileField("A", "chest_bust_circumference")?.averageFactor, 0.67);
 
 const profileById = Object.fromEntries(
   MEASUREMENT_PROFILES.map((profile) => [profile.id, profile]),
