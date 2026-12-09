@@ -444,7 +444,7 @@ assert.equal(dressHip.directInput, true);
 assert.equal(dressHip.inputSource, "route_marker");
 assert.equal(dressHip.averageFactor, null);
 assert.equal(dressMid.state.derived.byGarmentKey["dress:1"]?.hip_circumference, undefined);
-assert.equal(getMeasurementProfileField("I", "hip_circumference")?.averageFactor, 0.584591437335114);
+assert.equal(getMeasurementProfileField("I", "hip_circumference")?.averageFactor, 0.59);
 
 const longDressMid = fillRequired("G", "medium_risk");
 const longDressLength = longDressMid.plan.requirements.find(
@@ -452,7 +452,7 @@ const longDressLength = longDressMid.plan.requirements.find(
 );
 assert.ok(longDressLength);
 assert.equal(longDressLength.inputSource, "calculated_average_factor");
-nearlyEqual(longDressLength.averageFactor!, 0.597092331523786);
+nearlyEqual(longDressLength.averageFactor!, 0.63);
 nearlyEqual(
   longDressMid.state.derived.byGarmentKey["dress:1"]!.dress_length_long!.valueCm,
   calculateMeasurementFromAverageFactor(180, longDressLength.averageFactor!),
@@ -464,13 +464,13 @@ const skirtKnee = skirtMid.plan.requirements.find(
 );
 assert.ok(skirtKnee);
 assert.equal(skirtKnee.section, "required");
-nearlyEqual(skirtKnee.averageFactor!, 0.242042112706051);
+nearlyEqual(skirtKnee.averageFactor!, 0.25);
 
 const pantsOptionalKnee = fillRequired("I", "medium_risk").plan.requirements.find(
   (requirement) => requirement.measurementId === "waist_to_knee_length",
 );
 assert.equal(pantsOptionalKnee?.inputSource, "calculated_average_factor");
-nearlyEqual(pantsOptionalKnee!.averageFactor!, 0.289493733847171);
+nearlyEqual(pantsOptionalKnee!.averageFactor!, 0.31);
 
 const heightA = fillRequired("A", "medium_risk", 180, 90);
 const headRequirement = heightA.plan.requirements.find(
@@ -659,23 +659,23 @@ assert.equal(
 );
 
 const fredAutomaticRows = [
-  ["fred:shirt:1", "head_circumference", 22.97],
-  ["fred:shirt:1", "neck_circumference", 15.89],
-  ["fred:shirt:1", "shoulder_length", 17.19],
-  ["fred:shirt:1", "shirt_length_standard", 29.96],
-  ["fred:shirt:1", "bicep_circumference", 13.37],
-  ["fred:shirt:1", "elbow_circumference", 11.52],
-  ["fred:shirt:1", "armhole_circumference", 19.76],
-  ["fred:shirt:1", "height_head_to_lower_neck", 10.15],
-  ["fred:shirt:1", "height_lower_neck_to_waist", 19.24],
-  ["fred:shirt:1", "height_waist_to_feet", 37.68],
-  ["fred:bum-shorts:1", "hip_circumference", 39.11],
-  ["fred:bum-shorts:1", "knee_circumference", 16.19],
-  ["fred:bum-shorts:1", "waist_to_hip_length", 6],
-  ["fred:bum-shorts:1", "waist_to_crotch_depth_length", 8.82],
-  ["fred:bum-shorts:1", "height_head_to_lower_neck", 10.15],
-  ["fred:bum-shorts:1", "height_lower_neck_to_waist", 19.24],
-  ["fred:bum-shorts:1", "height_waist_to_feet", 37.68],
+  ["fred:shirt:1", "head_circumference", 25.42],
+  ["fred:shirt:1", "neck_circumference", 17.39],
+  ["fred:shirt:1", "shoulder_length", 18.73],
+  ["fred:shirt:1", "shirt_length_standard", 31.44],
+  ["fred:shirt:1", "bicep_circumference", 14.05],
+  ["fred:shirt:1", "elbow_circumference", 12.71],
+  ["fred:shirt:1", "armhole_circumference", 21.41],
+  ["fred:shirt:1", "height_head_to_lower_neck", 10.70],
+  ["fred:shirt:1", "height_lower_neck_to_waist", 20.74],
+  ["fred:shirt:1", "height_waist_to_feet", 40.14],
+  ["fred:bum-shorts:1", "hip_circumference", 39.47],
+  ["fred:bum-shorts:1", "knee_circumference", 16.73],
+  ["fred:bum-shorts:1", "waist_to_hip_length", 6.69],
+  ["fred:bum-shorts:1", "waist_to_crotch_depth_length", 12.04],
+  ["fred:bum-shorts:1", "height_head_to_lower_neck", 10.70],
+  ["fred:bum-shorts:1", "height_lower_neck_to_waist", 20.74],
+  ["fred:bum-shorts:1", "height_waist_to_feet", 40.14],
 ] as const;
 
 for (const [garmentKey, measurementId, expectedDisplayInches] of fredAutomaticRows) {
@@ -698,8 +698,8 @@ for (const garmentKey of ["fred:shirt:1", "fred:bum-shorts:1"]) {
   assert.ok(genericWaistToFeet);
   assert.equal(
     Math.round(centimetresToInches(genericWaistToFeet.valueCm) * 10) / 10,
-    37.7,
-    "The generic Height 4 / Waist-to-Floor-under-feet reference rounds from 37.68 to 37.7.",
+    40.1,
+    "The generic Height 4 / Waist-to-Floor-under-feet reference rounds from 40.14 to 40.1.",
   );
 }
 

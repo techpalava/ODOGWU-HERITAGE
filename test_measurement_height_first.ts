@@ -58,15 +58,15 @@ const shirtOccurrences = [
   { garmentKey: "additional:shirt:1" as const, garmentType: "shirt" as const },
 ];
 
-assert.equal(MEASUREMENT_BLUEPRINT_VERSION, "measurements-steps-website-v1@8b59ab07");
-assert.equal(MEASUREMENT_FORMULA_VERSION, "height-average-factor-v1");
+assert.equal(MEASUREMENT_BLUEPRINT_VERSION, "measurements-steps-website-v3@9b181ec9");
+assert.equal(MEASUREMENT_FORMULA_VERSION, "height-factor-v1b");
 assert.equal(
   getMeasurementProfileField("A", "head_circumference")?.averageFactor,
-  0.343366501291449,
+  0.38,
 );
 assert.equal(
   getMeasurementProfileField("A", "chest_bust_circumference")?.averageFactor,
-  0.571563968173318,
+  0.67,
 );
 assert.equal(getMeasurementProfileField("E", "hip_circumference")?.averageFactor, null);
 assert.equal(getMeasurementProfileField("E", "under_bust_circumference")?.averageFactor, null);
