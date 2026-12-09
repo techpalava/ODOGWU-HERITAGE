@@ -120,7 +120,7 @@ const additionalConstruction = (
   },
 });
 
-assert.equal(MEASUREMENT_FORMULA_VERSION, "height-factor-v1b");
+assert.equal(MEASUREMENT_FORMULA_VERSION, "height-factor-v1c");
 assert.equal(isSelectedMeasurementRiskRoute("critical_risk"), true);
 assert.deepEqual(getRequiredMeasurementIdsForRoute("A", "critical_risk"), ["total_height"]);
 assert.equal(getMeasurementProfileField("A", "chest_bust_circumference")?.averageFactor, 0.67);
