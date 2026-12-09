@@ -16,7 +16,11 @@ import type {
 import { resolveStyleApplicability } from "./src/utils/designStudioFutureDesignStyle";
 import {
   ADAPTABLE_DESIGN_STYLE_GARMENT_TYPES,
+  applyOutfitTypeToStyleDraft,
+  createDefaultDesignStyleDraft,
   DEFAULT_ADMIN_STYLE_OUTFIT_TYPE,
+  getOutfitTypeGarmentPreset,
+  getUnifiedStyleGarmentTypes,
   deriveFeaturesMaleAndFemale,
   getDefaultOutfitTypeForGender,
   mergeOutfitTypesWithDefaults,
@@ -640,6 +644,70 @@ try {
       ?.featuresMaleAndFemale,
     false,
   );
+
+  // 6. Suit Jacket & Waistcoat / Suit Jacket / Crop Blazer outfit types sync
+  // "Garments Included" and the Garment Guidance checkboxes.
+  await openFirstStyleInList();
+  const guidanceChecked = (label: string): boolean => {
+    const row = renderer!.root
+      .findAllByType("label")
+      .find((candidate) => textContent(candidate).trim() === label);
+    assert.ok(row, `Garment Guidance checkbox "${label}" must exist.`);
+    return Boolean(row.findByType("input").props.checked);
+  };
+  const guidanceCheckedLabels = (): string[] =>
+    ["Standard Shirt (1)", "Trouser (1)", "Long Shirt (1)", "Suit Jacket (2)", "Waistcoat (1)", "Crop Blazer (1)"].filter(
+      guidanceChecked,
+    );
+  const selectOutfitType = async (value: string) => {
+    await act(async () => {
+      renderer!.root
+        .findByProps({ "aria-label": "Outfit Type" })
+        .props.onChange({ target: { value } });
+    });
+  };
+  const readComposition = () =>
+    renderer!.root.findByProps({ "aria-label": "Garment Composition" }).props.value;
+
+  await selectOutfitType("Suit Jacket & Waistcoat");
+  assert.equal(readComposition(), "Suit Jacket + Waistcoat");
+  assert.deepEqual(guidanceCheckedLabels(), ["Suit Jacket (2)", "Waistcoat (1)"]);
+  assert.equal(guidanceChecked("Trouser (1)"), false, "Suit Jacket & Waistcoat must not include Trouser");
+
+  await selectOutfitType("Suit Jacket");
+  assert.equal(readComposition(), "Suit Jacket");
+  assert.deepEqual(guidanceCheckedLabels(), ["Suit Jacket (2)"]);
+
+  await selectOutfitType("Crop Blazer");
+  assert.equal(readComposition(), "Crop Blazer");
+  assert.deepEqual(guidanceCheckedLabels(), ["Crop Blazer (1)"]);
+
+  // An outfit type without a preset never touches the garment selection.
+  await selectOutfitType("Senator Set");
+  assert.equal(readComposition(), "Crop Blazer");
+  assert.deepEqual(guidanceCheckedLabels(), ["Crop Blazer (1)"]);
+
+  // Manual checkbox toggles still work after a preset (Trouser added).
+  await selectOutfitType("Suit Jacket & Waistcoat");
+  await act(async () => {
+    renderer!.root
+      .findAllByType("label")
+      .find((candidate) => textContent(candidate).trim() === "Trouser (1)")!
+      .findByType("input")
+      .props.onChange();
+  });
+  assert.equal(readComposition(), "Trouser + Suit Jacket + Waistcoat");
+  assert.deepEqual(guidanceCheckedLabels(), ["Trouser (1)", "Suit Jacket (2)", "Waistcoat (1)"]);
+
+  // Saving persists both compositions in lockstep.
+  await selectOutfitType("Suit Jacket & Waistcoat");
+  await submitStyleForm();
+  assert.equal(committedRecord.presentation.outfitType, "Suit Jacket & Waistcoat");
+  assert.deepEqual(committedRecord.referenceComposition, {
+    status: "known",
+    garmentTypes: ["suit_jacket", "waistcoat"],
+  });
+  assert.deepEqual(committedRecord.eligibility.garmentTypes, ["suit_jacket", "waistcoat"]);
 } finally {
   await act(async () => renderer?.unmount());
   DesignStyleAuthorityService.subscribeToAdminRecords = originalSubscribe;
@@ -1069,10 +1137,10 @@ const assertNoDuplicatesWithinEachGroup = (
 }
 
 {
-  // DEFAULT_BUSINESS_SETTINGS.outfitTypes sequential displayOrder (1..29) + new Womenswear labels
+  // DEFAULT_BUSINESS_SETTINGS.outfitTypes sequential displayOrder (1..32) + new Womenswear labels
   assert.deepEqual(
     defaultOutfitTypes.map((entry) => entry.displayOrder),
-    Array.from({ length: 29 }, (_, i) => i + 1),
+    Array.from({ length: 32 }, (_, i) => i + 1),
   );
   // Shared Men & Women built-in outfit types.
   for (const [id, name] of [
@@ -1237,6 +1305,112 @@ const assertNoDuplicatesWithinEachGroup = (
     1,
   );
   assert.deepEqual(mergeOutfitTypesWithDefaults([], defaultOutfitTypes), [...defaultOutfitTypes]);
+}
+
+{
+  // Suit Jacket & Waistcoat / Suit Jacket / Crop Blazer built-in outfit types
+  const byName = (name: string) => defaultOutfitTypes.find((entry) => entry.name === name);
+  assert.equal(byName("Suit Jacket & Waistcoat")?.gender, "male");
+  assert.equal(byName("Suit Jacket")?.gender, "unisex");
+  assert.equal(byName("Crop Blazer")?.gender, "female");
+  for (const name of ["Suit Jacket & Waistcoat", "Suit Jacket", "Crop Blazer"]) {
+    assert.equal(byName(name)?.enabled, true, `${name} must be enabled`);
+  }
+  assert.deepEqual(
+    ["suit-jacket-waistcoat", "suit-jacket", "crop-blazer"].map(
+      (id) => defaultOutfitTypes.find((entry) => entry.id === id)?.name,
+    ),
+    ["Suit Jacket & Waistcoat", "Suit Jacket", "Crop Blazer"],
+  );
+
+  // Fresh install (no saved list) + legacy Firestore list that predates them.
+  const savedLegacy: OutfitTypeEntries = [
+    outfitEntry("senator-set", "Senator Set", "unisex", 1, true),
+    outfitEntry("traditional-suit", "Traditional Suit", "male", 2, true),
+    outfitEntry("blouse", "Blouse", "female", 3, true),
+  ];
+  for (const [label, source] of [
+    ["defaults", DEFAULT_BUSINESS_SETTINGS.outfitTypes],
+    ["legacy saved", mergeOutfitTypesWithDefaults(savedLegacy, defaultOutfitTypes)],
+  ] as const) {
+    const maleGroups = resolveGroupedOutfitTypeOptions({
+      businessSettings: { outfitTypes: source },
+      fallbackOutfitTypes: defaultOutfitTypes,
+      selectedGender: "male",
+    });
+    const femaleGroups = resolveGroupedOutfitTypeOptions({
+      businessSettings: { outfitTypes: source },
+      fallbackOutfitTypes: defaultOutfitTypes,
+      selectedGender: "female",
+    });
+    assert.equal(maleGroups[0]?.label, "Menswear", label);
+    assert.ok(groupOptions(maleGroups, "Menswear").includes("Suit Jacket & Waistcoat"), `${label}: Menswear needs Suit Jacket & Waistcoat`);
+    assert.ok(groupOptions(maleGroups, "Menswear").includes("Suit Jacket"), `${label}: Menswear needs Suit Jacket`);
+    assert.equal(groupOptions(maleGroups, "Menswear").includes("Crop Blazer"), false, `${label}: Crop Blazer is not Menswear`);
+    assert.equal(femaleGroups[0]?.label, "Womenswear", label);
+    assert.ok(groupOptions(femaleGroups, "Womenswear").includes("Crop Blazer"), `${label}: Womenswear needs Crop Blazer`);
+    assert.ok(groupOptions(femaleGroups, "Womenswear").includes("Suit Jacket"), `${label}: Suit Jacket is shared with Womenswear`);
+    assert.equal(groupOptions(femaleGroups, "Womenswear").includes("Suit Jacket & Waistcoat"), false, `${label}: waistcoat set is Menswear only`);
+    assertNoDuplicatesWithinEachGroup(maleGroups, `${label} male`);
+    assertNoDuplicatesWithinEachGroup(femaleGroups, `${label} female`);
+  }
+  // Saved list that already carries an equivalent name does not get a duplicate.
+  const dupMerged = mergeOutfitTypesWithDefaults(
+    [outfitEntry("custom-sj", "suit jacket", "male", 1, true)],
+    defaultOutfitTypes,
+  );
+  assert.equal(
+    dupMerged.filter((entry) => entry.name.toLowerCase() === "suit jacket").length,
+    1,
+  );
+  // A saved single-gender Suit Jacket is upgraded to shared (unisex).
+  const upgraded = mergeOutfitTypesWithDefaults(
+    [outfitEntry("suit-jacket", "Suit Jacket", "male", 5, true)],
+    defaultOutfitTypes,
+  );
+  assert.equal(upgraded.find((entry) => entry.id === "suit-jacket")?.gender, "unisex");
+}
+
+{
+  // Outfit type -> garment preset mapping (Garment Guidance sync)
+  assert.deepEqual(getOutfitTypeGarmentPreset("Suit Jacket & Waistcoat"), ["suit_jacket", "waistcoat"]);
+  assert.deepEqual(getOutfitTypeGarmentPreset("  suit jacket "), ["suit_jacket"]);
+  assert.deepEqual(getOutfitTypeGarmentPreset("CROP BLAZER"), ["crop_blazer"]);
+  for (const unmapped of ["Senator Set", "Shirt & Trouser", "Top Only", "", undefined]) {
+    assert.equal(getOutfitTypeGarmentPreset(unmapped), undefined);
+  }
+
+  const draft = createDefaultDesignStyleDraft("style-x", 0);
+  const jw = applyOutfitTypeToStyleDraft(draft, "Suit Jacket & Waistcoat");
+  assert.equal(jw.outfitType, "Suit Jacket & Waistcoat");
+  assert.deepEqual(getUnifiedStyleGarmentTypes(jw), ["suit_jacket", "waistcoat"]);
+  assert.deepEqual(jw.fabricCapacityComposition.map((spec) => spec.garmentType), ["suit_jacket", "waistcoat"]);
+  assert.deepEqual(jw.designStyleAuthority.referenceComposition, {
+    status: "known",
+    garmentTypes: ["suit_jacket", "waistcoat"],
+  });
+  assert.equal(draft.outfitType, "Senator Set", "must not mutate the input draft");
+
+  const cb = applyOutfitTypeToStyleDraft(jw, "Crop Blazer");
+  assert.deepEqual(getUnifiedStyleGarmentTypes(cb), ["crop_blazer"]);
+  const sj = applyOutfitTypeToStyleDraft(cb, "Suit Jacket");
+  assert.deepEqual(getUnifiedStyleGarmentTypes(sj), ["suit_jacket"]);
+
+  // Unmapped outfit types only change the label and keep the garments.
+  const senator = applyOutfitTypeToStyleDraft(jw, "Senator Set");
+  assert.equal(senator.outfitType, "Senator Set");
+  assert.deepEqual(getUnifiedStyleGarmentTypes(senator), ["suit_jacket", "waistcoat"]);
+  const untouched = applyOutfitTypeToStyleDraft(draft, "Top Only");
+  assert.deepEqual(untouched.fabricCapacityComposition, draft.fabricCapacityComposition);
+  assert.deepEqual(untouched.designStyleAuthority.referenceComposition, draft.designStyleAuthority.referenceComposition);
+
+  for (const name of Object.keys({
+    "Suit Jacket & Waistcoat": 1,
+    "Suit Jacket": 1,
+    "Crop Blazer": 1,
+  })) {
+    assert.doesNotMatch(name, BANNED_OUTFIT_LABEL);
+  }
 }
 
 console.log(

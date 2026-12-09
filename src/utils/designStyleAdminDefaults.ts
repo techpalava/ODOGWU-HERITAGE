@@ -276,6 +276,7 @@ export const SHARED_BUILT_IN_OUTFIT_TYPE_IDS: readonly string[] = [
   "senator-set",
   "standard-shirt",
   "standard-dress",
+  "suit-jacket",
 ];
 
 const SINGLE_GENDER_OUTFIT_VALUES = new Set(["male", "female"]);
@@ -297,7 +298,7 @@ const upgradeSharedBuiltInOutfitType = <
  * Merges saved businessSettings.outfitTypes with built-in enabled defaults so
  * newly added outfit types appear in existing Firestore environments without
  * resurrecting entries explicitly disabled in saved settings. Shared built-in
- * types (Senator Set, Standard Shirt, Standard Dress) saved with a
+ * types (Senator Set, Standard Shirt, Standard Dress, Suit Jacket) saved with a
  * single-gender value are upgraded to "unisex".
  */
 export const mergeOutfitTypesWithDefaults = (
@@ -328,6 +329,55 @@ export const mergeOutfitTypesWithDefaults = (
     merged.push(entry);
   }
   return merged;
+};
+
+/**
+ * Outfit types that pre-select a fixed garment set in the Admin Design Style
+ * editor. Keys are lower-case customer-facing labels. Other outfit types stay
+ * a free label and never touch the garment checkboxes.
+ *
+ * - "Suit Jacket & Waistcoat" = jacket + waistcoat only (no Trouser: the label
+ *   names every piece, like "Shirt & Trouser" / "Top & Trouser").
+ * - "Crop Blazer" is the female-only crop blazer garment (Womenswear).
+ */
+export const OUTFIT_TYPE_GARMENT_PRESETS: Readonly<
+  Record<string, readonly CanonicalPhysicalGarmentType[]>
+> = {
+  "suit jacket & waistcoat": ["suit_jacket", "waistcoat"],
+  "suit jacket": ["suit_jacket"],
+  "crop blazer": ["crop_blazer"],
+};
+
+const outfitTypePresetKey = (outfitType: string | undefined): string =>
+  customerCatalogueLabel(String(outfitType ?? "").trim())
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+
+export const getOutfitTypeGarmentPreset = (
+  outfitType: string | undefined,
+): readonly CanonicalPhysicalGarmentType[] | undefined =>
+  OUTFIT_TYPE_GARMENT_PRESETS[outfitTypePresetKey(outfitType)];
+
+/**
+ * Applies an Outfit Type selection to a style being edited. Always updates
+ * `outfitType`; when the type has a garment preset, also replaces the garment
+ * selection through syncUnifiedStyleGarmentComposition so "Garments Included"
+ * (fabricCapacityComposition) and the Garment Guidance checkboxes
+ * (referenceComposition) stay in lockstep. Types without a preset leave the
+ * garment selection untouched.
+ */
+export const applyOutfitTypeToStyleDraft = <T extends DesignStyleAdminProjection>(
+  style: T,
+  outfitType: string,
+): T => {
+  const withOutfitType = { ...style, outfitType } as T;
+  const preset = getOutfitTypeGarmentPreset(outfitType);
+  if (!preset) return withOutfitType;
+  return {
+    ...syncUnifiedStyleGarmentComposition(withOutfitType, preset),
+    outfitType,
+  } as T;
 };
 
 export const resolveOutfitTypeOptions = (

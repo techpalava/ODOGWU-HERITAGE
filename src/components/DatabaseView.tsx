@@ -165,6 +165,7 @@ import { customerCatalogueLabel } from "../utils/customerCatalogueLabel";
 import { DEFAULT_BUSINESS_SETTINGS } from "../data/mockData";
 import {
   ADAPTABLE_DESIGN_STYLE_GARMENT_TYPES,
+  applyOutfitTypeToStyleDraft,
   createDefaultDesignStyleDraft,
   DEFAULT_ADMIN_STYLE_COMPOSITION,
   DEFAULT_ADMIN_STYLE_OUTFIT_TYPE,
@@ -2860,10 +2861,9 @@ export default function DatabaseView({
                         }
                         onChange={(event) => {
                           setOutfitTypeManuallyChanged(true);
-                          setEditingItem((prev: any) => ({
-                            ...prev,
-                            outfitType: event.target.value,
-                          }));
+                          setEditingItem((prev: any) =>
+                            applyOutfitTypeToStyleDraft(prev, event.target.value),
+                          );
                         }}
                         className="w-full px-3 py-2 border border-heritage-gold/20 bg-white rounded-lg"
                       >
