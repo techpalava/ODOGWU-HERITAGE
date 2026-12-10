@@ -164,7 +164,7 @@ import {
   getDesignStyleSleeveOptionLabel,
   type DesignStyleSleeveOption,
 } from "../utils/designStyleSleeveOption";
-import { DesignStylePublicationError } from "../utils/designStylePublication";
+import { describeDesignStyleSaveFailure } from "../utils/designStylePublication";
 import { getNextDesignStyleId } from "../utils/designStyleId";
 import { customerCatalogueLabel } from "../utils/customerCatalogueLabel";
 import { DEFAULT_BUSINESS_SETTINGS } from "../data/mockData";
@@ -1332,14 +1332,13 @@ export default function DatabaseView({
       setPendingStyleFocusId(styleToPublish.id);
       setEditingType(null);
     } catch (error) {
-      console.error("Failed to persist style configuration", error);
-      triggerStatus(
-        error instanceof DesignStylePublicationError &&
-          error.code === "STALE_PUBLIC_REVISION"
-          ? "This style changed in another Admin session. Reopen it before saving."
-          : "Failed to save the style configuration. No publication change was applied.",
-        "error",
-      );
+      console.error("Failed to persist style configuration", {
+        styleId: styleToPublish.id,
+        lifecycle: authority.lifecycle,
+        error,
+        cause: (error as { cause?: unknown })?.cause,
+      });
+      triggerStatus(describeDesignStyleSaveFailure(error), "error");
     }
   };
 

@@ -24,6 +24,43 @@ export class DesignStylePublicationError extends Error {
   }
 }
 
+const FAILURE_REASON_MAX_LENGTH = 160;
+
+const failureReasonFrom = (error: unknown): string => {
+  if (!error || typeof error !== "object") return "";
+  const candidate = error as { code?: unknown; message?: unknown };
+  const code = typeof candidate.code === "string" ? candidate.code.trim() : "";
+  const message =
+    typeof candidate.message === "string" ? candidate.message.trim() : "";
+  if (code === "permission-denied") {
+    return "Firestore denied the write (permission-denied). The deployed Firestore rules may be older than this release.";
+  }
+  if (code && message && !message.includes(code)) return `${code}: ${message}`;
+  return code || message;
+};
+
+/**
+ * Admin-facing reason for a failed Design Style publication. Every failure
+ * (validation, image upload, Firestore rules) used to collapse into one generic
+ * message, which hid the real cause. The reason is bounded and contains no
+ * stack trace or record data.
+ */
+export const describeDesignStyleSaveFailure = (error: unknown): string => {
+  if (
+    error instanceof DesignStylePublicationError &&
+    error.code === "STALE_PUBLIC_REVISION"
+  ) {
+    return "This style changed in another Admin session. Reopen it before saving.";
+  }
+  const base =
+    "Failed to save the style configuration. No publication change was applied.";
+  const reason =
+    (error instanceof DesignStylePublicationError
+      ? failureReasonFrom(error.cause) || error.code
+      : failureReasonFrom(error)
+    ).slice(0, FAILURE_REASON_MAX_LENGTH);
+  return reason ? `${base} Reason: ${reason}` : base;
+};
 export interface CurrentDesignStylePublicationAuthority {
   readonly record: AuthoritativeDesignStyleRecordV1 | null;
   /** True only when the raw legacy record passed explicit migration validation. */

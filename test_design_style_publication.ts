@@ -8,6 +8,7 @@ import {
 } from "./src/utils/designStyleAuthority";
 import {
   DesignStylePublicationError,
+  describeDesignStyleSaveFailure,
   isSupersededDesignStyleImageUnreferenced,
   publishDesignStyleWithDependencies,
   rejectDesignStyleHardDelete,
@@ -223,6 +224,58 @@ assert.equal(
   false,
 );
 
+// Admin-facing failure reasons: a rules rejection, a validation error and an
+// upload failure must not collapse into one indistinguishable toast.
+const GENERIC_SAVE_FAILURE =
+  "Failed to save the style configuration. No publication change was applied.";
+const permissionDenied = Object.assign(
+  new Error("7 PERMISSION_DENIED: Missing or insufficient permissions."),
+  { code: "permission-denied" },
+);
+assert.equal(
+  describeDesignStyleSaveFailure(
+    new DesignStylePublicationError(
+      "AUTHORITATIVE_COMMIT_FAILED",
+      "The Design Style publication did not commit.",
+      { cause: permissionDenied },
+    ),
+  ),
+  `${GENERIC_SAVE_FAILURE} Reason: Firestore denied the write (permission-denied). The deployed Firestore rules may be older than this release.`,
+);
+assert.equal(
+  describeDesignStyleSaveFailure(
+    new DesignStylePublicationError(
+      "STALE_PUBLIC_REVISION",
+      "stale",
+    ),
+  ),
+  "This style changed in another Admin session. Reopen it before saving.",
+);
+assert.equal(
+  describeDesignStyleSaveFailure(new Error("INVALID_STYLE_ADAPTABILITY")),
+  `${GENERIC_SAVE_FAILURE} Reason: INVALID_STYLE_ADAPTABILITY`,
+);
+assert.equal(
+  describeDesignStyleSaveFailure(
+    new DesignStylePublicationError(
+      "IMAGE_UPLOAD_FAILED",
+      "The replacement image could not be uploaded.",
+      { cause: Object.assign(new Error("quota"), { code: "storage/quota-exceeded" }) },
+    ),
+  ),
+  `${GENERIC_SAVE_FAILURE} Reason: storage/quota-exceeded: quota`,
+);
+assert.equal(
+  describeDesignStyleSaveFailure(
+    new DesignStylePublicationError("CURRENT_RECORD_INVALID", "bad"),
+  ),
+  `${GENERIC_SAVE_FAILURE} Reason: CURRENT_RECORD_INVALID`,
+);
+assert.equal(describeDesignStyleSaveFailure(undefined), GENERIC_SAVE_FAILURE);
+assert.ok(
+  describeDesignStyleSaveFailure(new Error("x".repeat(500))).length <
+    GENERIC_SAVE_FAILURE.length + 200,
+);
 console.log(
   "PASS: optimistic Design Style publication, image ordering, rollback, synchronization, lifecycle, and hard-delete policy",
 );
