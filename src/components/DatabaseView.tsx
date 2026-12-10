@@ -30,6 +30,7 @@ import {
   Sliders,
   ClipboardList,
   CheckCircle2,
+  ChevronLeft,
   ChevronRight,
   ShieldCheck,
   AlertTriangle,
@@ -128,6 +129,10 @@ interface DatabaseViewProps {
 }
 
 import { compressImage } from "../utils/imageUtils";
+import {
+  getPaginationPageItems,
+  paginateDesignStyleEntries,
+} from "../utils/designStylePagination";
 import { getClosestColorName } from "../utils/colorMatcher";
 import { FabricService } from "../services/fabricService";
 import { StorageService } from "../services/storageService";
@@ -524,6 +529,7 @@ export default function DatabaseView({
   const [pendingStyleFocusId, setPendingStyleFocusId] = useState<string | null>(null);
   const [highlightedStyleId, setHighlightedStyleId] = useState<string | null>(null);
   const [isAddDesignDragging, setIsAddDesignDragging] = useState(false);
+  const [styleListPage, setStyleListPage] = useState(1);
   const styleCardRefs = useRef(new Map<string, HTMLElement>());
   const adminStylesRef = useRef<DesignStyleAdminProjection[]>([]);
   adminStylesRef.current = adminStyles;
@@ -2038,9 +2044,32 @@ export default function DatabaseView({
     styleSubTab === "drafts"
       ? filteredStyles.filter((s) => s.designStyleAuthority.lifecycle === "draft")
       : filteredStyles;
+  const ADMIN_STYLE_LIST_PAGE_SIZE = 24;
+
+  // All Styles / Drafts grid pagination (24 per page). The requested page is
+  // clamped so the list shrinking never leaves an empty page.
+  const pagedStyles = paginateDesignStyleEntries(
+    visibleStyles,
+    styleListPage,
+    ADMIN_STYLE_LIST_PAGE_SIZE,
+  );
+  useEffect(() => {
+    if (styleListPage !== pagedStyles.page) setStyleListPage(pagedStyles.page);
+  }, [styleListPage, pagedStyles.page]);
+
+  // After a save: once the saved style is in the visible list, switch to the
+  // page that contains it before the card-focus effect scrolls/focuses it.
+  useEffect(() => {
+    if (!pendingStyleFocusId) return;
+    const index = visibleStyles.findIndex((style) => style.id === pendingStyleFocusId);
+    if (index < 0) return;
+    const targetPage = Math.floor(index / ADMIN_STYLE_LIST_PAGE_SIZE) + 1;
+    if (pagedStyles.page !== targetPage) setStyleListPage(targetPage);
+  }, [pendingStyleFocusId, visibleStyles, pagedStyles.page]);
+
   const styleTabs = [
     { id: "add", label: "Add Design" },
-    { id: "styles", label: "Style Configuration" },
+    { id: "styles", label: "All Styles" },
     { id: "drafts", label: "Drafts" },
     { id: "categories", label: "Categories" },
     { id: "catalogue", label: "Custom Detail Catalogue" },
@@ -5934,14 +5963,20 @@ export default function DatabaseView({
                         type="text"
                         placeholder="Search styles..."
                         value={styleSearch}
-                        onChange={(e) => setStyleSearch(e.target.value)}
+                        onChange={(e) => {
+                          setStyleSearch(e.target.value);
+                          setStyleListPage(1);
+                        }}
                         className="w-full pl-9 pr-4 py-2 border border-heritage-gold/20 rounded-xl text-xs"
                       />
                     </div>
                     <select
                       aria-label="Filter styles by category"
                       value={styleCategoryFilter}
-                      onChange={(e) => setStyleCategoryFilter(e.target.value)}
+                      onChange={(e) => {
+                        setStyleCategoryFilter(e.target.value);
+                        setStyleListPage(1);
+                      }}
                       className="px-3 py-2 border border-heritage-gold/20 rounded-xl text-xs bg-white text-heritage-green font-medium"
                     >
                       <option value="all">All Categories</option>
@@ -5992,7 +6027,7 @@ export default function DatabaseView({
                 )}
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {visibleStyles.map((s) => (
+                  {pagedStyles.items.map((s) => (
                     <div
                       key={s.id}
                       ref={(node) => {
@@ -6145,6 +6180,72 @@ export default function DatabaseView({
                     </div>
                   ))}
                 </div>
+                {pagedStyles.totalItems > 0 && (
+                  <div
+                    data-testid="admin-style-pagination"
+                    className="flex flex-col items-center justify-between gap-3 sm:flex-row"
+                  >
+                    <p
+                      data-testid="admin-style-pagination-summary"
+                      className="text-[11px] text-heritage-ink/60"
+                    >
+                      Showing {pagedStyles.startIndex}–{pagedStyles.endIndex} of {pagedStyles.totalItems}
+                    </p>
+                    {pagedStyles.totalPages > 1 && (
+                      <nav
+                        aria-label="Design Styles pagination"
+                        className="flex flex-wrap items-center justify-center gap-1"
+                      >
+                        <button
+                          type="button"
+                          data-testid="admin-style-pagination-prev"
+                          disabled={pagedStyles.page <= 1}
+                          onClick={() => setStyleListPage(pagedStyles.page - 1)}
+                          className="inline-flex h-8 items-center gap-1 rounded-lg border border-heritage-gold/30 bg-white px-2 text-[11px] font-bold text-heritage-green transition hover:bg-heritage-cream disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                          <ChevronLeft size={12} aria-hidden="true" /> Prev
+                        </button>
+                        {getPaginationPageItems(pagedStyles.page, pagedStyles.totalPages).map(
+                          (item, idx) =>
+                            item === "ellipsis" ? (
+                              <span
+                                key={`ellipsis-${idx}`}
+                                aria-hidden="true"
+                                className="inline-flex h-8 min-w-6 items-center justify-center px-1 text-[11px] text-heritage-ink/45"
+                              >
+                                …
+                              </span>
+                            ) : (
+                              <button
+                                key={`page-${item}`}
+                                type="button"
+                                aria-label={`Page ${item}`}
+                                aria-current={item === pagedStyles.page ? "page" : undefined}
+                                disabled={item === pagedStyles.page}
+                                onClick={() => setStyleListPage(item)}
+                                className={`inline-flex h-8 min-w-8 items-center justify-center rounded-lg px-2 text-[11px] font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-heritage-gold ${
+                                  item === pagedStyles.page
+                                    ? "bg-heritage-green text-heritage-gold disabled:cursor-default"
+                                    : "border border-heritage-gold/30 bg-white text-heritage-green hover:bg-heritage-cream"
+                                }`}
+                              >
+                                {item}
+                              </button>
+                            ),
+                        )}
+                        <button
+                          type="button"
+                          data-testid="admin-style-pagination-next"
+                          disabled={pagedStyles.page >= pagedStyles.totalPages}
+                          onClick={() => setStyleListPage(pagedStyles.page + 1)}
+                          className="inline-flex h-8 items-center gap-1 rounded-lg border border-heritage-gold/30 bg-white px-2 text-[11px] font-bold text-heritage-green transition hover:bg-heritage-cream disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                          Next <ChevronRight size={12} aria-hidden="true" />
+                        </button>
+                      </nav>
+                    )}
+                  </div>
+                )}
                 </div>
                 )}
 
@@ -6392,20 +6493,23 @@ export default function DatabaseView({
                         if (file) void handleAddDesignFile(file);
                       }}
                       data-testid="admin-add-design-dropzone"
-                      className={`flex min-h-[320px] w-full cursor-pointer items-center justify-center rounded-2xl border-2 border-dashed transition-colors focus-within:ring-2 focus-within:ring-heritage-gold ${
+                      className={`flex min-h-[150px] w-full cursor-pointer flex-col items-center justify-center gap-2 px-4 py-8 text-center rounded-2xl border-2 border-dashed transition-colors focus-within:ring-2 focus-within:ring-heritage-gold ${
                         isAddDesignDragging
                           ? "border-heritage-gold bg-heritage-gold/10"
                           : "border-heritage-gold/40 bg-heritage-cream/30 hover:border-heritage-gold hover:bg-heritage-cream/60"
                       }`}
                     >
                       <Upload
-                        size={72}
-                        strokeWidth={1.25}
+                        size={28}
+                        strokeWidth={1.5}
                         aria-hidden="true"
-                        className="text-heritage-green/70"
+                        className="h-7 w-7 text-heritage-green/70"
                       />
-                      <span className="sr-only">
-                        Upload a design image to start a new draft Design Style
+                      <span className="font-serif text-sm font-bold uppercase tracking-widest text-heritage-green">
+                        Upload Photo
+                      </span>
+                      <span className="text-[10px] text-heritage-ink/60">
+                        Click or drag an image here
                       </span>
                       <input
                         type="file"
