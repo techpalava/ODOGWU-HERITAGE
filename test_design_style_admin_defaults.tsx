@@ -846,6 +846,101 @@ try {
     "Style file input must live inside the floating photo panel.",
   );
 
+  // 5b. Floating Publish/Save action bar above the Design Style Image card
+  {
+    await openFirstStyleInList();
+    const floatingAside = renderer!.root.findByProps({
+      "data-testid": "admin-style-floating-photo",
+    });
+    const actionBar = floatingAside.findByProps({
+      "data-testid": "admin-style-floating-actions",
+    });
+    const barClass = String(actionBar.props.className);
+    assert.ok(
+      barClass.includes("max-lg:fixed") && barClass.includes("max-lg:bottom-0"),
+      "On stacked (narrow) screens the action bar must stick to the bottom of the viewport.",
+    );
+    const floatingPublish = actionBar.findByProps({
+      "data-testid": "admin-style-publish-floating",
+    });
+    const bottomPublish = findStyleForm().findByProps({
+      "data-testid": "admin-style-publish-bottom",
+    });
+    assert.equal(floatingPublish.props.type, "submit");
+    assert.equal(bottomPublish.props.type, "submit");
+    assert.equal(
+      textContent(floatingPublish).trim(),
+      textContent(bottomPublish).trim(),
+      "Floating and bottom save buttons must share the same label.",
+    );
+    assert.match(textContent(floatingPublish).trim(), /^(Publish Style|Save Style Record)$/);
+    assert.equal(floatingPublish.props.disabled, false);
+    assert.equal(
+      renderer!.root.findAllByProps({ "data-testid": "admin-style-publish-floating" }).length,
+      1,
+    );
+    assert.equal(
+      actionBar.findAllByType("button").filter((b) => textContent(b).trim() === "Cancel").length,
+      1,
+      "The floating action bar includes Cancel.",
+    );
+    // The bar precedes the "Design Style Image" header inside the card.
+    const asideChildren = floatingAside.children.filter(
+      (child): child is ReactTestInstance => typeof child !== "string",
+    );
+    assert.equal(
+      asideChildren[0].props["data-testid"],
+      "admin-style-floating-actions",
+    );
+
+    // Same save path, with a controllable in-flight publish.
+    let releasePublish: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      releasePublish = resolve;
+    });
+    const passthroughPublish = DesignStyleAuthorityService.publish;
+    let gatedCalls = 0;
+    DesignStyleAuthorityService.publish = (async (input) => {
+      gatedCalls += 1;
+      await gate;
+      return passthroughPublish(input);
+    }) as typeof DesignStyleAuthorityService.publish;
+    try {
+      const form = findStyleForm();
+      let firstSubmit: Promise<unknown> | undefined;
+      await act(async () => {
+        firstSubmit = form.props.onSubmit({ preventDefault: () => undefined });
+        await Promise.resolve();
+      });
+      assert.equal(gatedCalls, 1);
+      for (const testId of [
+        "admin-style-publish-floating",
+        "admin-style-publish-bottom",
+      ]) {
+        const button = renderer!.root.findByProps({ "data-testid": testId });
+        assert.equal(button.props.disabled, true, `${testId} disabled while saving`);
+        assert.equal(button.props["aria-busy"], true);
+        assert.equal(textContent(button).trim(), "Saving...");
+      }
+      // A second submit while the first is in flight is ignored.
+      await act(async () => {
+        await form.props.onSubmit({ preventDefault: () => undefined });
+      });
+      assert.equal(gatedCalls, 1, "Duplicate submits while saving are ignored.");
+      await act(async () => {
+        releasePublish();
+        await firstSubmit;
+      });
+      assert.equal(
+        renderer!.root.findAllByProps({ "data-testid": "admin-style-publish-floating" }).length,
+        0,
+        "Editor closes after a successful save.",
+      );
+    } finally {
+      DesignStyleAuthorityService.publish = passthroughPublish;
+    }
+  }
+  await openFirstStyleInList();
   const advancedDetails = renderer!.root.findByProps({
     "data-testid": "admin-style-advanced-overrides",
   });
