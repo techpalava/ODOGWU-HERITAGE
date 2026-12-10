@@ -20,6 +20,12 @@ import {
   where,
   writeBatch,
 } from "firebase/firestore";
+import { createStyleBaseGarmentSpec } from "./src/config/StyleFabricCapacityConfig";
+import type { StyleCategory } from "./src/types";
+import {
+  parseAuthoritativeDesignStyleRecord,
+  prepareAuthoritativeDesignStyleRecord,
+} from "./src/utils/designStyleAuthority";
 
 const PROJECT_ID = "demo-odogwu-future-drafts";
 const COLLECTION = "futureDesignStudioDrafts";
@@ -694,6 +700,68 @@ try {
     assert.equal(snapshot.data()?.lifecycle, "published");
   });
 
+  await runCase(
+    "records prepared by the Admin publish path for suit garments and sleeve option pass the rules",
+    async () => {
+      const suitStyle = {
+        id: "admin-suit-jacket-style",
+        name: "Admin Suit Jacket Style",
+        description: "",
+        gender: "male",
+        outfitType: "Suit Jacket",
+        garmentComposition: "Suit Jacket + Waistcoat + Crop Blazer",
+        fabricCategory: "Any",
+        options: [],
+        image: "https://firebasestorage.googleapis.com/v0/b/demo/o/styles%2Fsuit.webp?alt=media&token=t",
+        detectedColors: { main: "#34312e", secondary: "#67584b" },
+        showsWearer: true,
+        sleeveOption: "long_sleeve",
+        constructionDetails: [],
+        fabricCapacityComposition: [
+          createStyleBaseGarmentSpec("suit_jacket"),
+          createStyleBaseGarmentSpec("waistcoat"),
+          createStyleBaseGarmentSpec("crop_blazer"),
+        ],
+        customDetailConfig: {
+          representedGenders: ["male"],
+          featuresMaleAndFemale: false,
+          supportedGarmentGroups: ["shirt"],
+          requiredSelectionGroups: [],
+          enabled: true,
+        },
+        styleApplicability: {
+          mode: "adaptable",
+          garmentTypes: ["suit_jacket", "waistcoat", "crop_blazer"],
+          demographics: ["male"],
+        },
+      } as unknown as StyleCategory;
+      const created = prepareAuthoritativeDesignStyleRecord({
+        style: suitStyle,
+        lifecycle: "published",
+        displayOrder: 1,
+        referenceComposition: {
+          status: "known",
+          garmentTypes: ["suit_jacket", "waistcoat", "crop_blazer"],
+        },
+        currentRecord: null,
+      });
+      await assertSucceeds(
+        setDoc(styleReference(admin(), created.id), created),
+      );
+      const parsed = parseAuthoritativeDesignStyleRecord(created.id, created);
+      assert.equal(parsed.status, "valid");
+      const updated = prepareAuthoritativeDesignStyleRecord({
+        style: { ...suitStyle, description: "edited" } as StyleCategory,
+        lifecycle: "published",
+        displayOrder: 1,
+        referenceComposition: created.referenceComposition,
+        currentRecord: parsed.status === "valid" ? parsed.record : null,
+      });
+      await assertSucceeds(
+        setDoc(styleReference(admin(), created.id), updated),
+      );
+    },
+  );
   await runCase(
     "published styles may include lining and net without requiring them",
     async () => {
@@ -1767,8 +1835,8 @@ try {
     await assertFails(setDoc(publicFabric, { name: "Tampered fabric" }));
   });
 
-  assert.equal(passed, 62);
-  console.log(`Firestore emulator security matrix passed (${passed}/62).`);
+  assert.equal(passed, 63);
+  console.log(`Firestore emulator security matrix passed (${passed}/63).`);
 } finally {
   await testEnvironment.cleanup();
 }
