@@ -57,11 +57,14 @@ const subscribers = new Set<
   }) => void
 >();
 
+// Extra styles injected into the admin list (pagination tests).
+let extraAdminStyles: ReturnType<typeof projectDesignStyleRecordForAdmin>[] = [];
 const emitAdminSnapshot = () => {
   const snapshot = {
-    styles: committedRecord
-      ? [projectDesignStyleRecordForAdmin(committedRecord)]
-      : [],
+    styles: [
+      ...extraAdminStyles,
+      ...(committedRecord ? [projectDesignStyleRecordForAdmin(committedRecord)] : []),
+    ],
     diagnostics: [] as never[],
   };
   subscribers.forEach((subscriber) => subscriber(snapshot));
@@ -160,11 +163,11 @@ const findEditButton = () =>
 
 const openFirstStyleInList = async () => {
   if (!findEditButton()) {
-    // Published/disabled styles are listed under Style Configuration, not Drafts.
+    // Published/disabled styles are listed under All Styles, not Drafts.
     const allStylesTab = renderer!.root
       .findAllByProps({ role: "tab" })
-      .find((tab) => textContent(tab).trim() === "Style Configuration");
-    assert.ok(allStylesTab, "Style Configuration tab must exist.");
+      .find((tab) => textContent(tab).trim() === "All Styles");
+    assert.ok(allStylesTab, "All Styles tab must exist.");
     await act(async () => {
       allStylesTab.props.onClick();
     });
@@ -285,7 +288,7 @@ try {
   const tabs = () => renderer!.root.findAllByProps({ role: "tab" });
   assert.deepEqual(
     tabs().map((tab) => textContent(tab).replace(/\d+$/, "").trim()),
-    ["Add Design", "Style Configuration", "Drafts", "Categories", "Custom Detail Catalogue"],
+    ["Add Design", "All Styles", "Drafts", "Categories", "Custom Detail Catalogue"],
   );
   assert.equal(
     renderer!.root.findAllByProps({ role: "tablist" }).length,
@@ -295,7 +298,7 @@ try {
     textContent(tabs().find((tab) => tab.props["aria-selected"] === true)!)
       .replace(/\d+$/, "")
       .trim();
-  assert.equal(selectedTabLabel(), "Style Configuration");
+  assert.equal(selectedTabLabel(), "All Styles");
   assert.deepEqual(
     tabs().map((tab) => tab.props.tabIndex),
     [-1, 0, -1, -1, -1],
@@ -314,7 +317,7 @@ try {
   await pressTabKey("ArrowRight");
   assert.equal(selectedTabLabel(), "Drafts");
   await pressTabKey("ArrowLeft");
-  assert.equal(selectedTabLabel(), "Style Configuration");
+  assert.equal(selectedTabLabel(), "All Styles");
   await pressTabKey("Home");
   assert.equal(selectedTabLabel(), "Add Design");
   await pressTabKey("ArrowLeft");
@@ -334,7 +337,17 @@ try {
   assert.equal(addPanel.findAllByType("input").length, 1);
   assert.equal(addPanel.findByType("input").props.type, "file");
   assert.equal(addPanel.findByType("input").props.accept, "image/*");
-  assert.match(textContent(addPanel), /Upload a design image/);
+  // Compact dropzone: visible "Upload Photo" label and muted click-or-drag hint
+  // (input accept is "image/*", so no specific file-type list).
+  const visiblePanelText = textContent(addPanel);
+  assert.match(visiblePanelText, /Upload Photo/);
+  assert.match(visiblePanelText, /Click or drag an image here/);
+  assert.doesNotMatch(visiblePanelText, /JPG|PNG or WebP/);
+  const dropzone = addPanel.findByProps({ "data-testid": "admin-add-design-dropzone" });
+  assert.ok(String(dropzone.props.className).includes("min-h-[150px]"), "dropzone must be compact (min-h-[150px])");
+  assert.match(String(dropzone.props.className), /flex-col/);
+  assert.equal(dropzone.findAllByType("svg").length, 1);
+  assert.ok(String(dropzone.findByType("svg").props.className).includes("h-7 w-7"), "upload icon must be 28px (h-7 w-7)");
   assert.doesNotMatch(textContent(addPanel), /kaftan|knicker/i);
 
   // A non-image file is rejected without opening the editor.
@@ -785,7 +798,7 @@ try {
   const focusCallsBeforePublish = cardFocusCalls.length;
   await submitStyleForm();
   assert.equal(committedRecord.lifecycle, "published");
-  assert.equal(selectedTabLabel(), "Style Configuration");
+  assert.equal(selectedTabLabel(), "All Styles");
   assert.equal(
     renderer!.root.findByProps({ placeholder: "Search styles..." }).props.value,
     "",
@@ -935,6 +948,144 @@ try {
     garmentTypes: ["suit_jacket", "waistcoat"],
   });
   assert.deepEqual(committedRecord.eligibility.garmentTypes, ["suit_jacket", "waistcoat"]);
+  // 8. All Styles pagination: 24 per page, Prev/Next, page numbers, filter reset,
+  // and post-save landing on the page that contains the saved style.
+  {
+    const clickTab = async (label: string) => {
+      await act(async () => {
+        renderer!.root
+          .findAllByProps({ role: "tab" })
+          .find((tab) => textContent(tab).replace(/\d+$/, "").trim() === label)!
+          .props.onClick();
+      });
+    };
+    await clickTab("All Styles");
+
+    // Template for filler styles: a published clone of the committed record.
+    const template = projectDesignStyleRecordForAdmin(committedRecord!);
+    const makeFiller = (n: number, lifecycle: "draft" | "published") => {
+      const id = `DS-FILL-${String(n).padStart(3, "0")}`;
+      return {
+        ...template,
+        id,
+        name: `Filler Style ${String(n).padStart(3, "0")}`,
+        designStyleAuthority: { ...template.designStyleAuthority, lifecycle },
+      };
+    };
+    // 30 published fillers + the committed (published) style = 31 in All Styles.
+    extraAdminStyles = Array.from({ length: 30 }, (_, i) => makeFiller(i + 1, "published"));
+    await act(async () => emitAdminSnapshot());
+
+    const cardIds = () =>
+      renderer!.root
+        .findAll(
+          (node) =>
+            typeof node.props?.["data-testid"] === "string" &&
+            String(node.props["data-testid"]).startsWith("admin-style-card-"),
+        )
+        .map((node) => String(node.props["data-testid"]).slice("admin-style-card-".length));
+    const summary = () =>
+      textContent(
+        renderer!.root.findByProps({ "data-testid": "admin-style-pagination-summary" }),
+      ).trim();
+    const currentPageButton = () =>
+      renderer!.root
+        .findAllByProps({ "aria-label": "Design Styles pagination" })[0]
+        ?.findAll((node) => node.props?.["aria-current"] === "page")
+        .map((node) => textContent(node).trim());
+    const clickTestId = async (id: string) => {
+      await act(async () => {
+        renderer!.root.findByProps({ "data-testid": id }).props.onClick();
+      });
+    };
+    const clickPage = async (page: number) => {
+      await act(async () => {
+        renderer!.root.findByProps({ "aria-label": `Page ${page}` }).props.onClick();
+      });
+    };
+
+    assert.equal(cardIds().length, 24, "page 1 shows 24 cards");
+    assert.equal(cardIds()[0], "DS-FILL-001");
+    assert.equal(summary(), "Showing 1–24 of 31");
+    assert.equal(
+      renderer!.root.findByProps({ "data-testid": "admin-style-pagination-prev" }).props.disabled,
+      true,
+    );
+    assert.deepEqual(currentPageButton(), ["1"]);
+
+    await clickTestId("admin-style-pagination-next");
+    assert.equal(cardIds().length, 7, "page 2 shows the remaining 7 cards");
+    assert.equal(cardIds()[0], "DS-FILL-025");
+    assert.equal(cardIds().at(-1), committedRecord!.id);
+    assert.equal(summary(), "Showing 25–31 of 31");
+    assert.deepEqual(currentPageButton(), ["2"]);
+    assert.equal(
+      renderer!.root.findByProps({ "data-testid": "admin-style-pagination-next" }).props.disabled,
+      true,
+    );
+
+    await clickPage(1);
+    assert.equal(cardIds()[0], "DS-FILL-001");
+    await clickTestId("admin-style-pagination-next");
+    // Search filter resets to page 1.
+    await act(async () => {
+      renderer!.root
+        .findByProps({ placeholder: "Search styles..." })
+        .props.onChange({ target: { value: "Filler" } });
+    });
+    assert.equal(cardIds().length, 24);
+    assert.equal(cardIds()[0], "DS-FILL-001");
+    assert.equal(summary(), "Showing 1–24 of 30");
+    await act(async () => {
+      renderer!.root
+        .findByProps({ placeholder: "Search styles..." })
+        .props.onChange({ target: { value: "" } });
+    });
+
+    // Category filter change resets to page 1 as well.
+    await clickTestId("admin-style-pagination-next");
+    assert.equal(summary(), "Showing 25–31 of 31");
+    await act(async () => {
+      renderer!.root
+        .findByProps({ "aria-label": "Filter styles by category" })
+        .props.onChange({ target: { value: "all" } });
+    });
+    assert.equal(summary(), "Showing 1–24 of 31");
+
+    // Post-save: saving the last style in the list must switch to its page (2)
+    // before scrolling/focusing its card. Open that style's own card (the first
+    // Edit button belongs to a filler).
+    await clickTestId("admin-style-pagination-next");
+    await act(async () => {
+      renderer!.root
+        .findByProps({ "data-testid": `admin-style-card-${committedRecord!.id}` })
+        .findAllByType("button")
+        .find((btn) => textContent(btn).trim() === "Edit Garment Option")!
+        .props.onClick();
+    });
+    const focusCallsBefore = cardFocusCalls.length;
+    await submitStyleForm();
+    assert.equal(selectedTabLabel(), "All Styles");
+    assert.equal(summary(), "Showing 25–31 of 31");
+    assert.ok(cardIds().includes(committedRecord!.id), "saved card is on the shown page");
+    assert.equal(cardFocusCalls.length, focusCallsBefore + 1);
+    assert.equal(cardFocusCalls.at(-1), committedRecord!.id);
+
+    // Drafts reuses the same paginated grid: 25 drafts -> 24 + 1.
+    extraAdminStyles = Array.from({ length: 25 }, (_, i) => makeFiller(i + 1, "draft"));
+    await act(async () => emitAdminSnapshot());
+    await clickTab("Drafts");
+    await clickPage(1); // page state is shared with All Styles; start Drafts from page 1
+    assert.equal(cardIds().length, 24);
+    assert.equal(summary(), "Showing 1–24 of 25");
+    await clickTestId("admin-style-pagination-next");
+    assert.equal(cardIds().length, 1);
+    assert.equal(summary(), "Showing 25–25 of 25");
+
+    extraAdminStyles = [];
+    await act(async () => emitAdminSnapshot());
+    await clickTab("All Styles");
+  }
 } finally {
   await act(async () => renderer?.unmount());
   DesignStyleAuthorityService.subscribeToAdminRecords = originalSubscribe;
