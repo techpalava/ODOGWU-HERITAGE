@@ -166,6 +166,12 @@ import {
 } from "../utils/designStyleSleeveOption";
 import { describeDesignStyleSaveFailure } from "../utils/designStylePublication";
 import { getNextDesignStyleId } from "../utils/designStyleId";
+import {
+  ADMIN_DESIGN_STYLE_SORT_OPTIONS,
+  DEFAULT_ADMIN_DESIGN_STYLE_SORT,
+  sortAdminDesignStyles,
+  type AdminDesignStyleSortMode,
+} from "../utils/designStyleAdminSort";
 import { customerCatalogueLabel } from "../utils/customerCatalogueLabel";
 import { DEFAULT_BUSINESS_SETTINGS } from "../data/mockData";
 import {
@@ -532,6 +538,9 @@ export default function DatabaseView({
   const [highlightedStyleId, setHighlightedStyleId] = useState<string | null>(null);
   const [isAddDesignDragging, setIsAddDesignDragging] = useState(false);
   const [styleListPage, setStyleListPage] = useState(1);
+  const [styleListSort, setStyleListSort] = useState<AdminDesignStyleSortMode>(
+    DEFAULT_ADMIN_DESIGN_STYLE_SORT,
+  );
   const styleCardRefs = useRef(new Map<string, HTMLElement>());
   const adminStylesRef = useRef<DesignStyleAdminProjection[]>([]);
   adminStylesRef.current = adminStyles;
@@ -2053,10 +2062,12 @@ export default function DatabaseView({
   const draftStyleCount = adminStyles.filter(
     (s) => s.designStyleAuthority.lifecycle === "draft",
   ).length;
-  const visibleStyles =
+  const visibleStyles = sortAdminDesignStyles(
     styleSubTab === "drafts"
       ? filteredStyles.filter((s) => s.designStyleAuthority.lifecycle === "draft")
-      : filteredStyles;
+      : filteredStyles,
+    styleListSort,
+  );
   const ADMIN_STYLE_LIST_PAGE_SIZE = 24;
 
   // All Styles / Drafts grid pagination (24 per page). The requested page is
@@ -6033,6 +6044,25 @@ export default function DatabaseView({
                       ))}
                       <option value="uncategorized">Uncategorized</option>
                     </select>
+                    <label className="flex items-center gap-2 text-xs font-medium text-heritage-green">
+                      <span>Sort</span>
+                      <select
+                        aria-label="Sort styles"
+                        data-testid="admin-style-sort"
+                        value={styleListSort}
+                        onChange={(e) => {
+                          setStyleListSort(e.target.value as AdminDesignStyleSortMode);
+                          setStyleListPage(1);
+                        }}
+                        className="px-3 py-2 border border-heritage-gold/20 rounded-xl text-xs bg-white text-heritage-green font-medium"
+                      >
+                        {ADMIN_DESIGN_STYLE_SORT_OPTIONS.map((option) => (
+                          <option key={option.value} value={option.value}>
+                            {option.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
                   </div>
                 </div>
 
