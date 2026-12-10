@@ -643,10 +643,10 @@ try {
   });
   await act(async () => emitCategories());
 
-  // Switch back to Style Configuration and test chip picker (archived visible, max-3 enforced)
+  // Switch back to All Styles and test chip picker (archived visible, max-3 enforced)
   const stylesSubTab = adminRenderer!.root
     .findAllByProps({ role: "tab" })
-    .find((node) => textContent(node).trim() === "Style Configuration")!;
+    .find((node) => textContent(node).trim() === "All Styles")!;
   await act(async () => {
     stylesSubTab.props.onClick();
   });
