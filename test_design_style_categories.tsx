@@ -651,7 +651,10 @@ try {
     stylesSubTab.props.onClick();
   });
 
+  // Open the style that carries the archived category explicitly: the default
+  // admin sort is "Newest first", so list position is not a stable selector.
   const editBtns = adminRenderer!.root
+    .findByProps({ "data-testid": "admin-style-card-ODGH-301" })
     .findAllByType("button")
     .filter((b) => textContent(b).trim() === "Edit Garment Option");
   await act(async () => {

@@ -1055,6 +1055,13 @@ try {
       });
     };
     await clickTab("All Styles");
+    // This block asserts the legacy display-order layout (fillers first, committed
+    // style last); the default sort is now "Newest first", so select Display order.
+    await act(async () => {
+      renderer!.root
+        .findByProps({ "data-testid": "admin-style-sort" })
+        .props.onChange({ target: { value: "display_order" } });
+    });
 
     // Template for filler styles: a published clone of the committed record.
     const template = projectDesignStyleRecordForAdmin(committedRecord!);
@@ -1180,6 +1187,178 @@ try {
     extraAdminStyles = [];
     await act(async () => emitAdminSnapshot());
     await clickTab("All Styles");
+  }
+
+  // 9. Admin Sort select: default "Newest first" (by catalogue ID sequence),
+  // switching sorts, pagination interaction, and post-save page under the sort.
+  {
+    const clickTab = async (label: string) => {
+      await act(async () => {
+        renderer!.root
+          .findAllByProps({ role: "tab" })
+          .find((tab) => textContent(tab).replace(/\d+$/, "").trim() === label)!
+          .props.onClick();
+      });
+    };
+    const sortSelect = () =>
+      renderer!.root.findByProps({ "data-testid": "admin-style-sort" });
+    const setSort = async (value: string) => {
+      await act(async () => {
+        sortSelect().props.onChange({ target: { value } });
+      });
+    };
+    const cardIds = () =>
+      renderer!.root
+        .findAll(
+          (node) =>
+            typeof node.props?.["data-testid"] === "string" &&
+            String(node.props["data-testid"]).startsWith("admin-style-card-"),
+        )
+        .map((node) => String(node.props["data-testid"]).slice("admin-style-card-".length));
+    const summary = () =>
+      textContent(
+        renderer!.root.findByProps({ "data-testid": "admin-style-pagination-summary" }),
+      ).trim();
+    const clickTestId = async (id: string) => {
+      await act(async () => {
+        renderer!.root.findByProps({ "data-testid": id }).props.onClick();
+      });
+    };
+
+    const template = projectDesignStyleRecordForAdmin(committedRecord!);
+    const makeSequenced = (
+      id: string,
+      displayOrder: number,
+      lifecycle: "draft" | "published" = "published",
+    ) => ({
+      ...template,
+      id,
+      name: `Sequenced ${id}`,
+      designStyleAuthority: {
+        ...template.designStyleAuthority,
+        lifecycle,
+        displayOrder,
+      },
+    });
+    // Sequenced IDs deliberately disagree with display order: ODGH-071 is the
+    // newest but has the highest displayOrder.
+    extraAdminStyles = [
+      makeSequenced("ODGH-069", 1),
+      makeSequenced("ODGH-070", 2),
+      makeSequenced("ODGH-071", 3),
+      makeSequenced("ODG-005", 4),
+      makeSequenced("legacy-style-x", 5),
+    ];
+    await act(async () => emitAdminSnapshot());
+    await clickTab("All Styles");
+
+    const options = sortSelect()
+      .findAllByType("option")
+      .map((option) => `${option.props.value}=${textContent(option).trim()}`);
+    assert.deepEqual(options, [
+      "newest=Newest first",
+      "oldest=Oldest first",
+      "display_order=Display order",
+    ]);
+    // Section 8 selected "Display order"; default behaviour is covered by the
+    // fresh-mount check below, so restore Newest first here.
+    await setSort("newest");
+    assert.equal(sortSelect().props.value, "newest", "Newest first is the default sort.");
+    assert.equal(committedRecord!.id, "ODGH-099", "seeded committed style id");
+    assert.deepEqual(cardIds(), [
+      "ODGH-099",
+      "ODGH-071",
+      "ODGH-070",
+      "ODGH-069",
+      "ODG-005",
+      "legacy-style-x",
+    ]);
+
+    await setSort("oldest");
+    assert.deepEqual(cardIds(), [
+      "ODG-005",
+      "ODGH-069",
+      "ODGH-070",
+      "ODGH-071",
+      "ODGH-099",
+      "legacy-style-x",
+    ]);
+    await setSort("display_order");
+    assert.deepEqual(
+      cardIds().filter((id) => id !== "ODGH-099"),
+      ["ODGH-069", "ODGH-070", "ODGH-071", "ODG-005", "legacy-style-x"],
+    );
+    await setSort("newest");
+
+    // Pagination interaction: 30 sequenced fillers (ODGH-101..130) plus the
+    // committed ODGH-099 = 31 published styles, newest first.
+    extraAdminStyles = Array.from({ length: 30 }, (_, i) =>
+      makeSequenced(`ODGH-${String(i + 101).padStart(3, "0")}`, i + 1),
+    );
+    await act(async () => emitAdminSnapshot());
+    assert.equal(cardIds()[0], "ODGH-130");
+    assert.equal(summary(), "Showing 1–24 of 31");
+    await clickTestId("admin-style-pagination-next");
+    assert.equal(summary(), "Showing 25–31 of 31");
+    assert.equal(cardIds().at(-1), "ODGH-099", "oldest sequenced style is last");
+    // Changing the sort returns to page 1.
+    await setSort("oldest");
+    assert.equal(summary(), "Showing 1–24 of 31");
+    assert.equal(cardIds()[0], "ODGH-099");
+    await clickTestId("admin-style-pagination-next");
+    await setSort("newest");
+    assert.equal(summary(), "Showing 1–24 of 31");
+    assert.equal(cardIds()[0], "ODGH-130");
+
+    // Drafts uses the same sort.
+    extraAdminStyles = Array.from({ length: 26 }, (_, i) =>
+      makeSequenced(`ODGH-${String(i + 1).padStart(3, "0")}`, i + 1, "draft"),
+    );
+    await act(async () => emitAdminSnapshot());
+    await clickTab("Drafts");
+    assert.equal(cardIds()[0], "ODGH-026");
+    assert.equal(sortSelect().props.value, "newest");
+
+    extraAdminStyles = [];
+    await act(async () => emitAdminSnapshot());
+    await clickTab("All Styles");
+
+    // Post-save page under the active sort. The saved record is the committed
+    // ODGH-099. The snapshot lists extras ODGH-101..ODGH-130 plus ODGH-099.
+    // Newest first: ODGH-099 is the oldest sequenced style -> last page (2).
+    // Oldest first: ODGH-099 is first -> page 1.
+    await setSort("newest");
+    extraAdminStyles = Array.from({ length: 30 }, (_, i) =>
+      makeSequenced(`ODGH-${String(i + 101).padStart(3, "0")}`, i + 1),
+    );
+    await act(async () => emitAdminSnapshot());
+    await clickTab("All Styles");
+    const openCommitted = async () => {
+      await act(async () => {
+        renderer!.root
+          .findByProps({ "data-testid": `admin-style-card-${committedRecord!.id}` })
+          .findAllByType("button")
+          .find((btn) => textContent(btn).trim() === "Edit Garment Option")!
+          .props.onClick();
+      });
+    };
+    // ODGH-099 is on page 2 under newest: go there to open it.
+    await clickTestId("admin-style-pagination-next");
+    assert.equal(summary(), "Showing 25–31 of 31");
+    await openCommitted();
+    await submitStyleForm();
+    assert.equal(sortSelect().props.value, "newest");
+    assert.equal(summary(), "Showing 25–31 of 31");
+    assert.ok(cardIds().includes("ODGH-099"));
+
+    await setSort("oldest");
+    await openCommitted();
+    await submitStyleForm();
+    assert.equal(summary(), "Showing 1–24 of 31");
+    assert.equal(cardIds()[0], "ODGH-099");
+    await setSort("newest");
+    extraAdminStyles = [];
+    await act(async () => emitAdminSnapshot());
   }
 } finally {
   await act(async () => renderer?.unmount());
