@@ -477,6 +477,8 @@ export default function DatabaseView({
     : [];
 
   // Editing modal/form states
+  const [isSavingStyle, setIsSavingStyle] = useState(false);
+  const styleSaveInFlightRef = useRef(false);
   const [editingType, setEditingTypeState] = useState<
     | "user"
     | "style"
@@ -1247,6 +1249,18 @@ export default function DatabaseView({
   // STYLES
   const handleSaveStyle = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (styleSaveInFlightRef.current) return;
+    styleSaveInFlightRef.current = true;
+    setIsSavingStyle(true);
+    try {
+      await saveStyleConfiguration();
+    } finally {
+      styleSaveInFlightRef.current = false;
+      setIsSavingStyle(false);
+    }
+  };
+
+  const saveStyleConfiguration = async () => {
     const item = editingItem as StyleCategory;
     if (!item.id || !item.name) {
       alert("Style ID and Name are required.");
@@ -2090,6 +2104,14 @@ export default function DatabaseView({
       document.getElementById(`style-tab-${nextTab.id}`)?.focus?.();
     }
   };
+  const styleSaveButtonLabel = isSavingStyle
+    ? "Saving..."
+    : editingType === "style" &&
+        editingItem &&
+        getDesignStyleAuthorityMetadata(editingItem as StyleCategory)?.lifecycle ===
+          "published"
+      ? "Publish Style"
+      : "Save Style Record";
   const editingStyleAuthority =
     editingType === "style" && editingItem
       ? getDesignStyleAuthorityMetadata(editingItem as StyleCategory)
@@ -2782,7 +2804,7 @@ export default function DatabaseView({
                 {editingType === "style" && (
                   <form
                     onSubmit={handleSaveStyle}
-                    className="text-xs font-sans"
+                    className="text-xs font-sans max-lg:pb-20"
                   >
                     <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_360px] gap-6 items-start">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 min-w-0">
@@ -3853,17 +3875,19 @@ export default function DatabaseView({
                       <button
                         type="button"
                         onClick={() => setEditingType(null)}
-                        className="px-4 py-2 bg-gray-100 rounded-lg font-bold"
+                        disabled={isSavingStyle}
+                        className="px-4 py-2 bg-gray-100 rounded-lg font-bold disabled:opacity-60"
                       >
                         Cancel
                       </button>
                       <button
                         type="submit"
-                        className="px-4 py-2 bg-heritage-green text-heritage-gold font-bold rounded-lg border border-heritage-gold/20"
+                        data-testid="admin-style-publish-bottom"
+                        disabled={isSavingStyle}
+                        aria-busy={isSavingStyle}
+                        className="px-4 py-2 bg-heritage-green text-heritage-gold font-bold rounded-lg border border-heritage-gold/20 disabled:opacity-60"
                       >
-                        {editingStyleAuthority?.lifecycle === "published"
-                          ? "Publish Style"
-                          : "Save Style Record"}
+                        {styleSaveButtonLabel}
                       </button>
                     </div>
                     </div>
@@ -3871,6 +3895,28 @@ export default function DatabaseView({
                       data-testid="admin-style-floating-photo"
                       className="order-first lg:order-last lg:sticky lg:top-24 lg:self-start rounded-2xl border border-heritage-gold/25 bg-white p-4 shadow-md space-y-3"
                     >
+                      <div
+                        data-testid="admin-style-floating-actions"
+                        className="flex items-center justify-end gap-2 border-b border-heritage-gold/15 pb-3 max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-40 max-lg:border-b-0 max-lg:border-t max-lg:bg-white/95 max-lg:px-4 max-lg:pt-3 max-lg:pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] max-lg:shadow-[0_-6px_20px_rgba(0,0,0,0.12)] max-lg:backdrop-blur"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => setEditingType(null)}
+                          disabled={isSavingStyle}
+                          className="px-3 py-1.5 bg-gray-100 rounded-lg font-bold disabled:opacity-60"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="submit"
+                          data-testid="admin-style-publish-floating"
+                          disabled={isSavingStyle}
+                          aria-busy={isSavingStyle}
+                          className="px-4 py-1.5 bg-heritage-green text-heritage-gold font-bold rounded-lg border border-heritage-gold/20 disabled:opacity-60"
+                        >
+                          {styleSaveButtonLabel}
+                        </button>
+                      </div>
                       <div className="flex items-center justify-between gap-2 border-b border-heritage-gold/15 pb-2">
                         <span className="font-bold text-heritage-green">
                           Design Style Image
