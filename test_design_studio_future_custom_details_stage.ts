@@ -386,7 +386,7 @@ assert.equal(
 );
 assert.match(
   String(neckFieldset.props.className),
-  /(?:^|\s)lg:col-span-2(?:\s|$)/,
+  /\[column-span:all\]/,
   "Rendered Neck fieldset must span the full Custom Details section width",
 );
 act(() => {
@@ -406,7 +406,7 @@ const personalizedLayoutFieldset = personalizedLayoutRenderer.root.findByProps({
 });
 assert.match(
   String(personalizedLayoutFieldset.props.className),
-  /(?:^|\s)lg:col-span-2(?:\s|$)/,
+  /\[column-span:all\]/,
   "Personalized Additional must span the available Custom Details width",
 );
 
@@ -740,7 +740,7 @@ assert.ok(
 );
 assert.ok(
   ordinaryFieldsets.every(
-    (fieldset) => !String(fieldset.props.className).includes("lg:col-span-2"),
+    (fieldset) => !String(fieldset.props.className).includes("[column-span:all]"),
   ),
   "Only the wide-option Custom Details fieldsets may span the full layout",
 );

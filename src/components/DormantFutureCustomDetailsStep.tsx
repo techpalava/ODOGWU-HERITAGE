@@ -431,7 +431,7 @@ const CUSTOM_DETAIL_COMPANION_PAIR_GRID_CLASS =
   "mt-4 grid min-w-0 max-w-full w-full items-start gap-4 [grid-template-columns:repeat(auto-fit,minmax(min(100%,24rem),1fr))]";
 
 const CUSTOM_DETAIL_FIELDSET_CLASS =
-  "min-w-0 w-full max-w-full [min-inline-size:0]";
+  "min-w-0 w-full max-w-full break-inside-avoid [min-inline-size:0]";
 
 const customDetailOptionCardClassName = (checked: boolean) =>
   `flex h-full min-h-20 w-full min-w-0 cursor-pointer items-start gap-3 rounded-xl border-2 p-3 text-left transition hover:border-heritage-gold focus-within:ring-2 focus-within:ring-heritage-gold focus-within:ring-offset-2 ${checked ? "border-heritage-green bg-heritage-green/5" : "border-heritage-green/65 bg-white"}`;
@@ -1637,7 +1637,7 @@ export const DormantFutureCustomDetailsStep = ({
       key={fieldsetKey}
       data-custom-detail-group={group.selectionGroup}
       data-active-occurrences={group.occurrences.length}
-      className={`${CUSTOM_DETAIL_FIELDSET_CLASS} ${layout === "grid" && (group.selectionGroup === "neck_design" || group.selectionGroup === PERSONALIZED_ADDITIONAL_REQUIREMENT_SELECTION_GROUP) ? "lg:col-span-2" : ""} ${className}`}
+      className={`${CUSTOM_DETAIL_FIELDSET_CLASS} ${layout === "grid" && (group.selectionGroup === "neck_design" || group.selectionGroup === PERSONALIZED_ADDITIONAL_REQUIREMENT_SELECTION_GROUP) ? "[column-span:all]" : ""} ${className}`}
     >
       {showGroupHeader ? (
         <>
@@ -1701,14 +1701,17 @@ export const DormantFutureCustomDetailsStep = ({
             "data-personalized-additional-garment-list": "main" as const,
           }
         : {})}
-      className="mt-4 grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-2"
+      className="mt-4 min-w-0 w-full columns-1 gap-4 lg:columns-2 lg:gap-x-4 [&>*:last-child]:mb-0"
     >
       {groups.map((group) =>
         list?.visibleGarmentKeys
           ? renderGroupFieldset(group, headingMode, "grid", {
               visibleGarmentKeys: list.visibleGarmentKeys,
+              className: "mb-4",
             })
-          : renderGroupFieldset(group, headingMode),
+          : renderGroupFieldset(group, headingMode, "grid", {
+              className: "mb-4",
+            }),
       )}
     </div>
   );
@@ -1936,7 +1939,7 @@ export const DormantFutureCustomDetailsStep = ({
             {ownedBlocks}
           </div>
           {sharedGroups.length > 0 && (
-            <div className="mt-4 grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-2">
+            <div className="mt-4 min-w-0 w-full columns-1 gap-4 lg:columns-2 lg:gap-x-4 [&>*:last-child]:mb-0">
               {sharedGroups.map((group) =>
                 renderGroupFieldset(group, headingMode, "grid", {
                   legendTitle: getGarmentFirstDetailLabel(group.selectionGroup),
@@ -1944,13 +1947,14 @@ export const DormantFutureCustomDetailsStep = ({
                     group.selectionGroup === "neck_design"
                       ? (occurrence) => getNeckDesignOccurrenceHeading(occurrence, parentOccurrenceLabels)
                       : (occurrence) => getGarmentFirstLabel(occurrence, parentOccurrenceLabels),
+                  className: "mb-4",
                 }),
               )}
             </div>
           )}
         </div>
       ) : (
-        <div className="mt-4 grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-2">
+        <div className="mt-4 min-w-0 w-full columns-1 gap-4 lg:columns-2 lg:gap-x-4 [&>*:last-child]:mb-0">
           {groups.map((group) =>
             renderGroupFieldset(group, headingMode, "grid", {
             legendTitle: getGarmentFirstDetailLabel(group.selectionGroup),
@@ -1958,6 +1962,7 @@ export const DormantFutureCustomDetailsStep = ({
               group.selectionGroup === "neck_design"
                 ? (occurrence) => getNeckDesignOccurrenceHeading(occurrence, parentOccurrenceLabels)
                 : (occurrence) => getGarmentFirstLabel(occurrence, parentOccurrenceLabels),
+            className: "mb-4",
             }),
           )}
         </div>
