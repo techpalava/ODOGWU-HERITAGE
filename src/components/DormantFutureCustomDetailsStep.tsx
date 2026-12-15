@@ -60,6 +60,7 @@ import {
 import type { TraditionalAccessory } from "../utils/decorativePricing";
 import { TRADITIONAL_ACCESSORY_IMAGES } from "../utils/traditionalAccessoryImages";
 import { getNeckDesignImage } from "../utils/neckDesignImages";
+import { getLapelImage } from "../utils/lapelImages";
 import {
   DECORATIVE_FEATURE_DESCRIPTIONS,
   TRADITIONAL_ACCESSORY_DESCRIPTIONS,
@@ -673,6 +674,36 @@ const NeckDesignPhoto = ({
       decoding="async"
       onError={() => setFailed(true)}
       className="size-16 max-sm:size-[88px] shrink-0 self-center rounded-lg object-cover"
+    />
+  );
+};
+
+const LapelPhoto = ({
+  optionId,
+}: {
+  optionId: string;
+}) => {
+  const [failed, setFailed] = useState(false);
+  const image = getLapelImage(optionId);
+  if (!image) return null;
+  if (failed) {
+    return (
+      <span
+        aria-hidden="true"
+        data-lapel-image-fallback={optionId}
+        className="h-14 w-14 sm:h-16 sm:w-16 shrink-0 self-center rounded-lg border border-heritage-gold/25 bg-heritage-gold/10"
+      />
+    );
+  }
+  return (
+    <img
+      src={image.src}
+      alt={image.alt}
+      width={320}
+      height={320}
+      decoding="async"
+      onError={() => setFailed(true)}
+      className="h-14 w-14 sm:h-16 sm:w-16 rounded-lg object-cover shrink-0 border border-heritage-gold/25"
     />
   );
 };
@@ -1323,6 +1354,9 @@ export const DormantFutureCustomDetailsStep = ({
         ? resolveLegacySleeveConstructionOptionId(selectedConstructionId || "") === option.id
         : isSelected(reconciliation.state, occurrence.subject.garmentKey, group.selectionGroup, option.id);
       const hasOptionPhoto = group.selectionGroup === "neck_design";
+      const hasLapelPhoto =
+        group.selectionGroup === "suit_jacket_lapel" &&
+        getLapelImage(option.id) !== null;
       const stackPricePillOnMobile = hasOptionPhoto || isPersonalizedRequirement;
       return (
         <div key={option.id} className="h-full min-w-0 w-full">
@@ -1346,6 +1380,7 @@ export const DormantFutureCustomDetailsStep = ({
               }}
               className={`size-5 shrink-0 accent-heritage-green${stackPricePillOnMobile ? " max-sm:mt-0.5" : ""}`}
             />
+            {hasLapelPhoto ? <LapelPhoto optionId={option.id} /> : null}
             <span className={`min-w-0 flex-1${stackPricePillOnMobile ? " max-sm:grid max-sm:grid-cols-1" : ""}`}>
               <span className={stackPricePillOnMobile ? "max-sm:contents sm:flex sm:min-w-0 sm:items-start sm:justify-between sm:gap-x-3" : "flex min-w-0 items-start justify-between gap-x-3"}>
                 <span className={`min-w-0 flex-1 break-words [hyphens:none] text-sm font-bold leading-5 text-heritage-green${stackPricePillOnMobile ? " max-sm:order-1" : ""}`}>{canonicalSleeveConstructionLabel(option.id, option.label)}</span>
