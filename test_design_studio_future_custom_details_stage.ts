@@ -3520,4 +3520,113 @@ act(() => {
   dressNoneWording.unmount();
 });
 
+const assertLapelThumbnails = (
+  renderer: ReturnType<typeof create>,
+  garmentLabel: string,
+) => {
+  const lapelFieldset = renderer.root.findByProps({
+    "data-custom-detail-group": "suit_jacket_lapel",
+  });
+  const expectedLapels = [
+    {
+      optionId: "suit_jacket_lapel_notch",
+      src: "/images/lapels/lapel-notch.webp",
+      alt: "Notch lapel",
+    },
+    {
+      optionId: "suit_jacket_lapel_peak",
+      src: "/images/lapels/lapel-peak.webp",
+      alt: "Peak lapel",
+    },
+    {
+      optionId: "suit_jacket_lapel_shawl",
+      src: "/images/lapels/lapel-shawl.webp",
+      alt: "Shawl lapel",
+    },
+  ] as const;
+
+  for (const expected of expectedLapels) {
+    const label = lapelFieldset.findAllByType("label").find((node) =>
+      node.findAllByType("input").some((input) =>
+        String(input.props.id || "").endsWith(`-suit_jacket_lapel-${expected.optionId}`),
+      ),
+    );
+    assert.ok(label, `${garmentLabel}: ${expected.optionId} option card must render`);
+    const imgs = label.findAllByType("img");
+    assert.equal(imgs.length, 1, `${garmentLabel}: ${expected.optionId} must render 1 thumbnail`);
+    assert.equal(imgs[0].props.src, expected.src);
+    assert.equal(imgs[0].props.alt, expected.alt);
+    assert.match(String(imgs[0].props.className), /\bh-14\b/);
+    assert.match(String(imgs[0].props.className), /\bw-14\b/);
+    assert.match(String(imgs[0].props.className), /\bobject-cover\b/);
+
+    const diskPath = `public${expected.src}`;
+    const bytes = readFileSync(diskPath);
+    assert.equal(bytes.toString("ascii", 0, 4), "RIFF", diskPath);
+    assert.equal(bytes.toString("ascii", 8, 12), "WEBP", diskPath);
+  }
+
+  const noneLabel = lapelFieldset
+    .findAllByType("label")
+    .find((label) => textContent(optionTitleSpan(label) || null).trim() === "None");
+  assert.ok(noneLabel, `${garmentLabel}: suit_jacket_lapel must render None option`);
+  assert.equal(
+    noneLabel.findAllByType("img").length,
+    0,
+    `${garmentLabel}: None option must not render a lapel thumbnail`,
+  );
+
+  for (const textOnlyGroup of ["suit_jacket_pockets", "suit_jacket_lining"] as const) {
+    const groupFieldset = renderer.root.findByProps({
+      "data-custom-detail-group": textOnlyGroup,
+    });
+    for (const label of groupFieldset.findAllByType("label")) {
+      assert.equal(
+        label.findAllByType("img").length,
+        0,
+        `${garmentLabel}: ${textOnlyGroup} must stay text-only without lapel thumbnails`,
+      );
+    }
+  }
+};
+
+const cropBlazerLapelRenderer = renderNoneWordingStep(["crop_blazer"], "female");
+assertLapelThumbnails(cropBlazerLapelRenderer, "crop_blazer");
+const notchLapelBeforeError = cropBlazerLapelRenderer.root
+  .findByProps({ "data-custom-detail-group": "suit_jacket_lapel" })
+  .findAllByType("label")
+  .find((label) =>
+    label.findAllByType("input").some((input) =>
+      String(input.props.id || "").endsWith("-suit_jacket_lapel-suit_jacket_lapel_notch"),
+    ),
+  );
+assert.ok(notchLapelBeforeError);
+act(() => {
+  notchLapelBeforeError.findByType("img").props.onError();
+});
+const notchLapelAfterError = cropBlazerLapelRenderer.root
+  .findByProps({ "data-custom-detail-group": "suit_jacket_lapel" })
+  .findAllByType("label")
+  .find((label) =>
+    label.findAllByType("input").some((input) =>
+      String(input.props.id || "").endsWith("-suit_jacket_lapel-suit_jacket_lapel_notch"),
+    ),
+  );
+assert.ok(notchLapelAfterError);
+assert.equal(notchLapelAfterError.findAllByType("img").length, 0);
+assert.ok(
+  notchLapelAfterError.findByProps({
+    "data-lapel-image-fallback": "suit_jacket_lapel_notch",
+  }),
+  "Failed lapel thumbnail should render fallback placeholder",
+);
+
+const suitJacketLapelRenderer = renderNoneWordingStep(["suit_jacket"], "male");
+assertLapelThumbnails(suitJacketLapelRenderer, "suit_jacket");
+
+act(() => {
+  cropBlazerLapelRenderer.unmount();
+  suitJacketLapelRenderer.unmount();
+});
+
 console.log("PASS: future Custom Details stage navigation and scoped state contract");
