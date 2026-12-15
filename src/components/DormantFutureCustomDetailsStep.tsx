@@ -446,7 +446,10 @@ const getAllowedStep4ConstructionOptionIdsForOccurrence = (
   if (
     selectionGroup !== "shirt_construction" &&
     selectionGroup !== "dress_construction" &&
-    selectionGroup !== "skirt_length"
+    selectionGroup !== "skirt_length" &&
+    selectionGroup !== "suit_jacket_construction" &&
+    selectionGroup !== "waistcoat_construction" &&
+    selectionGroup !== "crop_blazer_construction"
   ) {
     return null;
   }
@@ -559,8 +562,16 @@ const getGarmentFirstDetailLabel = (
     case "shirt_construction":
     case "dress_construction":
     case "skirt_length":
+    case "suit_jacket_construction":
+    case "waistcoat_construction":
     case "crop_blazer_construction":
       return "Main Garment";
+    case "suit_jacket_lapel":
+      return "Lapel Style";
+    case "suit_jacket_vents":
+      return "Back Vents";
+    case "suit_jacket_lining":
+      return "Lining";
     case "neck_design":
       return "Neck Design";
     case "shirt_pockets":
@@ -569,6 +580,8 @@ const getGarmentFirstDetailLabel = (
     case "bum_shorts_pockets":
     case "trouser_pockets":
     case "skirt_pockets":
+    case "suit_jacket_pockets":
+    case "waistcoat_pockets":
       return "Pockets";
     default:
       return getParentSectionTitle(selectionGroup, selectionGroup);
@@ -598,6 +611,12 @@ const getMainGarmentFamily = (
       return { id: "shorts", title: "SHORTS" };
     case "trouser":
       return { id: "trouser", title: "TROUSER" };
+    case "suit_jacket":
+      return { id: "suit_jacket", title: "SUIT JACKET" };
+    case "waistcoat":
+      return { id: "waistcoat", title: "WAISTCOAT" };
+    case "crop_blazer":
+      return { id: "crop_blazer", title: "CROP BLAZER" };
     default:
       return {
         id: occurrence.subject.parentGarmentKey,
@@ -613,6 +632,27 @@ const MAIN_GARMENT_FAMILY_PRESENTATION_ORDER: Readonly<Record<string, number>> =
   trouser: 40,
   skirts: 50,
   shorts: 60,
+  suit_jacket: 70,
+  waistcoat: 80,
+  crop_blazer: 90,
+};
+
+const presentCustomDetailOptionDescription = (
+  description: string,
+  garmentType: CanonicalPhysicalGarmentType,
+  selectionGroup: CustomDetailSelectionGroup,
+): string => {
+  if (
+    garmentType === "crop_blazer" &&
+    (selectionGroup === "suit_jacket_lapel" ||
+      selectionGroup === "suit_jacket_pockets" ||
+      selectionGroup === "suit_jacket_lining")
+  ) {
+    return description
+      .replace(/\bsuit jacket\b/gi, "crop blazer")
+      .replace(/\bthe jacket\b/gi, "the crop blazer");
+  }
+  return description;
 };
 
 const getMainGarmentFamilyPresentationOrder = (familyId: string): number =>
@@ -1357,7 +1397,15 @@ export const DormantFutureCustomDetailsStep = ({
       const hasLapelPhoto =
         group.selectionGroup === "suit_jacket_lapel" &&
         getLapelImage(option.id) !== null;
-      const stackPricePillOnMobile = hasOptionPhoto || isPersonalizedRequirement;
+      const hasRightSidePhoto = hasOptionPhoto || hasLapelPhoto;
+      const stackPricePillOnMobile = hasRightSidePhoto || isPersonalizedRequirement;
+      const optionDescription = option.description
+        ? presentCustomDetailOptionDescription(
+            option.description,
+            occurrence.subject.garmentType,
+            group.selectionGroup,
+          )
+        : undefined;
       return (
         <div key={option.id} className="h-full min-w-0 w-full">
           <label
@@ -1380,17 +1428,18 @@ export const DormantFutureCustomDetailsStep = ({
               }}
               className={`size-5 shrink-0 accent-heritage-green${stackPricePillOnMobile ? " max-sm:mt-0.5" : ""}`}
             />
-            {hasLapelPhoto ? <LapelPhoto optionId={option.id} /> : null}
             <span className={`min-w-0 flex-1${stackPricePillOnMobile ? " max-sm:grid max-sm:grid-cols-1" : ""}`}>
               <span className={stackPricePillOnMobile ? "max-sm:contents sm:flex sm:min-w-0 sm:items-start sm:justify-between sm:gap-x-3" : "flex min-w-0 items-start justify-between gap-x-3"}>
                 <span className={`min-w-0 flex-1 break-words [hyphens:none] text-sm font-bold leading-5 text-heritage-green${stackPricePillOnMobile ? " max-sm:order-1" : ""}`}>{canonicalSleeveConstructionLabel(option.id, option.label)}</span>
-                <span className={isPersonalizedRequirement ? "max-sm:order-3 max-sm:mt-1.5 max-sm:inline-flex max-sm:w-fit max-sm:items-center max-sm:rounded-full max-sm:border max-sm:border-heritage-gold/45 max-sm:bg-heritage-gold/10 max-sm:px-2.5 max-sm:py-0.5 max-sm:font-sans max-sm:text-[11px] max-sm:font-semibold max-sm:leading-tight max-sm:text-heritage-gold shrink-0 whitespace-nowrap sm:text-right sm:font-mono sm:text-xs sm:font-bold sm:leading-5 sm:text-heritage-gold" : hasOptionPhoto ? "max-sm:order-3 max-sm:mt-1.5 max-sm:inline-flex max-sm:w-fit max-sm:items-center max-sm:rounded-full max-sm:border max-sm:border-heritage-gold/35 max-sm:bg-heritage-cream/60 max-sm:px-2 max-sm:py-0.5 max-sm:font-sans max-sm:text-[11px] max-sm:font-semibold max-sm:leading-tight max-sm:text-heritage-green shrink-0 whitespace-nowrap sm:text-right sm:font-mono sm:text-xs sm:font-bold sm:leading-5 sm:text-heritage-gold" : "shrink-0 whitespace-nowrap text-right font-mono text-xs font-bold leading-5 text-heritage-gold"}>{getOptionPriceLabel(option, group.isConstruction, checked, isNarrowedDressSleeveGroup)}</span>
+                <span className={isPersonalizedRequirement ? "max-sm:order-3 max-sm:mt-1.5 max-sm:inline-flex max-sm:w-fit max-sm:items-center max-sm:rounded-full max-sm:border max-sm:border-heritage-gold/45 max-sm:bg-heritage-gold/10 max-sm:px-2.5 max-sm:py-0.5 max-sm:font-sans max-sm:text-[11px] max-sm:font-semibold max-sm:leading-tight max-sm:text-heritage-gold shrink-0 whitespace-nowrap sm:text-right sm:font-mono sm:text-xs sm:font-bold sm:leading-5 sm:text-heritage-gold" : hasRightSidePhoto ? "max-sm:order-3 max-sm:mt-1.5 max-sm:inline-flex max-sm:w-fit max-sm:items-center max-sm:rounded-full max-sm:border max-sm:border-heritage-gold/35 max-sm:bg-heritage-cream/60 max-sm:px-2 max-sm:py-0.5 max-sm:font-sans max-sm:text-[11px] max-sm:font-semibold max-sm:leading-tight max-sm:text-heritage-green shrink-0 whitespace-nowrap sm:text-right sm:font-mono sm:text-xs sm:font-bold sm:leading-5 sm:text-heritage-gold" : "shrink-0 whitespace-nowrap text-right font-mono text-xs font-bold leading-5 text-heritage-gold"}>{getOptionPriceLabel(option, group.isConstruction, checked, isNarrowedDressSleeveGroup)}</span>
               </span>
-              {!isPersonalizedRequirement && option.description && <span className={`mt-0.5 block break-words text-xs leading-snug text-heritage-ink/65${hasOptionPhoto ? " max-sm:order-2 max-sm:mt-1 max-sm:line-clamp-2 max-sm:text-heritage-ink/80" : ""}`}>{option.description}</span>}
-              {!isPersonalizedRequirement && option.requiresEvaluation && <span className={`mt-1 block text-[10px] font-semibold uppercase tracking-wide text-heritage-ink/50${hasOptionPhoto ? " max-sm:order-4" : ""}`}>Confirmed after tailoring review</span>}
+              {!isPersonalizedRequirement && optionDescription && <span className={`mt-0.5 block break-words text-xs leading-snug text-heritage-ink/65${hasRightSidePhoto ? " max-sm:order-2 max-sm:mt-1 max-sm:line-clamp-2 max-sm:text-heritage-ink/80" : ""}`}>{optionDescription}</span>}
+              {!isPersonalizedRequirement && option.requiresEvaluation && <span className={`mt-1 block text-[10px] font-semibold uppercase tracking-wide text-heritage-ink/50${hasRightSidePhoto ? " max-sm:order-4" : ""}`}>Confirmed after tailoring review</span>}
             </span>
             {hasOptionPhoto ? (
               <NeckDesignPhoto optionId={option.id} label={option.label} />
+            ) : hasLapelPhoto ? (
+              <LapelPhoto optionId={option.id} />
             ) : null}
           </label>
         </div>
@@ -1768,10 +1817,24 @@ export const DormantFutureCustomDetailsStep = ({
       id === "dresses" ||
       id === "skirts" ||
       id === "trouser" ||
-      id === "shorts";
+      id === "shorts" ||
+      id === "suit_jacket" ||
+      id === "waistcoat" ||
+      id === "crop_blazer";
+    const isTailoredJacketFamily =
+      id === "suit_jacket" || id === "waistcoat" || id === "crop_blazer";
     const constructionGroups = groups.filter((group) => group.isConstruction);
+    const lapelGroups = groups.filter(
+      (group) => group.selectionGroup === "suit_jacket_lapel",
+    );
+    const ventsGroups = groups.filter(
+      (group) => group.selectionGroup === "suit_jacket_vents",
+    );
     const pocketsGroups = groups.filter(
       (group) => getGarmentFirstDetailLabel(group.selectionGroup) === "Pockets",
+    );
+    const liningGroups = groups.filter(
+      (group) => group.selectionGroup === "suit_jacket_lining",
     );
     const companionGroups = groups.filter((group) =>
       isCompanionCustomerAdditionalClothesCostGroup(group.selectionGroup),
@@ -1779,12 +1842,22 @@ export const DormantFutureCustomDetailsStep = ({
     const sharedGroups = groups.filter(
       (group) =>
         !group.isConstruction &&
+        group.selectionGroup !== "suit_jacket_lapel" &&
+        group.selectionGroup !== "suit_jacket_vents" &&
+        group.selectionGroup !== "suit_jacket_lining" &&
         getGarmentFirstDetailLabel(group.selectionGroup) !== "Pockets" &&
         !isCompanionCustomerAdditionalClothesCostGroup(group.selectionGroup),
     );
     const garmentBlockOccurrences: FutureCustomDetailsCatalogueOccurrence[] = [];
     const seenGarmentKeys = new Set<string>();
-    [...constructionGroups, ...companionGroups, ...pocketsGroups].forEach((group) => {
+    [
+      ...constructionGroups,
+      ...companionGroups,
+      ...lapelGroups,
+      ...ventsGroups,
+      ...pocketsGroups,
+      ...liningGroups,
+    ].forEach((group) => {
       group.occurrences.forEach((occurrence) => {
         if (seenGarmentKeys.has(occurrence.subject.garmentKey)) return;
         seenGarmentKeys.add(occurrence.subject.garmentKey);
@@ -1831,6 +1904,12 @@ export const DormantFutureCustomDetailsStep = ({
           return { "data-trouser-garment-block": garmentKey };
         case "shorts":
           return { "data-shorts-garment-block": garmentKey };
+        case "suit_jacket":
+          return { "data-suit-jacket-garment-block": garmentKey };
+        case "waistcoat":
+          return { "data-waistcoat-garment-block": garmentKey };
+        case "crop_blazer":
+          return { "data-crop-blazer-garment-block": garmentKey };
         default:
           return {};
       }
@@ -1852,7 +1931,10 @@ export const DormantFutureCustomDetailsStep = ({
     const ownedBlocks = garmentBlockOccurrences.map((occurrence) => {
       const garmentKey = occurrence.subject.garmentKey;
       const constructionGroup = groupForOccurrence(constructionGroups, garmentKey);
+      const lapelGroup = groupForOccurrence(lapelGroups, garmentKey);
+      const ventsGroup = groupForOccurrence(ventsGroups, garmentKey);
       const pocketsGroup = groupForOccurrence(pocketsGroups, garmentKey);
+      const liningGroup = groupForOccurrence(liningGroups, garmentKey);
       const allowedStep4OptionIds = constructionGroup
         ? getAllowedStep4ConstructionOptionIdsForOccurrence(
             occurrence,
@@ -1910,12 +1992,44 @@ export const DormantFutureCustomDetailsStep = ({
           }),
         );
       }
+      if (lapelGroup) {
+        blockSections.push(
+          renderOccurrenceGroup(
+            lapelGroup,
+            occurrence,
+            "Lapel Style",
+            headingMode,
+          ),
+        );
+      }
+      if (ventsGroup) {
+        blockSections.push(
+          renderOccurrenceGroup(
+            ventsGroup,
+            occurrence,
+            "Back Vents",
+            headingMode,
+          ),
+        );
+      }
       if (pocketsGroup) {
         blockSections.push(
           renderOccurrenceGroup(
             pocketsGroup,
             occurrence,
-            `Pocket for ${getGarmentFirstLabel(occurrence, parentOccurrenceLabels)}`,
+            isTailoredJacketFamily
+              ? "Pockets"
+              : `Pocket for ${getGarmentFirstLabel(occurrence, parentOccurrenceLabels)}`,
+            headingMode,
+          ),
+        );
+      }
+      if (liningGroup) {
+        blockSections.push(
+          renderOccurrenceGroup(
+            liningGroup,
+            occurrence,
+            "Lining",
             headingMode,
           ),
         );

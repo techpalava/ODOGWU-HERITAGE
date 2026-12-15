@@ -3592,6 +3592,45 @@ const assertLapelThumbnails = (
 
 const cropBlazerLapelRenderer = renderNoneWordingStep(["crop_blazer"], "female");
 assertLapelThumbnails(cropBlazerLapelRenderer, "crop_blazer");
+const cropBlazerBlock = cropBlazerLapelRenderer.root.findByProps({
+  "data-crop-blazer-garment-block": "base:crop_blazer",
+});
+assert.equal(
+  cropBlazerLapelRenderer.root.findAllByProps({
+    "data-custom-detail-group": "crop_blazer_construction",
+  }).length,
+  0,
+  "crop_blazer: single locked Main Garment box must be hidden inside garment-owned block",
+);
+const cropBlazerLegends = cropBlazerBlock
+  .findAllByType("legend")
+  .map((legend) => textContent(legend));
+assert.ok(
+  cropBlazerLegends.some((t) => t.includes("Lapel Style")),
+  "crop_blazer must show Lapel Style heading",
+);
+assert.ok(
+  cropBlazerLegends.some((t) => t.includes("Pockets")),
+  "crop_blazer must show Pockets heading",
+);
+assert.ok(
+  cropBlazerLegends.some((t) => t.includes("Lining")),
+  "crop_blazer must show Lining heading",
+);
+assert.equal(
+  cropBlazerLegends.some((t) => t.includes("Suit Jacket")),
+  false,
+  "crop_blazer must never show Suit Jacket as a group heading",
+);
+assert.equal(
+  textContent(cropBlazerBlock).toLowerCase().includes("suit jacket"),
+  false,
+  "crop_blazer descriptions must not say 'suit jacket'",
+);
+assert.ok(
+  textContent(cropBlazerBlock).toLowerCase().includes("for the crop blazer"),
+  "crop_blazer descriptions must read naturally for the crop blazer",
+);
 const notchLapelBeforeError = cropBlazerLapelRenderer.root
   .findByProps({ "data-custom-detail-group": "suit_jacket_lapel" })
   .findAllByType("label")
@@ -3601,6 +3640,24 @@ const notchLapelBeforeError = cropBlazerLapelRenderer.root
     ),
   );
 assert.ok(notchLapelBeforeError);
+const notchLabelChildren = notchLapelBeforeError.children.filter(
+  (child) => typeof child !== "string",
+);
+assert.equal(
+  notchLabelChildren[0]?.type,
+  "input",
+  "Lapel option card must start with radio input",
+);
+assert.equal(
+  notchLabelChildren[1]?.type,
+  "span",
+  "Lapel option card text must precede right-side thumbnail",
+);
+assert.equal(
+  notchLabelChildren[2]?.findByType("img").props.src,
+  "/images/lapels/lapel-notch.webp",
+  "Lapel thumbnail must sit on the right side of the option card",
+);
 act(() => {
   notchLapelBeforeError.findByType("img").props.onError();
 });
@@ -3623,6 +3680,22 @@ assert.ok(
 
 const suitJacketLapelRenderer = renderNoneWordingStep(["suit_jacket"], "male");
 assertLapelThumbnails(suitJacketLapelRenderer, "suit_jacket");
+const suitJacketBlock = suitJacketLapelRenderer.root.findByProps({
+  "data-suit-jacket-garment-block": "base:suit_jacket",
+});
+const suitJacketLegends = suitJacketBlock
+  .findAllByType("legend")
+  .map((legend) => textContent(legend));
+for (const expectedHeading of ["Lapel Style", "Back Vents", "Pockets", "Lining"]) {
+  assert.ok(
+    suitJacketLegends.some((t) => t.includes(expectedHeading)),
+    `suit_jacket must show ${expectedHeading} heading`,
+  );
+}
+assert.ok(
+  textContent(suitJacketBlock).toLowerCase().includes("for the suit jacket"),
+  "suit_jacket descriptions must retain 'for the suit jacket'",
+);
 
 act(() => {
   cropBlazerLapelRenderer.unmount();
