@@ -567,11 +567,11 @@ const getGarmentFirstDetailLabel = (
     case "crop_blazer_construction":
       return "Main Garment";
     case "suit_jacket_lapel":
-      return "Lapel Style";
+      return "Suit Jacket Lapel";
     case "suit_jacket_vents":
-      return "Back Vents";
+      return "Suit Jacket Back Vents";
     case "suit_jacket_lining":
-      return "Lining";
+      return "Suit Jacket Lining";
     case "neck_design":
       return "Neck Design";
     case "shirt_pockets":
@@ -612,11 +612,20 @@ const getMainGarmentFamily = (
     case "trouser":
       return { id: "trouser", title: "TROUSER" };
     case "suit_jacket":
-      return { id: "suit_jacket", title: "SUIT JACKET" };
+      return {
+        id: `suit_jacket:${occurrence.subject.parentGarmentKey}`,
+        title: getGarmentFirstLabel(occurrence, labels).toUpperCase(),
+      };
     case "waistcoat":
-      return { id: "waistcoat", title: "WAISTCOAT" };
+      return {
+        id: `waistcoat:${occurrence.subject.parentGarmentKey}`,
+        title: getGarmentFirstLabel(occurrence, labels).toUpperCase(),
+      };
     case "crop_blazer":
-      return { id: "crop_blazer", title: "CROP BLAZER" };
+      return {
+        id: `crop_blazer:${occurrence.subject.parentGarmentKey}`,
+        title: getGarmentFirstLabel(occurrence, labels).toUpperCase(),
+      };
     default:
       return {
         id: occurrence.subject.parentGarmentKey,
@@ -655,8 +664,12 @@ const presentCustomDetailOptionDescription = (
   return description;
 };
 
-const getMainGarmentFamilyPresentationOrder = (familyId: string): number =>
-  MAIN_GARMENT_FAMILY_PRESENTATION_ORDER[familyId] ?? 100;
+const getMainGarmentFamilyPresentationOrder = (familyId: string): number => {
+  if (familyId.startsWith("suit_jacket:")) return 70;
+  if (familyId.startsWith("waistcoat:")) return 80;
+  if (familyId.startsWith("crop_blazer:")) return 90;
+  return MAIN_GARMENT_FAMILY_PRESENTATION_ORDER[familyId] ?? 100;
+};
 
 const TraditionalAccessoryPhoto = ({
   accessory,
@@ -1812,17 +1825,26 @@ export const DormantFutureCustomDetailsStep = ({
     headingMode?: "base" | "added";
     showFamilyHeader?: boolean;
   }) => {
+    const isSuitJacketFamily =
+      id === "suit_jacket" || id.startsWith("suit_jacket:");
+    const isWaistcoatFamily =
+      id === "waistcoat" || id.startsWith("waistcoat:");
+    const isCropBlazerFamily =
+      id === "crop_blazer" || id.startsWith("crop_blazer:");
+    const isTailoredJacketFamily =
+      isSuitJacketFamily || isWaistcoatFamily || isCropBlazerFamily;
+    const tailoredGroupPrefix = isCropBlazerFamily
+      ? "Crop Blazer"
+      : isWaistcoatFamily
+        ? "Waistcoat"
+        : "Suit Jacket";
     const useGarmentOwnedBlocks =
       id === "shirts" ||
       id === "dresses" ||
       id === "skirts" ||
       id === "trouser" ||
       id === "shorts" ||
-      id === "suit_jacket" ||
-      id === "waistcoat" ||
-      id === "crop_blazer";
-    const isTailoredJacketFamily =
-      id === "suit_jacket" || id === "waistcoat" || id === "crop_blazer";
+      isTailoredJacketFamily;
     const constructionGroups = groups.filter((group) => group.isConstruction);
     const lapelGroups = groups.filter(
       (group) => group.selectionGroup === "suit_jacket_lapel",
@@ -1893,6 +1915,15 @@ export const DormantFutureCustomDetailsStep = ({
         },
       );
     const getGarmentBlockDataProps = (garmentKey: string) => {
+      if (isSuitJacketFamily) {
+        return { "data-suit-jacket-garment-block": garmentKey };
+      }
+      if (isWaistcoatFamily) {
+        return { "data-waistcoat-garment-block": garmentKey };
+      }
+      if (isCropBlazerFamily) {
+        return { "data-crop-blazer-garment-block": garmentKey };
+      }
       switch (id) {
         case "shirts":
           return { "data-shirt-garment-block": garmentKey };
@@ -1904,12 +1935,6 @@ export const DormantFutureCustomDetailsStep = ({
           return { "data-trouser-garment-block": garmentKey };
         case "shorts":
           return { "data-shorts-garment-block": garmentKey };
-        case "suit_jacket":
-          return { "data-suit-jacket-garment-block": garmentKey };
-        case "waistcoat":
-          return { "data-waistcoat-garment-block": garmentKey };
-        case "crop_blazer":
-          return { "data-crop-blazer-garment-block": garmentKey };
         default:
           return {};
       }
@@ -1997,7 +2022,7 @@ export const DormantFutureCustomDetailsStep = ({
           renderOccurrenceGroup(
             lapelGroup,
             occurrence,
-            "Lapel Style",
+            `${tailoredGroupPrefix} Lapel`,
             headingMode,
           ),
         );
@@ -2007,7 +2032,7 @@ export const DormantFutureCustomDetailsStep = ({
           renderOccurrenceGroup(
             ventsGroup,
             occurrence,
-            "Back Vents",
+            `${tailoredGroupPrefix} Back Vents`,
             headingMode,
           ),
         );
@@ -2018,7 +2043,7 @@ export const DormantFutureCustomDetailsStep = ({
             pocketsGroup,
             occurrence,
             isTailoredJacketFamily
-              ? "Pockets"
+              ? `${tailoredGroupPrefix} Pockets`
               : `Pocket for ${getGarmentFirstLabel(occurrence, parentOccurrenceLabels)}`,
             headingMode,
           ),
@@ -2029,13 +2054,37 @@ export const DormantFutureCustomDetailsStep = ({
           renderOccurrenceGroup(
             liningGroup,
             occurrence,
-            "Lining",
+            `${tailoredGroupPrefix} Lining`,
             headingMode,
           ),
         );
       }
       if (blockSections.length === 0) return null;
-      const block = (
+      const block = isTailoredJacketFamily ? (
+        <div
+          key={garmentKey}
+          {...getGarmentBlockDataProps(garmentKey)}
+          data-custom-detail-occurrence={showOccurrenceTitle ? undefined : garmentKey}
+          className="min-w-0 w-full space-y-4"
+        >
+          {showOccurrenceTitle ? (
+            <h4
+              data-custom-detail-occurrence={garmentKey}
+              className={`border-b border-heritage-gold/20 pb-2 ${CUSTOM_DETAIL_SUBSECTION_HEADING_CLASS} ${headingMode === "added" ? "text-heritage-gold" : "text-heritage-green"}`}
+            >
+              {getGarmentFirstLabel(occurrence, parentOccurrenceLabels)}
+            </h4>
+          ) : null}
+          {blockSections.map((sectionNode, sectionIndex) => (
+            <section
+              key={sectionIndex}
+              className="min-w-0 w-full rounded-xl border border-heritage-gold/20 bg-heritage-cream/20 p-3 sm:p-4"
+            >
+              {sectionNode}
+            </section>
+          ))}
+        </div>
+      ) : (
         <section
           key={garmentKey}
           {...getGarmentBlockDataProps(garmentKey)}

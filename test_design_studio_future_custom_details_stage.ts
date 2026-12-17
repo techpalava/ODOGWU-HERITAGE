@@ -3388,6 +3388,7 @@ const PLAIN_NONE_HELPER = "Select an option or keep None for this category.";
 const renderNoneWordingStep = (
   selectedGarmentTypes: string[],
   selectedDemographic: "male" | "female",
+  garmentLabels?: Readonly<Record<string, string>>,
 ) => {
   const garmentTypeSelection = reconcileGarmentTypeStepSelection({
     selectedGarmentTypes,
@@ -3437,6 +3438,7 @@ const renderNoneWordingStep = (
         selectedStyle: null,
         additionalGarments: [],
         additionalGarmentConstructionOptions: [],
+        garmentLabels,
         onSingleSelect: () => undefined,
         onClearSelection: () => undefined,
         onConstructionSelect: () => undefined,
@@ -3606,21 +3608,36 @@ const cropBlazerLegends = cropBlazerBlock
   .findAllByType("legend")
   .map((legend) => textContent(legend));
 assert.ok(
-  cropBlazerLegends.some((t) => t.includes("Lapel Style")),
-  "crop_blazer must show Lapel Style heading",
+  cropBlazerLegends.some((t) => t.includes("Crop Blazer Lapel")),
+  "crop_blazer must show Crop Blazer Lapel heading",
 );
 assert.ok(
-  cropBlazerLegends.some((t) => t.includes("Pockets")),
-  "crop_blazer must show Pockets heading",
+  cropBlazerLegends.some((t) => t.includes("Crop Blazer Pockets")),
+  "crop_blazer must show Crop Blazer Pockets heading",
 );
 assert.ok(
-  cropBlazerLegends.some((t) => t.includes("Lining")),
-  "crop_blazer must show Lining heading",
+  cropBlazerLegends.some((t) => t.includes("Crop Blazer Lining")),
+  "crop_blazer must show Crop Blazer Lining heading",
 );
 assert.equal(
   cropBlazerLegends.some((t) => t.includes("Suit Jacket")),
   false,
   "crop_blazer must never show Suit Jacket as a group heading",
+);
+assert.equal(
+  cropBlazerBlock.findAllByType("section").length,
+  3,
+  "crop_blazer must render 3 distinct bordered sub-cards (Lapel, Pockets, Lining)",
+);
+assert.ok(
+  cropBlazerBlock
+    .findAllByType("section")
+    .every(
+      (section) =>
+        String(section.props.className).includes("bg-heritage-cream/20") &&
+        String(section.props.className).includes("border-heritage-gold/20"),
+    ),
+  "crop_blazer sub-cards must match the SHIRTS surface classes",
 );
 assert.equal(
   textContent(cropBlazerBlock).toLowerCase().includes("suit jacket"),
@@ -3678,28 +3695,91 @@ assert.ok(
   "Failed lapel thumbnail should render fallback placeholder",
 );
 
-const suitJacketLapelRenderer = renderNoneWordingStep(["suit_jacket"], "male");
-assertLapelThumbnails(suitJacketLapelRenderer, "suit_jacket");
-const suitJacketBlock = suitJacketLapelRenderer.root.findByProps({
-  "data-suit-jacket-garment-block": "base:suit_jacket",
-});
-const suitJacketLegends = suitJacketBlock
-  .findAllByType("legend")
-  .map((legend) => textContent(legend));
-for (const expectedHeading of ["Lapel Style", "Back Vents", "Pockets", "Lining"]) {
+const assertSuitJacketCardLayout = (
+  demographic: "male" | "female",
+  expectedMainTitle: "SUIT JACKET — MALE" | "SUIT JACKET — FEMALE",
+  garmentLabel: "Suit Jacket — Male" | "Suit Jacket — Female",
+) => {
+  const renderer = renderNoneWordingStep(["suit_jacket"], demographic, {
+    "base:suit_jacket": garmentLabel,
+  });
+  assertLapelThumbnails(renderer, garmentLabel);
+  const mainHeadings = renderer.root
+    .findAllByType("h3")
+    .map((h) => textContent(h).trim());
   assert.ok(
-    suitJacketLegends.some((t) => t.includes(expectedHeading)),
-    `suit_jacket must show ${expectedHeading} heading`,
+    mainHeadings.includes(expectedMainTitle),
+    `${garmentLabel}: main card title must keep '${expectedMainTitle}'`,
   );
-}
-assert.ok(
-  textContent(suitJacketBlock).toLowerCase().includes("for the suit jacket"),
-  "suit_jacket descriptions must retain 'for the suit jacket'",
+  const block = renderer.root.findByProps({
+    "data-suit-jacket-garment-block": "base:suit_jacket",
+  });
+  assert.equal(
+    renderer.root.findAllByProps({
+      "data-custom-detail-group": "suit_jacket_construction",
+    }).length,
+    0,
+    `${garmentLabel}: single locked construction box must be hidden`,
+  );
+  assert.equal(
+    block.findAllByType("h4").length,
+    0,
+    `${garmentLabel}: must not repeat '${garmentLabel}' as a sub-heading inside the card`,
+  );
+  assert.equal(
+    block.findAllByType("section").length,
+    4,
+    `${garmentLabel}: must render 4 distinct bordered sub-cards (Lapel, Back Vents, Pockets, Lining)`,
+  );
+  assert.ok(
+    block
+      .findAllByType("section")
+      .every(
+        (section) =>
+          String(section.props.className).includes("bg-heritage-cream/20") &&
+          String(section.props.className).includes("border-heritage-gold/20"),
+      ),
+    `${garmentLabel}: sub-cards must use the same bg-heritage-cream/20 + border-heritage-gold/20 surface as SHIRTS`,
+  );
+  const legends = block.findAllByType("legend").map((legend) => textContent(legend));
+  for (const expectedHeading of [
+    "Suit Jacket Lapel",
+    "Suit Jacket Back Vents",
+    "Suit Jacket Pockets",
+    "Suit Jacket Lining",
+  ]) {
+    assert.ok(
+      legends.some((t) => t.includes(expectedHeading)),
+      `${garmentLabel} must show '${expectedHeading}' heading`,
+    );
+  }
+  assert.equal(
+    legends.some((t) => /\b(male|female)\b/i.test(t)),
+    false,
+    `${garmentLabel}: sub-group titles must not repeat Male/Female`,
+  );
+  assert.ok(
+    textContent(block).toLowerCase().includes("for the suit jacket"),
+    `${garmentLabel}: descriptions must retain 'for the suit jacket'`,
+  );
+  return renderer;
+};
+
+const maleSuitJacketRenderer = assertSuitJacketCardLayout(
+  "male",
+  "SUIT JACKET — MALE",
+  "Suit Jacket — Male",
+);
+const femaleSuitJacketRenderer = assertSuitJacketCardLayout(
+  "female",
+  "SUIT JACKET — FEMALE",
+  "Suit Jacket — Female",
 );
 
 act(() => {
   cropBlazerLapelRenderer.unmount();
-  suitJacketLapelRenderer.unmount();
+  maleSuitJacketRenderer.unmount();
+  femaleSuitJacketRenderer.unmount();
 });
 
 console.log("PASS: future Custom Details stage navigation and scoped state contract");
