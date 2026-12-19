@@ -78,6 +78,7 @@ const SUIT_JACKET_FIELD_IDS: readonly CanonicalMeasurementId[] = [
   "wrist_circumference",
   "sleeve_length_long",
   "suit_jacket_length",
+  "total_height",
 ];
 
 const WAISTCOAT_FIELD_IDS: readonly CanonicalMeasurementId[] = [
@@ -88,40 +89,43 @@ const WAISTCOAT_FIELD_IDS: readonly CanonicalMeasurementId[] = [
   "waist_circumference",
   "armhole_circumference",
   "waistcoat_length",
+  "total_height",
 ];
 
 assert.equal(SUIT_JACKET_MANUAL.id, "SUIT_JACKET_MANUAL");
 assert.equal(SUIT_JACKET_MANUAL.garmentType, "suit_jacket");
-assert.equal(SUIT_JACKET_MANUAL.fields.length, 12);
+assert.equal(SUIT_JACKET_MANUAL.fields.length, 13);
 assert.deepEqual(
   SUIT_JACKET_MANUAL.fields.map((f) => f.measurementId),
   SUIT_JACKET_FIELD_IDS,
 );
 for (const field of SUIT_JACKET_MANUAL.fields) {
   assert.equal(field.sourceRow, 0);
-  assert.deepEqual(field.directRoutes, ["low_risk", "medium_risk", "high_risk"]);
-  assert.equal(field.averageFactor, null);
-  assert.equal(field.minFactor, null);
-  assert.equal(field.maxFactor, null);
-  assert.equal(field.stdFactor, null);
-  assert.equal(field.factorStatus, "missing");
+  if (field.measurementId === "suit_jacket_length") {
+    assert.equal(field.averageFactor, null);
+    assert.equal(field.factorStatus, "missing");
+  } else {
+    assert.equal(typeof field.averageFactor, "number");
+    assert.equal(field.factorStatus, "present");
+  }
 }
 
 assert.equal(WAISTCOAT_MANUAL.id, "WAISTCOAT_MANUAL");
 assert.equal(WAISTCOAT_MANUAL.garmentType, "waistcoat");
-assert.equal(WAISTCOAT_MANUAL.fields.length, 7);
+assert.equal(WAISTCOAT_MANUAL.fields.length, 8);
 assert.deepEqual(
   WAISTCOAT_MANUAL.fields.map((f) => f.measurementId),
   WAISTCOAT_FIELD_IDS,
 );
 for (const field of WAISTCOAT_MANUAL.fields) {
   assert.equal(field.sourceRow, 0);
-  assert.deepEqual(field.directRoutes, ["low_risk", "medium_risk", "high_risk"]);
-  assert.equal(field.averageFactor, null);
-  assert.equal(field.minFactor, null);
-  assert.equal(field.maxFactor, null);
-  assert.equal(field.stdFactor, null);
-  assert.equal(field.factorStatus, "missing");
+  if (field.measurementId === "waistcoat_length") {
+    assert.equal(field.averageFactor, null);
+    assert.equal(field.factorStatus, "missing");
+  } else {
+    assert.equal(typeof field.averageFactor, "number");
+    assert.equal(field.factorStatus, "present");
+  }
 }
 
 const demographics: CustomDetailDemographic[] = ["male", "female", "unisex"];
@@ -137,7 +141,7 @@ for (const demo of demographics) {
   if (jacketResolution.status === "resolved") {
     assert.equal(jacketResolution.profile.id, "SUIT_JACKET_MANUAL");
     assert.equal(jacketResolution.profile.garmentType, "suit_jacket");
-    assert.equal(jacketResolution.profile.fields.length, 12);
+    assert.equal(jacketResolution.profile.fields.length, 13);
   }
 
   const waistcoatGarment = { garmentKey: "base:waistcoat", garmentType: "waistcoat" as FabricGarmentType };
@@ -151,18 +155,18 @@ for (const demo of demographics) {
   if (waistcoatResolution.status === "resolved") {
     assert.equal(waistcoatResolution.profile.id, "WAISTCOAT_MANUAL");
     assert.equal(waistcoatResolution.profile.garmentType, "waistcoat");
-    assert.equal(waistcoatResolution.profile.fields.length, 7);
+    assert.equal(waistcoatResolution.profile.fields.length, 8);
   }
 
   assert.equal(
     isCriticalRiskSupportedForOccurrence({ garment: jacketGarment, garmentTypeSelection: jacketSelection }),
-    false,
-    "Critical Risk must be unsupported for suit_jacket across all demographics",
+    true,
+    "Critical Risk must be supported for suit_jacket across all demographics",
   );
   assert.equal(
     isCriticalRiskSupportedForOccurrence({ garment: waistcoatGarment, garmentTypeSelection: waistcoatSelection }),
-    false,
-    "Critical Risk must be unsupported for waistcoat across all demographics",
+    true,
+    "Critical Risk must be supported for waistcoat across all demographics",
   );
 }
 
@@ -178,11 +182,27 @@ assert.equal(
 );
 assert.deepEqual(
   getRequiredMeasurementIdsForRoute("SUIT_JACKET_MANUAL", "medium_risk"),
-  SUIT_JACKET_FIELD_IDS,
+  [
+    "shoulder_length",
+    "chest_bust_circumference",
+    "belly_circumference",
+    "waist_circumference",
+    "hip_circumference",
+    "armhole_circumference",
+    "wrist_circumference",
+    "suit_jacket_length",
+    "total_height",
+  ],
 );
 assert.deepEqual(
   getRequiredMeasurementIdsForRoute("WAISTCOAT_MANUAL", "high_risk"),
-  WAISTCOAT_FIELD_IDS,
+  [
+    "chest_bust_circumference",
+    "belly_circumference",
+    "waist_circumference",
+    "waistcoat_length",
+    "total_height",
+  ],
 );
 
 // ===========================================================================
@@ -205,15 +225,22 @@ for (const route of manualRoutes) {
     garmentTypeSelection: baseSelection("suit_jacket"),
     physicalGarments: jacketOccurrences,
   });
-  assert.equal(jacketPlan.requirements.length, 12, `suit_jacket ${route} must have 12 requirements`);
+  assert.equal(jacketPlan.requirements.length, 13, `suit_jacket ${route} must have 13 requirements`);
   assert.equal(jacketPlan.diagnostics.length, 0, `suit_jacket ${route} must have 0 diagnostics`);
-  assert.equal(jacketPlan.requirements.every((r) => r.directInput === true), true);
-  assert.equal(jacketPlan.requirements.every((r) => r.section === "required"), true);
-  assert.equal(jacketPlan.requirements.every((r) => r.inputSource === "route_marker"), true);
-  assert.equal(
-    jacketPlan.requirements.filter((r) => r.inputSource === "calculated_average_factor").length,
-    0,
-  );
+  if (route === "low_risk") {
+    assert.equal(jacketPlan.requirements.every((r) => r.directInput === true), true);
+    assert.equal(jacketPlan.requirements.every((r) => r.section === "required"), true);
+    assert.equal(jacketPlan.requirements.every((r) => r.inputSource === "route_marker"), true);
+    assert.equal(
+      jacketPlan.requirements.filter((r) => r.inputSource === "calculated_average_factor").length,
+      0,
+    );
+  } else {
+    assert.equal(
+      jacketPlan.requirements.some((r) => r.inputSource === "calculated_average_factor"),
+      true,
+    );
+  }
 
   // Waistcoat
   const waistcoatPlan = planMeasurementRequirements({
@@ -221,15 +248,22 @@ for (const route of manualRoutes) {
     garmentTypeSelection: baseSelection("waistcoat"),
     physicalGarments: waistcoatOccurrences,
   });
-  assert.equal(waistcoatPlan.requirements.length, 7, `waistcoat ${route} must have 7 requirements`);
+  assert.equal(waistcoatPlan.requirements.length, 8, `waistcoat ${route} must have 8 requirements`);
   assert.equal(waistcoatPlan.diagnostics.length, 0, `waistcoat ${route} must have 0 diagnostics`);
-  assert.equal(waistcoatPlan.requirements.every((r) => r.directInput === true), true);
-  assert.equal(waistcoatPlan.requirements.every((r) => r.section === "required"), true);
-  assert.equal(waistcoatPlan.requirements.every((r) => r.inputSource === "route_marker"), true);
-  assert.equal(
-    waistcoatPlan.requirements.filter((r) => r.inputSource === "calculated_average_factor").length,
-    0,
-  );
+  if (route === "low_risk") {
+    assert.equal(waistcoatPlan.requirements.every((r) => r.directInput === true), true);
+    assert.equal(waistcoatPlan.requirements.every((r) => r.section === "required"), true);
+    assert.equal(waistcoatPlan.requirements.every((r) => r.inputSource === "route_marker"), true);
+    assert.equal(
+      waistcoatPlan.requirements.filter((r) => r.inputSource === "calculated_average_factor").length,
+      0,
+    );
+  } else {
+    assert.equal(
+      waistcoatPlan.requirements.some((r) => r.inputSource === "calculated_average_factor"),
+      true,
+    );
+  }
 }
 
 // B. sample_cloth
@@ -277,15 +311,24 @@ for (const type of ["suit_jacket", "waistcoat"] as const) {
 }
 
 // D. critical_risk (Height Only)
-for (const type of ["suit_jacket", "waistcoat"] as const) {
-  const plan = planMeasurementRequirements({
+{
+  const jacketPlan = planMeasurementRequirements({
     route: "critical_risk",
-    garmentTypeSelection: baseSelection(type),
-    physicalGarments: [{ garmentKey: `base:${type}`, garmentType: type }],
+    garmentTypeSelection: baseSelection("suit_jacket"),
+    physicalGarments: [{ garmentKey: "base:suit_jacket", garmentType: "suit_jacket" }],
   });
-  assert.equal(plan.criticalRiskSupported, false);
-  assert.deepEqual(plan.criticalRiskBlockingGarmentKeys, [`base:${type}`]);
-  assert.equal(plan.canCalculate, false);
+  assert.equal(jacketPlan.criticalRiskSupported, true);
+  assert.deepEqual(jacketPlan.criticalRiskBlockingGarmentKeys, []);
+  assert.equal(jacketPlan.canCalculate, true);
+
+  const waistcoatPlan = planMeasurementRequirements({
+    route: "critical_risk",
+    garmentTypeSelection: baseSelection("waistcoat"),
+    physicalGarments: [{ garmentKey: "base:waistcoat", garmentType: "waistcoat" }],
+  });
+  assert.equal(waistcoatPlan.criticalRiskSupported, true);
+  assert.deepEqual(waistcoatPlan.criticalRiskBlockingGarmentKeys, []);
+  assert.equal(waistcoatPlan.canCalculate, true);
 }
 
 // ===========================================================================
@@ -326,8 +369,8 @@ const trouserConstruction = {
   });
   const jacketReqs = midPlan.requirements.filter((r) => r.garmentKey === "base:suit_jacket");
   const trouserReqs = midPlan.requirements.filter((r) => r.garmentKey === "base:trouser");
-  assert.equal(jacketReqs.length, 12, "suit_jacket in 2-piece must have 12 requirements");
-  assert.equal(jacketReqs.every((r) => r.directInput === true), true);
+  assert.equal(jacketReqs.length, 13, "suit_jacket in 2-piece must have 13 requirements");
+  assert.equal(jacketReqs.some((r) => r.inputSource === "calculated_average_factor"), true);
 
   const trouserCalculated = trouserReqs.filter((r) => r.inputSource === "calculated_average_factor");
   assert.equal(trouserCalculated.length > 0, true, "trouser must have calculated values from Profile I");
@@ -337,9 +380,9 @@ const trouserConstruction = {
     garmentTypeSelection: twoPieceSelection,
     physicalGarments: twoPieceGarments,
   });
-  assert.equal(critPlan.criticalRiskSupported, false);
-  assert.deepEqual(critPlan.criticalRiskBlockingGarmentKeys, ["base:suit_jacket"]);
-  assert.equal(critPlan.canCalculate, false);
+  assert.equal(critPlan.criticalRiskSupported, true);
+  assert.deepEqual(critPlan.criticalRiskBlockingGarmentKeys, []);
+  assert.equal(critPlan.canCalculate, true);
 }
 
 // 3-Piece Suit: suit_jacket + waistcoat + trouser
@@ -367,10 +410,10 @@ const trouserConstruction = {
     const waistcoatReqs = plan.requirements.filter((r) => r.garmentKey === "base:waistcoat");
     const trouserReqs = plan.requirements.filter((r) => r.garmentKey === "base:trouser");
 
-    assert.equal(jacketReqs.length, 12, `suit_jacket in 3-piece on ${route} must have 12 requirements`);
-    assert.equal(jacketReqs.every((r) => r.directInput === true), true);
-    assert.equal(waistcoatReqs.length, 7, `waistcoat in 3-piece on ${route} must have 7 requirements`);
-    assert.equal(waistcoatReqs.every((r) => r.directInput === true), true);
+    assert.equal(jacketReqs.length, 13, `suit_jacket in 3-piece on ${route} must have 13 requirements`);
+    assert.equal(jacketReqs.some((r) => r.inputSource === "calculated_average_factor"), true);
+    assert.equal(waistcoatReqs.length, 8, `waistcoat in 3-piece on ${route} must have 8 requirements`);
+    assert.equal(waistcoatReqs.some((r) => r.inputSource === "calculated_average_factor"), true);
 
     const trouserCalculated = trouserReqs.filter((r) => r.inputSource === "calculated_average_factor");
     assert.equal(trouserCalculated.length > 0, true, `trouser on ${route} must have calculated values`);
@@ -381,12 +424,9 @@ const trouserConstruction = {
     garmentTypeSelection: threePieceSelection,
     physicalGarments: threePieceGarments,
   });
-  assert.equal(critPlan.criticalRiskSupported, false);
-  assert.deepEqual(
-    [...critPlan.criticalRiskBlockingGarmentKeys].sort(),
-    ["base:suit_jacket", "base:waistcoat"],
-  );
-  assert.equal(critPlan.canCalculate, false);
+  assert.equal(critPlan.criticalRiskSupported, true);
+  assert.deepEqual(critPlan.criticalRiskBlockingGarmentKeys, []);
+  assert.equal(critPlan.canCalculate, true);
 }
 
 
