@@ -3525,24 +3525,27 @@ act(() => {
 const assertLapelThumbnails = (
   renderer: ReturnType<typeof create>,
   garmentLabel: string,
+  garmentType: "crop_blazer" | "suit_jacket" = "suit_jacket",
 ) => {
   const lapelFieldset = renderer.root.findByProps({
     "data-custom-detail-group": "suit_jacket_lapel",
   });
+  const lapelFilePrefix =
+    garmentType === "crop_blazer" ? "crop-blazer-lapel" : "lapel";
   const expectedLapels = [
     {
       optionId: "suit_jacket_lapel_notch",
-      src: "/images/lapels/lapel-notch.webp",
+      src: `/images/lapels/${lapelFilePrefix}-notch.webp`,
       alt: "Notch lapel",
     },
     {
       optionId: "suit_jacket_lapel_peak",
-      src: "/images/lapels/lapel-peak.webp",
+      src: `/images/lapels/${lapelFilePrefix}-peak.webp`,
       alt: "Peak lapel",
     },
     {
       optionId: "suit_jacket_lapel_shawl",
-      src: "/images/lapels/lapel-shawl.webp",
+      src: `/images/lapels/${lapelFilePrefix}-shawl.webp`,
       alt: "Shawl lapel",
     },
   ] as const;
@@ -3593,7 +3596,7 @@ const assertLapelThumbnails = (
 };
 
 const cropBlazerLapelRenderer = renderNoneWordingStep(["crop_blazer"], "female");
-assertLapelThumbnails(cropBlazerLapelRenderer, "crop_blazer");
+assertLapelThumbnails(cropBlazerLapelRenderer, "crop_blazer", "crop_blazer");
 const cropBlazerBlock = cropBlazerLapelRenderer.root.findByProps({
   "data-crop-blazer-garment-block": "base:crop_blazer",
 });
@@ -3672,7 +3675,7 @@ assert.equal(
 );
 assert.equal(
   notchLabelChildren[2]?.findByType("img").props.src,
-  "/images/lapels/lapel-notch.webp",
+  "/images/lapels/crop-blazer-lapel-notch.webp",
   "Lapel thumbnail must sit on the right side of the option card",
 );
 act(() => {
@@ -3703,7 +3706,7 @@ const assertSuitJacketCardLayout = (
   const renderer = renderNoneWordingStep(["suit_jacket"], demographic, {
     "base:suit_jacket": garmentLabel,
   });
-  assertLapelThumbnails(renderer, garmentLabel);
+  assertLapelThumbnails(renderer, garmentLabel, "suit_jacket");
   const mainHeadings = renderer.root
     .findAllByType("h3")
     .map((h) => textContent(h).trim());

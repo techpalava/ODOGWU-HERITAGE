@@ -733,11 +733,13 @@ const NeckDesignPhoto = ({
 
 const LapelPhoto = ({
   optionId,
+  garmentType,
 }: {
   optionId: string;
+  garmentType?: string;
 }) => {
   const [failed, setFailed] = useState(false);
-  const image = getLapelImage(optionId);
+  const image = getLapelImage(optionId, garmentType);
   if (!image) return null;
   if (failed) {
     return (
@@ -1409,7 +1411,7 @@ export const DormantFutureCustomDetailsStep = ({
       const hasOptionPhoto = group.selectionGroup === "neck_design";
       const hasLapelPhoto =
         group.selectionGroup === "suit_jacket_lapel" &&
-        getLapelImage(option.id) !== null;
+        getLapelImage(option.id, occurrence.subject.garmentType) !== null;
       const hasRightSidePhoto = hasOptionPhoto || hasLapelPhoto;
       const stackPricePillOnMobile = hasRightSidePhoto || isPersonalizedRequirement;
       const optionDescription = option.description
@@ -1452,7 +1454,10 @@ export const DormantFutureCustomDetailsStep = ({
             {hasOptionPhoto ? (
               <NeckDesignPhoto optionId={option.id} label={option.label} />
             ) : hasLapelPhoto ? (
-              <LapelPhoto optionId={option.id} />
+              <LapelPhoto
+                optionId={option.id}
+                garmentType={occurrence.subject.garmentType}
+              />
             ) : null}
           </label>
         </div>
