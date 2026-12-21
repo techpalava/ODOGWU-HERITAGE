@@ -1058,7 +1058,7 @@ assert.deepEqual(assignedKeys(gownUseAllCommit.state).sort(), [
   assert.equal(original.visible, true);
   assert.equal(
     original.visible ? original.label : null,
-    "Low Stock: 1",
+    "In Stock: 1",
     "A stock count of 1 still shows remaining inventory before any pending selection.",
   );
   const halfSelected = projectPendingStep1FabricStockPresentation({

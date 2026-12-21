@@ -4908,13 +4908,13 @@ try {
   );
   assert.equal(
     lowStockCountedBadge?.props["data-fabric-stock-label"],
-    "Low Stock: 3",
+    "In Stock: 3",
   );
   const lowStockMissingBadge = findStockBadge(
     stockCatalogueRenderer.root,
     "STOCK-LOW",
   );
-  assert.equal(lowStockMissingBadge?.props["data-fabric-stock-label"], "Low Stock");
+  assert.equal(lowStockMissingBadge?.props["data-fabric-stock-label"], "In Stock");
   const inStockZeroBadge = findStockBadge(
     stockCatalogueRenderer.root,
     "STOCK-IN-ZERO",

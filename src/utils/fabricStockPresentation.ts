@@ -2,7 +2,6 @@ import type { Fabric } from "../types.js";
 
 export type FabricStockBadgeTone =
   | "in_stock"
-  | "low_stock"
   | "out_of_stock"
   // "1/2 Capacity Left": shown in red so customers notice only half a
   // Fabric Selection remains.
@@ -37,16 +36,6 @@ export const getFabricStockPresentation = (
       status: "OUT_OF_STOCK",
       label: "Out of Stock",
       tone: "out_of_stock",
-    };
-  }
-  if (fabric.stockStatus === "LOW_STOCK") {
-    return {
-      visible: true,
-      status: "LOW_STOCK",
-      label: isPositiveFiniteStock(fabric.stock)
-        ? `Low Stock: ${fabric.stock}`
-        : "Low Stock",
-      tone: "low_stock",
     };
   }
   return {

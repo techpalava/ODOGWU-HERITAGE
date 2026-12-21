@@ -79,7 +79,7 @@ assert.equal(
   fabricStockLabel(
     getOrderAwareFabricStockPresentation({ ...fabric, stock: 3 }, halfUsed),
   ),
-  "Low Stock: 2",
+  "In Stock: 2",
 );
 assert.equal(
   fabricStockLabel(
@@ -88,7 +88,7 @@ assert.equal(
       halfUsed,
     ),
   ),
-  "Low Stock: 2",
+  "In Stock: 2",
 );
 
 // Target-aware stock constraint copy: a leftover half that the waiting garment
