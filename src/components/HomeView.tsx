@@ -743,11 +743,6 @@ export default function HomeView({
                           {fabric.category.replace(/_/g, " ")}
                         </span>
                       )}
-                      {fabric.stockStatus === "LOW_STOCK" && (
-                        <span className="px-2 py-1 bg-red-600/90 text-white backdrop-blur-md rounded text-[9px] font-bold uppercase tracking-wider shadow-sm border border-white/20">
-                          Limited Edition
-                        </span>
-                      )}
                     </div>
                   </div>
 

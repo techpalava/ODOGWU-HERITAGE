@@ -111,7 +111,7 @@ assert.equal(
 );
 assert.equal(
   labelOf(getOrderAwareFabricStockPresentation(fabric(2, "IN_STOCK"), emptyState)),
-  "Low Stock: 2",
+  "In Stock: 2",
 );
 assert.equal(
   labelOf(getOrderAwareFabricStockPresentation(fabric(undefined, "IN_STOCK"), emptyState)),
