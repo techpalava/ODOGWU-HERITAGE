@@ -28,9 +28,9 @@ const lowStockWithCount = getFabricStockPresentation({
 });
 assert.deepEqual(lowStockWithCount, {
   visible: true,
-  status: "LOW_STOCK",
-  label: "Low Stock: 3",
-  tone: "low_stock",
+  status: "IN_STOCK",
+  label: "In Stock: 3",
+  tone: "in_stock",
 });
 
 const lowStockWithoutCount = getFabricStockPresentation({
@@ -38,9 +38,9 @@ const lowStockWithoutCount = getFabricStockPresentation({
 });
 assert.deepEqual(lowStockWithoutCount, {
   visible: true,
-  status: "LOW_STOCK",
-  label: "Low Stock",
-  tone: "low_stock",
+  status: "IN_STOCK",
+  label: "In Stock",
+  tone: "in_stock",
 });
 
 const outOfStock = getFabricStockPresentation({
@@ -84,7 +84,7 @@ assert.equal(lowStockWithZero.visible, true);
 if (lowStockWithZero.visible) {
   assert.equal(
     lowStockWithZero.label,
-    "Low Stock",
+    "In Stock",
     "Contradictory LOW_STOCK + stock 0 must not expose ': 0' on the badge.",
   );
 }
@@ -115,13 +115,13 @@ assert.equal(lowStockWithNegative.visible, true);
 if (lowStockWithNegative.visible) {
   assert.equal(
     lowStockWithNegative.label,
-    "Low Stock",
+    "In Stock",
     "Contradictory LOW_STOCK + negative stock must not expose the quantity.",
   );
   assert.doesNotMatch(
     lowStockWithNegative.label,
     /-1/,
-    "LOW_STOCK badge must not include '-1' for negative stock.",
+    "In Stock badge must not include '-1' for negative stock.",
   );
 }
 

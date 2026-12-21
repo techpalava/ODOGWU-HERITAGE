@@ -127,12 +127,10 @@ export const FutureFabricCatalogueCard = ({
     stockPresentationOverride ?? getFabricStockPresentation(fabric);
   const stockBadgeId = `${stockBadgeIdPrefix}-${fabric.code}`;
   const stockBadgeClassName =
-    stockPresentation.visible && stockPresentation.tone === "low_stock"
-      ? "border-amber-200 bg-amber-700 text-white"
-      : stockPresentation.visible && stockPresentation.tone === "out_of_stock"
-        ? "border-red-200 bg-red-700 text-white"
-        : stockPresentation.visible &&
-            stockPresentation.tone === "reusable_capacity"
+    stockPresentation.visible && stockPresentation.tone === "out_of_stock"
+      ? "border-red-200 bg-red-700 text-white"
+      : stockPresentation.visible &&
+          stockPresentation.tone === "reusable_capacity"
           ? "border-red-200 bg-red-600 text-white"
           : "border-heritage-gold/30 bg-heritage-green text-white";
   const disabled =

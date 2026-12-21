@@ -167,14 +167,6 @@ export const getOrderAwareFabricStockPresentation = (
       tone: "out_of_stock",
     };
   }
-  if (remaining <= 2 || fabric.stockStatus === "LOW_STOCK") {
-    return {
-      visible: true,
-      status: "LOW_STOCK",
-      label: `Low Stock: ${remaining}`,
-      tone: "low_stock",
-    };
-  }
   return {
     visible: true,
     status: "IN_STOCK",
