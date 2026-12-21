@@ -32,6 +32,24 @@ export const LAPEL_IMAGES: Record<
   },
 };
 
+export const CROP_BLAZER_LAPEL_IMAGES: Record<
+  LapelOptionId,
+  { src: string; alt: string }
+> = {
+  suit_jacket_lapel_notch: {
+    src: `${LAPEL_IMAGE_DIR}/crop-blazer-lapel-notch.webp`,
+    alt: "Notch lapel",
+  },
+  suit_jacket_lapel_peak: {
+    src: `${LAPEL_IMAGE_DIR}/crop-blazer-lapel-peak.webp`,
+    alt: "Peak lapel",
+  },
+  suit_jacket_lapel_shawl: {
+    src: `${LAPEL_IMAGE_DIR}/crop-blazer-lapel-shawl.webp`,
+    alt: "Shawl lapel",
+  },
+};
+
 export const isLapelOptionId = (
   optionId: string,
 ): optionId is LapelOptionId =>
@@ -39,5 +57,9 @@ export const isLapelOptionId = (
 
 export const getLapelImage = (
   optionId: string,
-): { src: string; alt: string } | null =>
-  isLapelOptionId(optionId) ? LAPEL_IMAGES[optionId] : null;
+  garmentType?: string,
+): { src: string; alt: string } | null => {
+  if (!isLapelOptionId(optionId)) return null;
+  if (garmentType === "crop_blazer") return CROP_BLAZER_LAPEL_IMAGES[optionId];
+  return LAPEL_IMAGES[optionId];
+};
