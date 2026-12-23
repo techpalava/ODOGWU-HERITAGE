@@ -517,6 +517,8 @@ export interface GarmentOrderOverviewDialogProps {
   onAudienceChange?: (audience: GarmentOrderOverviewAudience) => void;
   /** When provided on a paid tailor sheet, renders the saved AI Try-on reference panel. */
   tailorAiTryOnOrderId?: string | null;
+  /** Hides delete controls on the AI Try-on reference panel for read-only tailor accounts. */
+  tailorAiTryOnReadOnly?: boolean;
 }
 
 export const GarmentOrderOverviewDialog = ({
@@ -525,6 +527,7 @@ export const GarmentOrderOverviewDialog = ({
   allowAudienceToggle = false,
   onAudienceChange,
   tailorAiTryOnOrderId = null,
+  tailorAiTryOnReadOnly = false,
 }: GarmentOrderOverviewDialogProps) => {
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
@@ -666,6 +669,7 @@ export const GarmentOrderOverviewDialog = ({
                     <AiTryOnOrderImagePanel
                       orderId={tailorAiTryOnOrderId}
                       variant="admin"
+                      readOnly={tailorAiTryOnReadOnly}
                     />
                   </div>
                 ) : null

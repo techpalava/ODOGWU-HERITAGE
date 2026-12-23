@@ -75,6 +75,25 @@ assert.equal(
   }),
   AuthorizationEngine.ROLES.ADMINISTRATOR,
 );
+const tailorUser = {
+  name: "Workshop Tailor",
+  email: "tailor@example.test",
+  phone: "",
+  role: "Tailor",
+};
+assert.equal(
+  AuthorizationEngine.resolveRole(tailorUser),
+  AuthorizationEngine.ROLES.TAILOR,
+);
+assert.equal(AuthorizationEngine.canViewStaffDashboard(tailorUser), true);
+assert.equal(AuthorizationEngine.canUpdateProductionStatus(tailorUser), true);
+assert.equal(AuthorizationEngine.canManageOrders(tailorUser), false);
+assert.equal(AuthorizationEngine.canApprovePayments(tailorUser), false);
+assert.equal(AuthorizationEngine.canManageCustomers(tailorUser), false);
+assert.equal(AuthorizationEngine.canManageReferenceData(tailorUser), false);
+assert.equal(AuthorizationEngine.canExportReports(tailorUser), false);
+assert.equal(AuthorizationEngine.canManageSettings(tailorUser), false);
+assert.equal(AuthorizationEngine.canManageUsers(tailorUser), false);
 assert.equal(
   AuthorizationEngine.resolveRole({
     ...allowlistedCustomer,
@@ -151,6 +170,16 @@ for (const file of clientSources) {
     `${relative} must not reference isAllowedAdminEmail`,
   );
   assert.equal(
+    source.includes("isAllowedTailorEmail"),
+    false,
+    `${relative} must not reference isAllowedTailorEmail`,
+  );
+  assert.equal(
+    source.includes("TAILOR_EMAILS"),
+    false,
+    `${relative} must not reference TAILOR_EMAILS`,
+  );
+  assert.equal(
     source.includes("isAdminEmail"),
     false,
     `${relative} must not reference isAdminEmail`,
@@ -185,23 +214,27 @@ const rules = readFileSync("firestore.rules", "utf8");
 assert.doesNotMatch(rules, /function isAdmin\(\)\s*\{\s*return true/);
 assert.match(
   rules,
+  /function isTailor\(\)\s*\{\s*return isSignedIn\(\) && request\.auth\.token\.tailor == true;\s*\}/,
+);
+assert.match(
+  rules,
   /match \/customers\/\{customerId\} \{\s*allow read: if isAdmin\(\) \|\| ownsExistingDocument\(\)/,
 );
 assert.match(
   rules,
-  /match \/orders\/\{orderId\} \{\s*allow read: if isAdmin\(\) \|\| ownsExistingDocument\(\)/,
+  /match \/orders\/\{orderId\} \{\s*allow read: if isAdmin\(\) \|\| isTailor\(\) \|\| ownsExistingDocument\(\)/,
 );
 assert.match(
   rules,
-  /match \/future_order_v2_payments\/\{orderId\} \{[\s\S]*?allow read: if isAdmin\(\) \|\| ownsExistingDocument\(\);[\s\S]*?allow write: if false;/,
+  /match \/future_order_v2_payments\/\{orderId\} \{[\s\S]*?allow read: if isAdmin\(\) \|\| isTailor\(\) \|\| ownsExistingDocument\(\);[\s\S]*?allow write: if false;/,
 );
 assert.match(
   rules,
-  /match \/future_order_v2_workshop\/\{orderId\} \{[\s\S]*?allow read: if isAdmin\(\) \|\| ownsExistingDocument\(\);[\s\S]*?allow create, update: if isAdmin\(\)[\s\S]*?pickupPin\.matches\('\^\[0-9\]\{6\}\$'\)[\s\S]*?pickupPin == ""[\s\S]*?dispatchStatus in \["not_dispatched", "dispatched", "arrived"\][\s\S]*?stageHistory is list[\s\S]*?stageHistory\.size\(\) >= 1[\s\S]*?stageHistory\.size\(\) <= 24[\s\S]*?stageHistory\.size\(\) - 1\]\.stage\s*== request\.resource\.data\.currentStage[\s\S]*?stageHistory\.size\(\) - 1\]\.status\s*== request\.resource\.data\.status[\s\S]*?allow delete: if false;/,
+  /match \/future_order_v2_workshop\/\{orderId\} \{[\s\S]*?allow read: if isAdmin\(\) \|\| isTailor\(\) \|\| ownsExistingDocument\(\);[\s\S]*?allow create, update: if isAdmin\(\)[\s\S]*?pickupPin\.matches\('\^\[0-9\]\{6\}\$'\)[\s\S]*?pickupPin == ""[\s\S]*?dispatchStatus in \["not_dispatched", "dispatched", "arrived"\][\s\S]*?stageHistory is list[\s\S]*?stageHistory\.size\(\) >= 1[\s\S]*?stageHistory\.size\(\) <= 24[\s\S]*?stageHistory\.size\(\) - 1\]\.stage\s*== request\.resource\.data\.currentStage[\s\S]*?stageHistory\.size\(\) - 1\]\.status\s*== request\.resource\.data\.status[\s\S]*?allow delete: if false;/,
 );
 assert.match(
   rules,
-  /match \/future_order_v2_personalized_prices\/\{orderId\} \{[\s\S]*?allow read: if isAdmin\(\) \|\| ownsExistingDocument\(\);[\s\S]*?allow create, update: if isAdmin\(\)[\s\S]*?allow delete: if false;/,
+  /match \/future_order_v2_personalized_prices\/\{orderId\} \{[\s\S]*?allow read: if isAdmin\(\) \|\| isTailor\(\) \|\| ownsExistingDocument\(\);[\s\S]*?allow create, update: if isAdmin\(\)[\s\S]*?allow delete: if false;/,
 );
 assert.match(
   rules,
@@ -428,11 +461,23 @@ assert.equal(
   "https://odogwu-heritage.vercel.app",
 );
 
-// Storage rules isAdmin() parity with Firestore rules (reject anonymous providers)
+// Storage rules isAdmin() and isTailor() parity with Firestore rules (reject anonymous providers)
 const storageRules = readFileSync("storage.rules", "utf8");
 assert.match(
   storageRules,
   /function isAdmin\(\)\s*\{[\s\S]*?request\.auth\.token\.firebase\.sign_in_provider != "anonymous"[\s\S]*?request\.auth\.token\.admin == true;/,
+);
+assert.match(
+  storageRules,
+  /function isTailor\(\)\s*\{[\s\S]*?request\.auth\.token\.firebase\.sign_in_provider != "anonymous"[\s\S]*?request\.auth\.token\.tailor == true;/,
+);
+assert.match(
+  storageRules,
+  /match \/customer-design-drafts\/\{uid\}\/\{designReferenceId\}\/\{fileName\} \{[\s\S]*?allow read: if isOwner\(uid\) \|\| isAdmin\(\) \|\| isTailor\(\);[\s\S]*?allow create, update: if isOwner\(uid\)/,
+);
+assert.match(
+  storageRules,
+  /match \/customer-order-designs\/\{ownerUid\}\/\{orderId\}\/\{designReferenceId\}\/\{fileName\} \{[\s\S]*?allow read: if isOwner\(ownerUid\) \|\| isAdmin\(\) \|\| isTailor\(\);[\s\S]*?allow create, update, delete: if isAdmin\(\);/,
 );
 
 console.log("PASS: Firebase identity and Firestore rule security checks");
