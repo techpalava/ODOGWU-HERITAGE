@@ -1959,7 +1959,11 @@ export default function App() {
       <MobileMenu />
 
       {/* CORE ACTIVE OUTLET VIEWPORT */}
-      <main className="flex-grow mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 w-full">
+      <main
+        className={`flex-grow mx-auto ${
+          activeTab === "database" ? "max-w-none" : "max-w-7xl"
+        } px-4 py-10 sm:px-6 lg:px-8 w-full`}
+      >
         <ErrorBoundary>
           <Suspense fallback={<ViewLoadingFallback />}>
             {activeTab === "home" && (

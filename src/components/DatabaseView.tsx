@@ -411,6 +411,17 @@ export default function DatabaseView({
     auditLogs,
     roles,
   } = useAppStore();
+  const canManageOrders = AuthorizationEngine.canManageOrders(currentUser);
+  const canViewProductionOrders =
+    canManageOrders || AuthorizationEngine.canUpdateProductionStatus(currentUser);
+  const canExportReports = AuthorizationEngine.canExportReports(currentUser);
+
+  // Land non-admin tailor / production staff directly on Production Orders.
+  useEffect(() => {
+    if (!initialTab && canViewProductionOrders && !canManageOrders && activeTab === "documentation") {
+      setActiveTab("orders");
+    }
+  }, [initialTab, canViewProductionOrders, canManageOrders, activeTab]);
 
   // Search states for each table
   const [userSearch, setUserSearch] = useState("");
@@ -2264,7 +2275,10 @@ export default function DatabaseView({
   );
 
   return (
-    <div className="max-w-7xl mx-auto space-y-8 font-sans py-4">
+    <div
+      data-admin-full-width="true"
+      className="w-full max-w-none space-y-6 font-sans py-2"
+    >
       {/* Toast HUD Status messages */}
       <AnimatePresence>
         {statusMsg && (
@@ -2314,10 +2328,14 @@ export default function DatabaseView({
         </p>
       </div>
 
-      <div className="flex flex-col md:flex-row gap-6 lg:gap-8">
-        {/* Navigation Sidebar / Mobile Scrollable Row */}
-        <div className="w-full md:w-56 lg:w-64 shrink-0 overflow-x-auto md:overflow-visible pb-2 md:pb-0">
-          <div className="flex flex-row md:flex-col space-x-1 md:space-x-0 md:space-y-1 bg-[#12422C] p-1 md:p-2 rounded-2xl border border-heritage-gold/10 w-max md:w-full min-w-full">
+      <div className="flex flex-col gap-5">
+        {/* Top Navigation Bar (full-width viewport below) */}
+        <nav
+          aria-label="Admin portal sections"
+          data-admin-top-nav="true"
+          className="w-full overflow-x-auto pb-1 sm:overflow-visible sm:pb-0"
+        >
+          <div className="flex flex-nowrap sm:flex-wrap items-center gap-1.5 bg-[#12422C] p-2 rounded-2xl border border-heritage-gold/15 w-max sm:w-full min-w-full">
             {[
               {
                 id: "documentation",
@@ -2330,7 +2348,7 @@ export default function DatabaseView({
               { id: "styles", label: "Design Styles", icon: Shirt, condition: AuthorizationEngine.canManageReferenceData(currentUser) },
               { id: "fabrics", label: "Fabrics Catalogue", icon: Layers, condition: AuthorizationEngine.canManageFabrics(currentUser) },
               { id: "batches", label: "Sourcing Batches", icon: Layers2, condition: AuthorizationEngine.canManageBatches(currentUser) },
-              { id: "orders", label: "Master Orders", icon: ClipboardList, condition: AuthorizationEngine.canManageOrders(currentUser) },
+              { id: "orders", label: canManageOrders ? "Master Orders" : "Production Orders", icon: ClipboardList, condition: canViewProductionOrders },
               { id: "showpieces", label: "Gallery Showpieces", icon: Tag, condition: AuthorizationEngine.canManageShowpieces(currentUser) },
               { id: "photos", label: "Community & Cohorts", icon: Image, condition: AuthorizationEngine.canManageGallery(currentUser) },
               { id: "reviews", label: "Customer Reviews", icon: Star, condition: AuthorizationEngine.canManageGallery(currentUser) },
@@ -2356,7 +2374,7 @@ export default function DatabaseView({
                     setActiveTab(tab.id as TabType);
                     setEditingType(null);
                   }}
-                  className={`flex items-center gap-2 px-3 py-2 md:py-2.5 text-[10px] md:text-[11px] font-bold uppercase tracking-wider rounded-xl transition cursor-pointer select-none whitespace-nowrap md:whitespace-normal text-left ${
+                  className={`flex items-center gap-2 px-3 py-2 text-[10px] md:text-[11px] font-bold uppercase tracking-wider rounded-xl transition cursor-pointer select-none whitespace-nowrap text-left ${
                     isActive
                       ? "bg-heritage-green text-heritage-gold border border-heritage-gold/25 shadow-md font-bold"
                       : "text-white hover:text-white hover:bg-heritage-forest/30"
@@ -2368,11 +2386,11 @@ export default function DatabaseView({
               );
             })}
           </div>
-        </div>
+        </nav>
 
         {/* CORE VIEWPORT */}
-        <div className="flex-1 min-w-0">
-          <div className="bg-white border border-heritage-gold/15 rounded-3xl p-6 sm:p-8 shadow-sm h-full">
+        <div className="w-full min-w-0">
+          <div className="bg-white border border-heritage-gold/15 rounded-3xl p-4 sm:p-6 shadow-sm h-full">
             {/* EDITING FORMS OVERLAYS */}
             {editingType && (editingItem || editingType === "catalog_option") && (
               <div
@@ -2508,6 +2526,8 @@ export default function DatabaseView({
                         <option value="Active Cohort Member">
                           Active Cohort Member
                         </option>
+                        <option value="Customer">Customer</option>
+                        <option value="Tailor">Tailor (Read-Only Production Orders)</option>
                         <option value="Engineer">Engineer</option>
                         <option value="NTCC Founder & Coordinator">
                           NTCC Founder & Coordinator
@@ -7485,8 +7505,11 @@ export default function DatabaseView({
 
             {activeTab === "orders" && (
               <div className="space-y-6 text-left">
-                <div className="flex flex-col sm:flex-row gap-4 items-center justify-between">
-                  <div className="relative w-full sm:w-80">
+                <div
+                  data-admin-orders-toolbar="true"
+                  className="flex flex-wrap items-center justify-between gap-3"
+                >
+                  <div className="relative w-full sm:w-72 lg:w-80">
                     <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-heritage-beige">
                       <Search size={14} />
                     </span>
@@ -7522,6 +7545,7 @@ export default function DatabaseView({
                       </button>
                     ))}
                   </div>
+                  {canManageOrders ? (
                   <button
                     onClick={() => {
                       setIsNewRecord(true);
@@ -7590,6 +7614,8 @@ export default function DatabaseView({
                   >
                     <Plus size={13} /> Manually Place Order
                   </button>
+                  ) : null}
+                  {canExportReports ? (
                   <button
                     type="button"
                     onClick={handleExportManifest}
@@ -7603,7 +7629,18 @@ export default function DatabaseView({
                     )}
                     Export Manifest
                   </button>
+                  ) : null}
                 </div>
+
+                {!canManageOrders ? (
+                  <div
+                    data-tailor-production-orders-banner="true"
+                    className="rounded-xl border border-heritage-gold/30 bg-heritage-cream/50 px-4 py-2.5 text-xs text-heritage-green"
+                  >
+                    <span className="font-bold uppercase tracking-wider">Production Orders (Read-Only Tailor View):</span>{" "}
+                    Click <span className="font-semibold">Tailor Sheet / Print PDF</span> on any order to inspect garments, measurements, fabric codes, and print workshop sheets.
+                  </div>
+                ) : null}
 
                 <div className="bg-white border border-heritage-gold/15 rounded-2xl overflow-hidden shadow-sm">
                   <div className="overflow-x-auto">
@@ -7622,7 +7659,7 @@ export default function DatabaseView({
                           <th className="px-4 py-3">Shipping Status</th>
                           <th className="px-4 py-3">Total Price</th>
                           <th className="px-4 py-3">Created Date</th>
-                          <th className="px-4 py-3 text-right">Actions</th>
+                          <th className="px-4 py-3 text-right sticky right-0 z-10 bg-[#d5e0da] shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.1)]">Actions</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-gray-100">
@@ -7800,7 +7837,7 @@ export default function DatabaseView({
                                   <td className="px-4 py-3 text-[10px] text-gray-400">
                                     {history.persistedAt}
                                   </td>
-                                  <td className="px-4 py-3 text-right text-[10px] text-gray-400">
+                                  <td className="px-4 py-3 text-right text-[10px] text-gray-400 sticky right-0 z-10 bg-white shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.08)]">
                                     {(() => {
                                       const pending = candidate
                                         ? listTailorPricablePersonalizedLines(candidate, priceRecord)
@@ -7824,7 +7861,7 @@ export default function DatabaseView({
                                               Tailor Sheet / Print PDF
                                             </button>
                                           )}
-                                          {pending.length > 0 && candidate && (
+                                          {canManageOrders && pending.length > 0 && candidate && (
                                             <>
                                             <p className="text-[10px] font-semibold uppercase tracking-wider text-amber-800">
                                               {personalizedAdditionOpsStatusLabel(
@@ -7877,7 +7914,7 @@ export default function DatabaseView({
                                             </button>
                                             </>
                                           )}
-                                          {paid ? (
+                                          {canManageOrders && paid ? (
                                             <button
                                               type="button"
                                               data-admin-v2-workshop-progress={history.orderId}
@@ -7900,7 +7937,7 @@ export default function DatabaseView({
                                           ) : pending.length === 0 && parsedOrder.status !== "valid" ? (
                                             "Read-only"
                                           ) : null}
-                                          {savedScripts.map((line) => (
+                                          {canManageOrders && savedScripts.map((line) => (
                                             <details
                                               key={line.occurrenceKey}
                                               data-admin-v2-saved-contact-script={history.orderId}
@@ -7993,7 +8030,8 @@ export default function DatabaseView({
                               <td className="px-4 py-3 text-[10px] text-gray-400">
                                 {row.date}
                               </td>
-                              <td className="px-4 py-3 text-right">
+                              <td className="px-4 py-3 text-right sticky right-0 z-10 bg-white shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.08)]">
+                                {canManageOrders ? (
                                 <div className="flex gap-2 justify-end">
                                   <button
                                     onClick={() => {
@@ -8017,6 +8055,9 @@ export default function DatabaseView({
                                     </button>
                                   )}
                                 </div>
+                                ) : (
+                                  <span className="text-[10px] text-gray-400">Read-only</span>
+                                )}
                               </td>
                             </tr>
                             );
@@ -11279,7 +11320,7 @@ export default function DatabaseView({
                 overviewOrderState.order.orderId,
               ) ?? null,
           })}
-          allowAudienceToggle
+          allowAudienceToggle={canManageOrders}
           onAudienceChange={(audience) =>
             setOverviewOrderState((current) =>
               current ? { ...current, audience } : null,
@@ -11292,6 +11333,7 @@ export default function DatabaseView({
               ? overviewOrderState.order.orderId
               : null
           }
+          tailorAiTryOnReadOnly={!canManageOrders}
           onClose={() => setOverviewOrderState(null)}
         />
       ) : null}

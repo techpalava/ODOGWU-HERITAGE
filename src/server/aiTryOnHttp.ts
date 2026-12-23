@@ -237,7 +237,7 @@ export interface AiTryOnHttpDependencies {
   verifyIdToken?: (
     token: string,
     checkRevoked?: boolean,
-  ) => Promise<{ uid: string; admin?: unknown; email?: unknown; email_verified?: unknown; firebase?: { sign_in_provider?: unknown } }>;
+  ) => Promise<{ uid: string; admin?: unknown; tailor?: unknown; email?: unknown; email_verified?: unknown; firebase?: { sign_in_provider?: unknown } }>;
   /** The try-on bucket, for the images saved with paid orders (PR 3). */
   getOrderImageBucket?: () => AiTryOnPreviewBucket;
   /** Consumes one new-guest-session slot for this IP (Step 7). */
@@ -744,7 +744,7 @@ async function handleAiTryOnRequest(
     const authorization = readHeader(req, "authorization");
     const bearer = authorization?.match(/^Bearer ([^\s]+)$/)?.[1] ?? null;
     if (!bearer) return authFailed();
-    let viewer: { uid: string; admin: boolean };
+    let viewer: { uid: string; admin: boolean; tailor: boolean };
     try {
       // Deep check L4: a revoked session can't read or delete order images.
       const verified = await (dependencies.verifyIdToken ?? defaultVerifyIdToken)(bearer, true);
@@ -752,7 +752,11 @@ async function handleAiTryOnRequest(
       if (typeof provider !== "string" || !provider || provider === "anonymous" || !verified.uid) {
         return authFailed();
       }
-      viewer = { uid: verified.uid, admin: verified.admin === true };
+      viewer = {
+        uid: verified.uid,
+        admin: verified.admin === true,
+        tailor: verified.tailor === true,
+      };
     } catch {
       return authFailed();
     }
@@ -761,7 +765,11 @@ async function handleAiTryOnRequest(
     try {
       const db = await resolveDb();
       const record = await readAiTryOnOrderImageRecord(db, orderId);
-      let allowed = viewer.admin || record?.ownerUid === viewer.uid;
+      const canDelete = viewer.admin || record?.ownerUid === viewer.uid;
+      let allowed =
+        req.method === "DELETE"
+          ? canDelete
+          : canDelete || viewer.tailor;
       if (!record && !allowed) {
         const order = await db.collection("orders").doc(orderId).get();
         allowed = order.exists && (order.data() as { ownerUid?: unknown } | undefined)?.ownerUid === viewer.uid;

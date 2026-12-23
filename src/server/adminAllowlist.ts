@@ -17,6 +17,7 @@ export const ALLOWED_ADMIN_EMAILS = [
 ] as const;
 
 export const ADMIN_EMAILS_ENV_VAR = "ADMIN_EMAILS";
+export const TAILOR_EMAILS_ENV_VAR = "TAILOR_EMAILS";
 
 export function getAllowedAdminEmails(
   environment: Record<string, string | undefined> = process.env,
@@ -36,6 +37,28 @@ export function isAllowedAdminEmail(
   return (
     canonicalEmail.length > 0 &&
     getAllowedAdminEmails(environment).some(
+      (allowedEmail) => getCanonicalEmail(allowedEmail) === canonicalEmail,
+    )
+  );
+}
+
+export function getAllowedTailorEmails(
+  environment: Record<string, string | undefined> = process.env,
+): readonly string[] {
+  return (environment[TAILOR_EMAILS_ENV_VAR] || "")
+    .split(/[\s,;]+/)
+    .map((email) => getCanonicalEmail(email))
+    .filter((email) => email.includes("@"));
+}
+
+export function isAllowedTailorEmail(
+  email?: string,
+  environment?: Record<string, string | undefined>,
+): boolean {
+  const canonicalEmail = getCanonicalEmail(email);
+  return (
+    canonicalEmail.length > 0 &&
+    getAllowedTailorEmails(environment).some(
       (allowedEmail) => getCanonicalEmail(allowedEmail) === canonicalEmail,
     )
   );

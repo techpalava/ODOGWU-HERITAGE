@@ -32,10 +32,12 @@ export const AiTryOnOrderImagePanel = ({
   orderId,
   variant,
   service: providedService,
+  readOnly = false,
 }: {
   orderId: string;
   variant: AiTryOnOrderImagePanelVariant;
   service?: AiTryOnOrderImageService;
+  readOnly?: boolean;
 }) => {
   const service = useMemo(() => providedService ?? createAiTryOnOrderImageService(), [providedService]);
   const [summary, setSummary] = useState<AiTryOnOrderImagesSummary | null | "loading">("loading");
@@ -122,7 +124,7 @@ export const AiTryOnOrderImagePanel = ({
               </p>
             </>
           )}
-          {variant === "customer" || variant === "admin" ? (
+          {!readOnly && (variant === "customer" || variant === "admin") ? (
             <button
               type="button"
               onClick={() => {

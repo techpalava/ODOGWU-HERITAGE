@@ -15,7 +15,10 @@ import type {
   UserRecord,
 } from "firebase-admin/auth";
 import type { Customer } from "../types.js";
-import { isAllowedAdminEmail } from "./adminAllowlist.js";
+import {
+  isAllowedAdminEmail,
+  isAllowedTailorEmail,
+} from "./adminAllowlist.js";
 import {
   getCanonicalEmail,
   normalizePhone,
@@ -317,16 +320,21 @@ async function setServerRole(
   auth: Auth,
   uid: string,
   email: string,
+  existingRole?: string,
 ) {
   const user = await auth.getUser(uid);
-  const admin =
-    isAllowedAdminEmail(email) &&
-    hasVerifiedGoogleIdentity(user, getCanonicalEmail(email));
+  const canonicalEmail = getCanonicalEmail(email);
+  const verifiedGoogle = hasVerifiedGoogleIdentity(user, canonicalEmail);
+  const admin = isAllowedAdminEmail(canonicalEmail) && verifiedGoogle;
+  const tailor =
+    !admin &&
+    verifiedGoogle &&
+    (isAllowedTailorEmail(canonicalEmail) || existingRole === "Tailor");
   const existingClaims = user.customClaims || {};
-  if (existingClaims.admin !== admin) {
-    await auth.setCustomUserClaims(uid, { ...existingClaims, admin });
+  if (existingClaims.admin !== admin || existingClaims.tailor !== tailor) {
+    await auth.setCustomUserClaims(uid, { ...existingClaims, admin, tailor });
   }
-  return admin;
+  return { admin, tailor };
 }
 
 export async function bootstrapFirebaseCustomer(
@@ -342,11 +350,22 @@ export async function bootstrapFirebaseCustomer(
 
   const canonicalEmail = getCanonicalEmail(email);
   const emailProven = firebaseUser.emailVerified === true;
-  const admin = await setServerRole(auth, token.uid, canonicalEmail);
+  let customerDocument = await findCustomerDocument(db, canonicalEmail);
+  const existingRecord = customerDocument?.data() as StoredCustomer | undefined;
+  const { admin, tailor } = await setServerRole(
+    auth,
+    token.uid,
+    canonicalEmail,
+    existingRecord?.role,
+  );
   if (admin) {
     await migrateLegacyPins(db);
   }
-  let customerDocument = await findCustomerDocument(db, canonicalEmail);
+  const resolvedRole = admin
+    ? "Super Administrator"
+    : tailor
+      ? "Tailor"
+      : "Customer";
 
   if (!customerDocument) {
     const newDocument = db.collection("customers").doc(canonicalEmail);
@@ -356,7 +375,7 @@ export async function bootstrapFirebaseCustomer(
       name: firebaseUser.displayName || "Customer",
       email: canonicalEmail,
       phone: firebaseUser.phoneNumber || "",
-      role: admin ? "Super Administrator" : "Customer",
+      role: resolvedRole,
       orderStatus: "Fresh Passport Activation",
       method: "gmail",
       ...(emailProven ? { emailProvenAt: new Date().toISOString() } : {}),
@@ -369,7 +388,7 @@ export async function bootstrapFirebaseCustomer(
         ownerUid: token.uid,
         canonicalEmail,
         email: canonicalEmail,
-        role: admin ? "Super Administrator" : "Customer",
+        role: resolvedRole,
         method: existing.method || "gmail",
         ...(emailProven && !existing.emailProvenAt
           ? { emailProvenAt: new Date().toISOString() }
@@ -390,6 +409,7 @@ export async function bootstrapFirebaseCustomer(
   return {
     customer: toPublicCustomer(customerDocument.data() as StoredCustomer),
     admin,
+    tailor,
   };
 }
 
@@ -421,6 +441,9 @@ export async function loginWithPin(
   const account = customerDocument.data() as StoredCustomer;
   if (isAllowedAdminEmail(account.email)) {
     throw new Error("ADMIN_GOOGLE_REQUIRED");
+  }
+  if (isAllowedTailorEmail(account.email) || account.role === "Tailor") {
+    throw new Error("TAILOR_GOOGLE_REQUIRED");
   }
 
   // Check the lock, verify the PIN, and count a failure in one transaction so
@@ -502,6 +525,7 @@ export async function loginWithPin(
 
   const customToken = await auth.createCustomToken(firebaseUser.uid, {
     admin: false,
+    tailor: false,
     authMethod: "pin",
   });
   const refreshedCustomer = await customerDocument.ref.get();
@@ -525,6 +549,9 @@ export async function registerWithPin(
   }
   if (isAllowedAdminEmail(canonicalEmail)) {
     throw new Error("ADMIN_GOOGLE_REQUIRED");
+  }
+  if (isAllowedTailorEmail(canonicalEmail)) {
+    throw new Error("TAILOR_GOOGLE_REQUIRED");
   }
   if (await findCustomerDocument(db, canonicalEmail)) {
     throw new Error("ACCOUNT_EXISTS");
@@ -552,6 +579,7 @@ export async function registerWithPin(
 
   const customToken = await auth.createCustomToken(firebaseUser.uid, {
     admin: false,
+    tailor: false,
     authMethod: "pin",
   });
   return { customToken, customer: toPublicCustomer(customer) };
@@ -572,9 +600,15 @@ export async function completeEmailCodeSignIn(
   if (isAllowedAdminEmail(canonicalEmail)) {
     throw new Error("ADMIN_GOOGLE_REQUIRED");
   }
+  if (isAllowedTailorEmail(canonicalEmail)) {
+    throw new Error("TAILOR_GOOGLE_REQUIRED");
+  }
 
   const existingDocument = await findCustomerDocument(db, canonicalEmail);
   const existing = existingDocument?.data() as StoredCustomer | undefined;
+  if (existing?.role === "Tailor") {
+    throw new Error("TAILOR_GOOGLE_REQUIRED");
+  }
   const name =
     existing?.name || input.name?.trim().slice(0, 120) || "Customer";
   const firebaseUser = await ensureFirebaseUser(auth, canonicalEmail, name);
@@ -613,6 +647,7 @@ export async function completeEmailCodeSignIn(
 
   const customToken = await auth.createCustomToken(firebaseUser.uid, {
     admin: false,
+    tailor: false,
     authMethod: "email-code",
   });
   const refreshed = await customerReference.get();
