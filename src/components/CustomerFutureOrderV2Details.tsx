@@ -19,18 +19,9 @@ import {
 } from "../utils/futureOrderV2WorkshopProgress";
 import {
   customerFacingPickupLocationLabel,
-  FUTURE_PICKUP_ATELIER_PHONE_DISPLAY,
-  FUTURE_PICKUP_ATELIER_WHATSAPP_URL,
 } from "../utils/designStudioFutureShipping";
-import {
-  MEASUREMENT_ONSITE_BOOKING_INSTRUCTION,
-  MEASUREMENT_ONSITE_BOOKING_REASON,
-  MEASUREMENT_ONSITE_PHYSICAL_LABEL,
-  MEASUREMENT_ONSITE_WHATSAPP_BUTTON_LABEL,
-} from "../utils/measurementBlueprint";
 import { WorkshopStageList } from "./WorkshopStageList";
 import type { Fabric } from "../types";
-import { getOrderGarmentPictures } from "../utils/orderGarmentPictures";
 import { OrderGarmentPictureTiles } from "./orderPictures/OrderGarmentPictures";
 import { useUploadedDesignPreviewServices } from "./orderPictures/useUploadedDesignPreview";
 import {
@@ -40,9 +31,6 @@ import {
 import {
   futureOrderV2RedirectingMessage,
   futureOrderV2RedirectingPayLabel,
-  getFuturePaymentReviewGarments,
-  getFuturePaymentReviewMeasurementGroups,
-  getFuturePaymentReviewOnsiteWearers,
   getFuturePaymentReviewPricingRows,
 } from "../utils/designStudioFuturePaymentReview";
 import type { FutureOrderV2PaymentMethod } from "../utils/futureOrderV2Payment";
@@ -53,10 +41,12 @@ import {
   type FutureOrderV2PaymentRecord,
 } from "../utils/futureOrderV2PaymentRecord";
 import {
-  formatCustomDetailsGarmentLabel,
-  formatCustomerVisibleKaftanText,
-  formatSavedNikkaDisplayText,
-} from "../utils/optionalShortsPresentation";
+  buildGarmentOrderOverviewFromV2Order,
+} from "../utils/garmentOrderOverview";
+import {
+  GarmentOrderOverviewSheet,
+  useGarmentOverviewPrintIsolation,
+} from "./GarmentOrderOverviewSheet";
 import {
   formatPersonalizedPriceEuros,
   PERSONALIZED_BASE_PAYMENT_NOTICE,
@@ -132,6 +122,7 @@ export const CustomerFutureOrderV2Details = ({
   const dialogRef = useRef<HTMLDivElement>(null);
   const printInFlightRef = useRef(false);
   const { loader: uploadedDesignPreviews } = useUploadedDesignPreviewServices();
+  useGarmentOverviewPrintIsolation();
   useEffect(() => eagerLoadOrderPictureImages(dialogRef.current), []);
   const handlePrint = async () => {
     if (printInFlightRef.current) return;
@@ -155,23 +146,6 @@ export const CustomerFutureOrderV2Details = ({
   }, []);
 
   const candidate = order.masterOrder.cartItem.candidate;
-  const styleByGarmentKey = new Map(
-    candidate.occurrenceStyleSnapshots.map((snapshot) => [
-      snapshot.occurrence.garmentKey,
-      snapshot.sourceKind === "catalogue"
-        ? formatSavedNikkaDisplayText(formatCustomerVisibleKaftanText(snapshot.catalogue!.name))
-        : "Uploaded design",
-    ]),
-  );
-  const garments = getFuturePaymentReviewGarments(candidate);
-  const pictureByGarmentKey = new Map(
-    getOrderGarmentPictures(candidate, fabrics, { ownerUid: order.ownerUid }).map((picture) => [
-      picture.garmentKey,
-      picture,
-    ]),
-  );
-  const measurementGroups = getFuturePaymentReviewMeasurementGroups(candidate);
-  const onsiteWearers = getFuturePaymentReviewOnsiteWearers(candidate);
   const pricingRows = getFuturePaymentReviewPricingRows(candidate.pricing, {
     orderType: candidate.orderIdentity?.orderType ?? null,
     physicalGarmentCount: candidate.garments.length,
@@ -184,6 +158,13 @@ export const CustomerFutureOrderV2Details = ({
   const isDelivery = shipping.fulfilmentMethod === "destination_delivery";
   const headingId = `customer-v2-order-details-${order.orderId}`;
   const priceRecord = localPrice ?? personalizedPrice;
+  const overviewModel = buildGarmentOrderOverviewFromV2Order({
+    order,
+    audience: "customer",
+    fabrics,
+    workshop: workshop ?? null,
+    personalizedPrice: priceRecord,
+  });
   const additionLines = presentPersonalizedAdditionLines(candidate, priceRecord);
   const payableCents = readFutureOrderV2ChargeableCents(candidate, priceRecord);
   const differenceCents = readAcceptedPersonalizedDifferenceCents(candidate, priceRecord);
@@ -337,14 +318,22 @@ export const CustomerFutureOrderV2Details = ({
               : "Pay only the accepted addition. Accepting did not charge you.";
 
   const dialog = (
-    <div className="fixed inset-0 z-[80] overflow-y-auto bg-heritage-ink/60 backdrop-blur-sm">
-      <div data-customer-v2-order-dialog-frame className="flex min-h-full items-center justify-center p-4">
+    <div
+      className="fixed inset-0 z-[80] overflow-y-auto bg-heritage-ink/60 backdrop-blur-sm"
+      data-garment-overview-print-root="true"
+    >
+      <div
+        data-customer-v2-order-dialog-frame
+        className="flex min-h-full items-center justify-center p-4"
+        data-garment-overview-print-frame="true"
+      >
         <div
           ref={dialogRef}
           role="dialog"
           aria-modal="true"
           aria-labelledby={headingId}
           data-customer-v2-order-dialog={order.orderId}
+          data-garment-overview-print-dialog="true"
           className="bg-white rounded-3xl max-w-2xl w-full border border-heritage-gold/20 shadow-2xl overflow-hidden"
         >
           <div className="bg-heritage-cream/60 px-6 py-4 border-b border-heritage-gold/15 flex justify-between items-center gap-3 print:hidden">
@@ -412,115 +401,20 @@ export const CustomerFutureOrderV2Details = ({
             ) : null}
 
             <DetailsSection title="Garments">
-              <ul className="space-y-3">
-                {garments.map(({ garment, fabricAllocations, customDetails }) => {
-                  const picture = pictureByGarmentKey.get(garment.garmentKey);
-                  return (
-                  <li
-                    key={garment.garmentKey}
-                    data-customer-v2-order-garment={garment.garmentKey}
-                    className="rounded-xl border border-heritage-green/10 p-3 break-inside-avoid"
-                  >
-                    {picture ? (
-                      <div
-                        data-customer-v2-order-garment-pictures={garment.garmentKey}
-                        className="mb-2 overflow-x-auto pb-1 print:overflow-visible"
-                      >
-                        <OrderGarmentPictureTiles
-                          picture={picture}
-                          tileClassName="w-16 sm:w-20 print:w-20"
-                          textClassName="text-[9px]"
-                          eager
-                        />
-                      </div>
-                    ) : null}
-                    <p className="font-serif font-bold text-heritage-green">
-                      {formatCustomDetailsGarmentLabel(garment.label)}
-                    </p>
-                    <p className="text-xs">Style: {styleByGarmentKey.get(garment.garmentKey) || "Not recorded"}</p>
-                    {fabricAllocations.map((allocation) => (
-                      <p key={allocation.allocationId} className="text-xs">
-                        Fabric: {allocation.fabricName}{" "}
-                        <span className="font-mono text-heritage-ink/55">({allocation.fabricCode})</span>
-                      </p>
-                    ))}
-                    {customDetails.length > 0 && (
-                      <ul className="mt-1 space-y-0.5 text-xs">
-                        {customDetails.map((detail) => (
-                          <li key={detail.occurrenceKey}>
-                            {formatSavedNikkaDisplayText(formatCustomerVisibleKaftanText(detail.selectionGroupTitle))}: {detail.optionLabel}
-                            {detail.personalizedText ? ` "${detail.personalizedText}"` : ""}
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </li>
-                  );
-                })}
-              </ul>
+              <GarmentOrderOverviewSheet
+                model={overviewModel}
+                showHeader={false}
+                preserveCustomerV2Attributes
+                renderGarmentPictureTiles={(picture) => (
+                  <OrderGarmentPictureTiles
+                    picture={picture}
+                    tileClassName="w-16 sm:w-20 print:w-20"
+                    textClassName="text-[9px]"
+                    eager
+                  />
+                )}
+              />
             </DetailsSection>
-
-            {(measurementGroups.length > 0 || onsiteWearers.length > 0) && (
-              <DetailsSection title="Measurements">
-                <div className="space-y-3">
-                  {onsiteWearers.map((onsiteWearer) => (
-                    <div
-                      key={`onsite:${onsiteWearer.wearerId}`}
-                      data-customer-v2-order-measurement-onsite={onsiteWearer.wearerId}
-                      className="rounded-xl border border-heritage-gold/30 bg-heritage-cream/30 p-3 text-xs"
-                    >
-                      <p className="font-semibold text-heritage-green">
-                        {onsiteWearer.wearerLabel
-                          ? `${onsiteWearer.wearerLabel} — ${MEASUREMENT_ONSITE_PHYSICAL_LABEL}`
-                          : MEASUREMENT_ONSITE_PHYSICAL_LABEL}
-                      </p>
-                      {onsiteWearer.assignedGarmentLabels.length > 0 && (
-                        <p className="mt-0.5 text-heritage-ink/75">
-                          Covered garments:{" "}
-                          {onsiteWearer.assignedGarmentLabels
-                            .map((label) => formatCustomDetailsGarmentLabel(label))
-                            .join(", ")}
-                        </p>
-                      )}
-                      <p className="mt-1 font-medium text-heritage-green">
-                        {MEASUREMENT_ONSITE_BOOKING_INSTRUCTION}
-                      </p>
-                      <p className="mt-0.5 text-heritage-ink/70">
-                        {MEASUREMENT_ONSITE_BOOKING_REASON}
-                      </p>
-                      <div className="mt-2 print:hidden">
-                        <a
-                          href={FUTURE_PICKUP_ATELIER_WHATSAPP_URL}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          data-customer-v2-order-measurement-onsite-whatsapp="true"
-                          className="inline-flex min-h-9 items-center justify-center rounded-lg bg-heritage-green px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-white transition hover:bg-heritage-bronze"
-                        >
-                          {MEASUREMENT_ONSITE_WHATSAPP_BUTTON_LABEL} ({FUTURE_PICKUP_ATELIER_PHONE_DISPLAY})
-                        </a>
-                      </div>
-                    </div>
-                  ))}
-                  {measurementGroups.map((group) => (
-                    <div key={`${group.garmentKey ?? "shared"}:${group.title}`}>
-                      <p className="font-semibold text-heritage-green">
-                        {formatCustomDetailsGarmentLabel(group.title)}
-                      </p>
-                      <dl className="mt-1 grid grid-cols-2 gap-x-4 gap-y-0.5 text-xs sm:grid-cols-3">
-                        {group.items.map((item) => (
-                          <div key={item.measurementId} className="flex justify-between gap-2">
-                            <dt>{item.label}</dt>
-                            <dd className="font-mono font-semibold">
-                              {item.displayValue} {item.unitLabel}
-                            </dd>
-                          </div>
-                        ))}
-                      </dl>
-                    </div>
-                  ))}
-                </div>
-              </DetailsSection>
-            )}
 
             <DetailsSection title="Delivery">
               <p className="font-semibold text-heritage-green">

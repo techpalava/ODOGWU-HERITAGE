@@ -12880,6 +12880,7 @@ export default function DesignStudioView({
         <DormantFutureSummaryStep
           aiTryOnOrderPreviews={aiTryOnOrderPreviewsNode}
           summary={futureSummary}
+          fabrics={fabrics}
           orderContext={customerOrderContextPresentation}
           inboundOrderType={futureOrderIdentity?.orderType ?? ctx.orderType}
           onBack={() => navigateToFutureStage("try_on")}
