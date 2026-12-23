@@ -4,6 +4,7 @@ import {
   Check,
   CheckCircle2,
   Pencil,
+  Printer,
   Trash2,
 } from "lucide-react";
 import { DesignStudioStepActions } from "./DesignStudioBackButton";
@@ -66,6 +67,9 @@ import {
   getSummaryGarmentReferenceImage,
   groupSummaryGarmentsByWearer,
 } from "../utils/summaryGarmentGroups";
+import type { Fabric } from "../types";
+import { buildGarmentOrderOverviewFromStudioSummary } from "../utils/garmentOrderOverview";
+import { GarmentOrderOverviewDialog } from "./GarmentOrderOverviewSheet";
 
 export interface SummaryMeasurementGroupEditTarget {
   /** Person to open in Step 7; null for a sole wearer. */
@@ -113,6 +117,10 @@ interface DormantFutureSummaryStepProps {
    * Passed only when at least one wearer has a stored preview.
    */
   aiTryOnOrderPreviews?: ReactNode;
+  /** Already-loaded fabrics for swatch lookup inside the printable draft overview modal. */
+  fabrics?: readonly Fabric[];
+  /** Optional map of garmentKey -> uploaded preview URL for the printable draft overview modal. */
+  uploadedDesignPreviewUrls?: Readonly<Record<string, string | null | undefined>>;
 }
 
 const money = (value: number): string =>
@@ -609,10 +617,13 @@ export const DormantFutureSummaryStep = ({
   removalTargets = [],
   onRequestGarmentRemoval,
   onRequestCancelOrder,
+  fabrics = [],
+  uploadedDesignPreviewUrls = {},
 }: DormantFutureSummaryStepProps) => {
   const [revealedBlockedRemovalKey, setRevealedBlockedRemovalKey] = useState<
     string | null
   >(null);
+  const [showOverviewModal, setShowOverviewModal] = useState(false);
   const jumpTargetsRef = useRef(new Map<string, HTMLElement>());
   const registerJumpTarget =
     (key: string) => (element: HTMLElement | null) => {
@@ -779,8 +790,17 @@ export const DormantFutureSummaryStep = ({
           Shipping becomes available. You can edit or remove individual choices
           without leaving this summary.
         </p>
-        {onRequestCancelOrder ? (
-          <div className="mt-4">
+        <div className="mt-4 flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => setShowOverviewModal(true)}
+            data-summary-order-overview-button="true"
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-heritage-green/25 bg-heritage-cream/60 px-4 text-xs font-bold uppercase tracking-wider text-heritage-green transition hover:bg-heritage-green hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-heritage-gold focus-visible:ring-offset-2"
+          >
+            <Printer aria-hidden="true" size={14} />
+            Order Overview / Print PDF
+          </button>
+          {onRequestCancelOrder ? (
             <button
               type="button"
               onClick={onRequestCancelOrder}
@@ -789,8 +809,8 @@ export const DormantFutureSummaryStep = ({
             >
               Cancel Order
             </button>
-          </div>
-        ) : null}
+          ) : null}
+        </div>
       </header>
 
       <OrderContextDetails context={orderContext} />
@@ -1627,6 +1647,18 @@ export const DormantFutureSummaryStep = ({
           }}
         />
       </footer>
+
+      {showOverviewModal ? (
+        <GarmentOrderOverviewDialog
+          model={buildGarmentOrderOverviewFromStudioSummary({
+            summary,
+            orderContext,
+            fabrics,
+            uploadedDesignPreviewUrls,
+          })}
+          onClose={() => setShowOverviewModal(false)}
+        />
+      ) : null}
     </section>
   );
 };

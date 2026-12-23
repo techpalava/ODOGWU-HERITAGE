@@ -320,3 +320,64 @@ body {
     font-size: 13px;
   }
 }
+
+@page {
+  size: A4;
+  margin: 12mm;
+}
+
+@media print {
+  body[data-garment-overview-print-active="true"] {
+    background: #ffffff !important;
+    color: #1b1b1b !important;
+  }
+
+  body[data-garment-overview-print-active="true"] #root,
+  body[data-garment-overview-print-active="true"] > :not([data-garment-overview-print-root="true"]) {
+    display: none !important;
+  }
+
+  body[data-garment-overview-print-active="true"] [data-garment-overview-print-root="true"] {
+    position: static !important;
+    inset: auto !important;
+    z-index: auto !important;
+    display: block !important;
+    overflow: visible !important;
+    max-height: none !important;
+    height: auto !important;
+    background: #ffffff !important;
+    backdrop-filter: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  body[data-garment-overview-print-active="true"] [data-garment-overview-print-frame="true"] {
+    display: block !important;
+    min-height: 0 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  body[data-garment-overview-print-active="true"] [data-garment-overview-print-dialog="true"] {
+    position: static !important;
+    max-width: none !important;
+    width: 100% !important;
+    max-height: none !important;
+    height: auto !important;
+    overflow: visible !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+
+  [data-garment-overview-sheet="true"],
+  [data-garment-overview-sheet="true"] * {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  [data-ai-try-on-order-image-delete],
+  [data-ai-try-on-order-image-delete-dialog] {
+    display: none !important;
+  }
+}

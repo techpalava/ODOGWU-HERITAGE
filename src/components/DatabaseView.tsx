@@ -45,6 +45,7 @@ import {
   Copy,
   ListCollapse,
   Pen,
+  Printer,
   Star,
   MessageSquare,
 } from "lucide-react";
@@ -216,7 +217,15 @@ import {
   workshopStageStatus,
   type FutureOrderV2WorkshopProgress,
 } from "../utils/futureOrderV2WorkshopProgress";
-import { parsePersistedFutureOrderV2 } from "../utils/futureOrderV2PersistenceContract";
+import {
+  parsePersistedFutureOrderV2,
+  type PersistedFutureOrderV2,
+} from "../utils/futureOrderV2PersistenceContract";
+import {
+  buildGarmentOrderOverviewFromV2Order,
+  type GarmentOrderOverviewAudience,
+} from "../utils/garmentOrderOverview";
+import { GarmentOrderOverviewDialog } from "./GarmentOrderOverviewSheet";
 import {
   buildPersonalizedPriceOrderLink,
   contactScriptForPricedLine,
@@ -489,6 +498,10 @@ export default function DatabaseView({
     : [];
 
   // Editing modal/form states
+  const [overviewOrderState, setOverviewOrderState] = useState<{
+    order: PersistedFutureOrderV2;
+    audience: GarmentOrderOverviewAudience;
+  } | null>(null);
   const [isSavingStyle, setIsSavingStyle] = useState(false);
   const styleSaveInFlightRef = useRef(false);
   const [editingType, setEditingTypeState] = useState<
@@ -7795,6 +7808,22 @@ export default function DatabaseView({
                                       const paid = futureOrderV2PaymentsByOrderId.has(history.orderId);
                                       return (
                                         <div className="flex flex-col items-end gap-2">
+                                          {parsedOrder.status === "valid" && (
+                                            <button
+                                              type="button"
+                                              data-admin-v2-tailor-sheet={history.orderId}
+                                              onClick={() =>
+                                                setOverviewOrderState({
+                                                  order: parsedOrder.value,
+                                                  audience: "tailor",
+                                                })
+                                              }
+                                              className="inline-flex items-center gap-1 rounded-lg border border-heritage-green/35 bg-heritage-cream/60 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-heritage-green transition hover:bg-heritage-green hover:text-white cursor-pointer"
+                                            >
+                                              <Printer size={11} aria-hidden="true" />
+                                              Tailor Sheet / Print PDF
+                                            </button>
+                                          )}
                                           {pending.length > 0 && candidate && (
                                             <>
                                             <p className="text-[10px] font-semibold uppercase tracking-wider text-amber-800">
@@ -7868,7 +7897,7 @@ export default function DatabaseView({
                                             >
                                               Update progress
                                             </button>
-                                          ) : pending.length === 0 ? (
+                                          ) : pending.length === 0 && parsedOrder.status !== "valid" ? (
                                             "Read-only"
                                           ) : null}
                                           {savedScripts.map((line) => (
@@ -11234,6 +11263,38 @@ export default function DatabaseView({
           </div>
         </div>
       </div>
+
+      {overviewOrderState ? (
+        <GarmentOrderOverviewDialog
+          model={buildGarmentOrderOverviewFromV2Order({
+            order: overviewOrderState.order,
+            audience: overviewOrderState.audience,
+            fabrics,
+            workshop:
+              futureOrderV2WorkshopByOrderId.get(
+                overviewOrderState.order.orderId,
+              ) ?? null,
+            personalizedPrice:
+              futureOrderV2PersonalizedPricesByOrderId.get(
+                overviewOrderState.order.orderId,
+              ) ?? null,
+          })}
+          allowAudienceToggle
+          onAudienceChange={(audience) =>
+            setOverviewOrderState((current) =>
+              current ? { ...current, audience } : null,
+            )
+          }
+          tailorAiTryOnOrderId={
+            futureOrderV2PaymentsByOrderId.has(
+              overviewOrderState.order.orderId,
+            )
+              ? overviewOrderState.order.orderId
+              : null
+          }
+          onClose={() => setOverviewOrderState(null)}
+        />
+      ) : null}
 
     </div>
   );
