@@ -135,6 +135,11 @@ import {
   paginateDesignStyleEntries,
 } from "../utils/designStylePagination";
 import { getClosestColorName } from "../utils/colorMatcher";
+import {
+  generateFabricNameSuggestionsFromTraits,
+  generateLocalFabricNames,
+  type FabricNameSuggestionItem,
+} from "../lib/fabricNamingEngine";
 import { FabricService } from "../services/fabricService";
 import {
   compareFabricCodesForAdmin,
@@ -593,32 +598,110 @@ export default function DatabaseView({
     const timer = setTimeout(() => setHighlightedStyleId(null), 3000);
     return () => clearTimeout(timer);
   }, [highlightedStyleId]);
-  const [fabricNameSuggestions, setFabricNameSuggestions] = useState<string[]>([]);
+  const [fabricNameSuggestions, setFabricNameSuggestions] = useState<FabricNameSuggestionItem[]>([]);
+  const [fabricSecondaryColor, setFabricSecondaryColor] = useState<string | null>(null);
   const [suggestionHistory, setSuggestionHistory] = useState<string[]>([]);
+  const [suggestionBatchSeed, setSuggestionBatchSeed] = useState<number>(1);
   const [isGeneratingSuggestions, setIsGeneratingSuggestions] = useState(false);
 
-  const handleGenerateSuggestions = async (imageBase64: string, updateNameAutomatically = true): Promise<{suggestions: string[], category: string} | null> => {
-    if (!imageBase64) return null;
+  const refreshFabricNameSuggestionsFromForm = (options?: {
+    primaryColor?: string;
+    secondaryColor?: string | null;
+    category?: string;
+    resetHistory?: boolean;
+  }) => {
+    const primaryColor = options?.primaryColor ?? editingItem?.color ?? "Heritage";
+    const secondaryColor =
+      options?.secondaryColor !== undefined
+        ? options.secondaryColor
+        : fabricSecondaryColor;
+    const category = options?.category ?? editingItem?.category ?? "HiTarget Ankara";
+    const history = options?.resetHistory ? [] : suggestionHistory;
+    const nextSeed = suggestionBatchSeed + 1;
+    setSuggestionBatchSeed(nextSeed);
+
+    const existingFabricNames = useAppStore
+      .getState()
+      .fabrics.map((f) => f.name)
+      .filter(Boolean);
+
+    const items = generateFabricNameSuggestionsFromTraits({
+      primaryColor,
+      secondaryColor,
+      category,
+      existingFabricNames,
+      previousSuggestions: history,
+      seed: nextSeed * 7919,
+      count: 4,
+    });
+
+    setFabricNameSuggestions(items);
+    setSuggestionHistory(
+      options?.resetHistory
+        ? items.map((item) => item.name)
+        : [...history, ...items.map((item) => item.name)],
+    );
+    triggerStatus("Generated fresh name suggestions matching color & category.", "info");
+    return items;
+  };
+
+  const handleGenerateSuggestions = async (
+    imageBase64OrUrl: string,
+    options: {
+      autoFillEmptyName?: boolean;
+      applyDetectedPalette?: boolean;
+      category?: string;
+      fallbackColor?: string;
+      resetHistory?: boolean;
+    } = {},
+  ) => {
+    if (!imageBase64OrUrl) return null;
     setIsGeneratingSuggestions(true);
-    triggerStatus("Analyzing fabric image to generate suggestions...", "info");
+    triggerStatus("Analyzing fabric swatch to generate suggestions...", "info");
     try {
-      const { generateLocalFabricNames } = await import("../lib/fabricNamingEngine");
-      const data = await generateLocalFabricNames(imageBase64, suggestionHistory);
-      
-      if (data && data.suggestions) {
-        setFabricNameSuggestions(data.suggestions);
-        setSuggestionHistory(prev => [...prev, ...data.suggestions]);
-        
-        if (updateNameAutomatically) {
-          setEditingItem((prev: any) => ({
-            ...prev,
-            name: data.suggestions[0],
-            category: data.category || prev.category
-          }));
-        }
-        
-        triggerStatus("Generated new fabric name suggestions!", "success");
-        return { suggestions: data.suggestions, category: data.category };
+      const history = options.resetHistory ? [] : suggestionHistory;
+      const existingFabricNames = useAppStore
+        .getState()
+        .fabrics.map((f) => f.name)
+        .filter(Boolean);
+      const nextSeed = suggestionBatchSeed + 1;
+      setSuggestionBatchSeed(nextSeed);
+
+      const data = await generateLocalFabricNames(imageBase64OrUrl, history, {
+        category: options.category ?? editingItem?.category ?? "HiTarget Ankara",
+        fallbackColor: options.fallbackColor ?? editingItem?.color ?? "Heritage",
+        existingFabricNames,
+        seedOffset: nextSeed * 7919,
+      });
+
+      if (data && data.suggestionItems.length > 0) {
+        setFabricNameSuggestions(data.suggestionItems);
+        setFabricSecondaryColor(data.secondaryColor);
+        setSuggestionHistory(
+          options.resetHistory
+            ? data.suggestions
+            : [...history, ...data.suggestions],
+        );
+
+        setEditingItem((prev: any) => {
+          if (!prev) return prev;
+          const nextItem = { ...prev };
+          if (options.applyDetectedPalette && data.primaryHex && data.primaryColor) {
+            nextItem.colorHex = data.primaryHex;
+            nextItem.color = data.primaryColor;
+          }
+          const currentName = (prev.name || "").trim();
+          const shouldFillName =
+            options.autoFillEmptyName &&
+            (!currentName || currentName === "Generating...");
+          if (shouldFillName) {
+            nextItem.name = data.suggestions[0];
+          }
+          return nextItem;
+        });
+
+        triggerStatus("Generated tailored fabric name suggestions!", "success");
+        return data;
       } else {
         triggerStatus("Failed to generate suggestions", "error");
         return null;
@@ -667,12 +750,19 @@ export default function DatabaseView({
           setFabricFormError(null);
           setEditingType("fabric");
           setFabricNameSuggestions([]);
+          setFabricSecondaryColor(null);
           setSuggestionHistory([]);
           
           triggerStatus("AI uploaded fabric imported! Please review.", "info");
 
           if (!data.name && data.image) {
-             await handleGenerateSuggestions(data.image);
+            await handleGenerateSuggestions(data.image, {
+              autoFillEmptyName: true,
+              applyDetectedPalette: !data.color,
+              category: data.category || "HiTarget Ankara",
+              fallbackColor: data.color || "Heritage",
+              resetHistory: true,
+            });
           }
           
         } catch (err) {
@@ -1133,28 +1223,50 @@ export default function DatabaseView({
               "success",
             );
           } else if (editingType === "fabric") {
-            triggerStatus("Detecting dominant color and fabric identity...", "info");
-            
-            // Upload to Firebase Storage FIRST
-            triggerStatus("Uploading original image to Firebase Storage...", "info");
-            const uploadedUrl = await ImageService.uploadImageIfBase64(compressedURL, "fabrics", editingItem?.code || "draft") || compressedURL;
-            
-            const colors = await extractColors(compressedURL);
-            const dominantName = getClosestColorName(colors.main);
-            
-            setEditingItem((prev: any) => ({
-              ...prev,
-              image: uploadedUrl,
-              colorHex: colors.main,
-              color: dominantName,
-              stock: 30
-            }));
+            triggerStatus("Analyzing swatch palette & uploading image...", "info");
 
-            // Clear history and fetch new name suggestions using the new URL (or base64)
-            setSuggestionHistory([]);
-            await handleGenerateSuggestions(uploadedUrl); // Auto-selects first suggestion on completion
+            // Analyze the local dataURL directly (zero CORS issues) in parallel with Storage upload
+            const [uploadedUrl, analysis] = await Promise.all([
+              ImageService.uploadImageIfBase64(
+                compressedURL,
+                "fabrics",
+                editingItem?.code || "draft",
+              ).then((url) => url || compressedURL),
+              handleGenerateSuggestions(compressedURL, {
+                autoFillEmptyName: true,
+                applyDetectedPalette: false,
+                category: editingItem?.category || "HiTarget Ankara",
+                fallbackColor: editingItem?.color || "Heritage",
+                resetHistory: true,
+              }),
+            ]);
 
-            triggerStatus("Image uploaded, processed & dominant color detected!", "success");
+            const fallbackColors =
+              !analysis?.primaryHex ? await extractColors(compressedURL) : null;
+            const detectedHex =
+              analysis?.primaryHex || fallbackColors?.main || "#2e3a1e";
+            const detectedColor =
+              analysis?.primaryColor || getClosestColorName(detectedHex);
+
+            setEditingItem((prev: any) => {
+              if (!prev) return prev;
+              const currentName = (prev.name || "").trim();
+              const nextName =
+                (!currentName || currentName === "Generating...") &&
+                analysis?.suggestions?.[0]
+                  ? analysis.suggestions[0]
+                  : prev.name;
+              return {
+                ...prev,
+                image: uploadedUrl,
+                colorHex: detectedHex,
+                color: detectedColor,
+                name: nextName,
+                stock: isNewRecord ? 30 : (prev.stock ?? 30),
+              };
+            });
+
+            triggerStatus("Image uploaded, swatch colors detected & names suggested!", "success");
           } else {
             setEditingItem({
               ...editingItem,
@@ -4306,6 +4418,26 @@ export default function DatabaseView({
                             {fabricFormError}
                           </p>
                         )}
+                        {(() => {
+                          const typedName = (editingItem.name || "").trim().toLowerCase();
+                          if (!typedName) return null;
+                          const excludeId = isNewRecord
+                            ? null
+                            : (editingFabricOriginalId || editingItem.id || editingItem.code || "")
+                                .trim()
+                                .toUpperCase();
+                          const duplicateNameFabric = fabrics.find((f) => {
+                            const docId = (f.id || f.code || "").trim().toUpperCase();
+                            if (excludeId && docId === excludeId) return false;
+                            return (f.name || "").trim().toLowerCase() === typedName;
+                          });
+                          if (!duplicateNameFabric) return null;
+                          return (
+                            <p className="text-[10px] font-medium text-amber-700">
+                              Note: {duplicateNameFabric.code} already uses this fabric name.
+                            </p>
+                          );
+                        })()}
                       </div>
                       <div className="space-y-1">
                         <label className="font-bold text-heritage-green">
@@ -4360,6 +4492,7 @@ export default function DatabaseView({
                                 setEditingItem({
                                   ...editingItem,
                                   colorHex: e.target.value,
+                                  color: getClosestColorName(e.target.value),
                                 })
                               }
                               className="h-8 w-10 border border-heritage-gold/20 rounded-lg p-0.5 cursor-pointer"
@@ -4513,49 +4646,86 @@ export default function DatabaseView({
                           )}
                         </div>
 
-                        {/* Quick Presets */}
-                        {(fabricNameSuggestions.length > 0 || isGeneratingSuggestions) && (
-                          <div className="space-y-1.5 pt-1">
-                            <span className="text-[9px] text-gray-400 uppercase font-bold tracking-wider">
+                        {/* Quick Fabric Name Suggestions (available for both Add and Modify) */}
+                        <div className="space-y-2 pt-1">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-[9px] text-gray-500 uppercase font-bold tracking-wider">
                               Quick Fabric Name Suggestions
                             </span>
-                            <div className="flex flex-col gap-2">
-                              {isGeneratingSuggestions ? (
-                                <div className="text-[10px] text-heritage-forest animate-pulse">
-                                  Analyzing fabric and generating premium names...
-                                </div>
-                              ) : (
-                                <div className="flex flex-wrap gap-2">
-                                  {fabricNameSuggestions.map((suggestion, idx) => (
+                            {fabricSecondaryColor && (
+                              <span className="text-[9px] font-semibold text-heritage-ink/60">
+                                Palette: {editingItem.color || "Primary"} + {fabricSecondaryColor}
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex flex-col gap-2">
+                            {isGeneratingSuggestions ? (
+                              <div className="text-[10px] text-heritage-forest animate-pulse">
+                                Analyzing swatch colors and crafting unique names...
+                              </div>
+                            ) : fabricNameSuggestions.length > 0 ? (
+                              <div className="flex flex-wrap gap-1.5">
+                                {fabricNameSuggestions.map((item) => {
+                                  const isSelected =
+                                    (editingItem.name || "").trim().toLowerCase() ===
+                                    item.name.toLowerCase();
+                                  return (
                                     <button
-                                      key={idx}
+                                      key={item.name}
                                       type="button"
+                                      title={`${item.style} suggestion`}
                                       onClick={() => {
-                                        setEditingItem({
-                                          ...editingItem,
-                                          name: suggestion,
-                                        });
-                                        triggerStatus(`Applied suggested name: ${suggestion}`);
+                                        setEditingItem((prev: any) => ({
+                                          ...prev,
+                                          name: item.name,
+                                        }));
+                                        setFabricFormError(null);
+                                        triggerStatus(`Applied suggested name: ${item.name}`);
                                       }}
-                                      className="px-2 py-1 bg-heritage-forest/10 hover:bg-heritage-forest/20 text-[9px] text-heritage-green font-bold rounded-lg border border-heritage-gold/15 cursor-pointer"
+                                      className={`px-2.5 py-1 text-[10px] font-bold rounded-lg border transition cursor-pointer ${
+                                        isSelected
+                                          ? "bg-heritage-green text-heritage-gold border-heritage-green shadow-sm"
+                                          : "bg-heritage-forest/10 hover:bg-heritage-forest/20 text-heritage-green border-heritage-gold/20"
+                                      }`}
                                     >
-                                      {suggestion}
+                                      {item.name}
                                     </button>
-                                  ))}
-                                </div>
-                              )}
-                              {!isGeneratingSuggestions && editingItem?.image && (
+                                  );
+                                })}
+                              </div>
+                            ) : null}
+                            {!isGeneratingSuggestions && (
+                              <div className="flex flex-wrap items-center gap-3">
                                 <button
                                   type="button"
-                                  onClick={() => handleGenerateSuggestions(editingItem.image)}
-                                  className="self-start text-[9px] text-heritage-gold font-bold hover:underline"
+                                  onClick={() =>
+                                    refreshFabricNameSuggestionsFromForm({
+                                      resetHistory: false,
+                                    })
+                                  }
+                                  className="self-start text-[10px] text-heritage-gold font-bold hover:underline cursor-pointer"
                                 >
-                                  Generate New Suggestions
+                                  {fabricNameSuggestions.length > 0
+                                    ? "Generate New Suggestions"
+                                    : "Suggest Names for Color & Category"}
                                 </button>
-                              )}
-                            </div>
+                                {fabricNameSuggestions.length > 0 && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      refreshFabricNameSuggestionsFromForm({
+                                        resetHistory: true,
+                                      })
+                                    }
+                                    className="self-start text-[10px] text-heritage-ink/60 font-semibold hover:text-heritage-green hover:underline cursor-pointer"
+                                  >
+                                    Match current color &amp; category
+                                  </button>
+                                )}
+                              </div>
+                            )}
                           </div>
-                        )}
+                        </div>
                       </div>
                     </div>
 
@@ -6931,6 +7101,7 @@ export default function DatabaseView({
                         width: "45 inches",
                       });
                       setFabricNameSuggestions([]);
+                      setFabricSecondaryColor(null);
                       setSuggestionHistory([]);
                       setFabricFormError(null);
                       setFabricCodeError(null);
@@ -7074,6 +7245,7 @@ export default function DatabaseView({
                                       width: f.width || "45 inches",
                                     });
                                     setFabricNameSuggestions([]);
+                                    setFabricSecondaryColor(null);
                                     setSuggestionHistory([]);
                                     setFabricFormError(null);
                                     setEditingType("fabric");
