@@ -135,6 +135,12 @@ import {
 } from "../utils/designStylePagination";
 import { getClosestColorName } from "../utils/colorMatcher";
 import { FabricService } from "../services/fabricService";
+import {
+  compareFabricCodesForAdmin,
+  normalizeFabricCode,
+  suggestInitialFabricCode,
+  validateFabricCode,
+} from "../utils/fabricCatalogueCode";
 import { StorageService } from "../services/storageService";
 import { ImageService } from "../services/imageService";
 import {
@@ -612,13 +618,18 @@ export default function DatabaseView({
         
         // Populate and open the Add Fabric form
         setIsNewRecord(true);
+        setEditingFabricOriginalId(null);
+        setFabricCodeError(null);
         setActiveTab("fabrics");
         
         try {
           const nextCode = await StorageService.previewNextFabricCode();
+          const fallbackCode = suggestInitialFabricCode(
+            useAppStore.getState().fabrics,
+          ).suggestedCode;
           
           setEditingItem({
-            code: nextCode,
+            code: nextCode || fallbackCode,
             name: data.name || "Generating...",
             description: data.description || "Premium Nigerian Traditional weave.",
             category: data.category || "HiTarget Ankara",
@@ -692,6 +703,9 @@ export default function DatabaseView({
 
   // Inline validation message shown on the fabric form
   const [fabricFormError, setFabricFormError] = useState<string | null>(null);
+  const [fabricCodeError, setFabricCodeError] = useState<string | null>(null);
+  const [editingFabricOriginalId, setEditingFabricOriginalId] = useState<string | null>(null);
+  const [isSavingFabric, setIsSavingFabric] = useState(false);
 
   // Discount configuration helper state mutations (Administrative Sandbox)
   const dSettings: DiscountSettings = businessSettings.discountSettings || {
@@ -1672,15 +1686,25 @@ export default function DatabaseView({
   // FABRICS
   const handleSaveFabric = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSavingFabric) return;
     console.log("[handleSaveFabric] Start. editingItem:", editingItem);
     const item = editingItem as Fabric;
-    // New fabrics get their ODG code from FabricService, so only existing ones need a code here.
-    const missingName = !item.name?.trim();
-    const missingCode = !isNewRecord && !item.code?.trim();
-    if (missingName || missingCode) {
-      const message = missingCode
-        ? "Fabric Code and Name are required."
-        : "Fabric Name is required.";
+    const excludeDocId = isNewRecord
+      ? null
+      : editingFabricOriginalId || item.id || item.code;
+    const codeCheck = validateFabricCode(item.code || "", fabrics, {
+      excludeDocId,
+    });
+    if (!codeCheck.valid) {
+      const codeMessage = codeCheck.error || "Invalid Fabric Code.";
+      setFabricCodeError(codeMessage);
+      triggerStatus(codeMessage, "error");
+      return;
+    }
+    setFabricCodeError(null);
+
+    if (!item.name?.trim()) {
+      const message = "Fabric Name is required.";
       setFabricFormError(message);
       triggerStatus(message, "error");
       return;
@@ -1700,8 +1724,8 @@ export default function DatabaseView({
     console.log("[handleSaveFabric] Creating finalItem");
     const finalItem: Fabric = {
       ...item,
-      // Placeholder document key until FabricService assigns the real ODG code
-      code: isNewRecord && !item.code?.trim() ? "Generating..." : item.code,
+      id: codeCheck.normalized,
+      code: codeCheck.normalized,
       price,
       stockStatus:
         item.stock <= 0
@@ -1712,33 +1736,38 @@ export default function DatabaseView({
     };
 
     console.log("[handleSaveFabric] isNewRecord:", isNewRecord);
-    if (isNewRecord) {
-      try {
+    setIsSavingFabric(true);
+    try {
+      if (isNewRecord) {
         console.log("[handleSaveFabric] Calling FabricService.saveFabric for new record");
         const savedItem = await FabricService.saveFabric(finalItem, true);
         console.log("[handleSaveFabric] Saved item successfully:", savedItem);
-        triggerStatus(`Added fabric ${item.name} to catalogue!`, "success");
+        triggerStatus(`Added fabric ${item.name} (${codeCheck.normalized}) to catalogue!`, "success");
+        setEditingFabricOriginalId(null);
         setEditingType(null);
-      } catch (err: any) {
-        console.error("[handleSaveFabric] Error saving new record:", err);
-        triggerStatus(`Failed to save fabric: ${err?.message || err}`, "error");
-      }
-    } else {
-      try {
+      } else {
         console.log("[handleSaveFabric] Calling FabricService.saveFabric for update");
-        const savedItem = await FabricService.saveFabric(finalItem);
+        const savedItem = await FabricService.saveFabric(finalItem, false, {
+          previousDocId: editingFabricOriginalId || item.id || codeCheck.normalized,
+        });
         console.log("[handleSaveFabric] Updated item successfully:", savedItem);
-        triggerStatus(`Updated fabric ${item.name} specifications.`, "success");
+        triggerStatus(`Updated fabric ${item.name} (${codeCheck.normalized}) specifications.`, "success");
+        setEditingFabricOriginalId(null);
         setEditingType(null);
-      } catch (err: any) {
-        console.error("[handleSaveFabric] Error updating record:", err);
-        triggerStatus(`Failed to update fabric: ${err?.message || err}`, "error");
       }
+    } catch (err: any) {
+      console.error("[handleSaveFabric] Error saving fabric:", err);
+      const actionLabel = isNewRecord ? "save" : "update";
+      triggerStatus(`Failed to ${actionLabel} fabric: ${err?.message || err}`, "error");
+    } finally {
+      setIsSavingFabric(false);
     }
   };
 
-  const handleDeleteFabric = async (code: string) => {
-    const fabricToDelete = fabrics.find(f => f.code === code);
+  const handleDeleteFabric = async (identifier: string) => {
+    const fabricToDelete = fabrics.find(
+      (f) => (f.id || f.code) === identifier || f.code === identifier,
+    );
     if (fabricToDelete) {
       if (
         !window.confirm(
@@ -2128,12 +2157,16 @@ export default function DatabaseView({
       ? getDesignStyleAuthorityMetadata(editingItem as StyleCategory)
       : null;
 
-  const filteredFabrics = fabrics.filter(
-    (f) =>
-      f.name.toLowerCase().includes(fabricSearch.toLowerCase()) ||
-      f.code.toLowerCase().includes(fabricSearch.toLowerCase()) ||
-      (f.category || "").toLowerCase().includes(fabricSearch.toLowerCase()),
-  );
+  const fabricCodeSuggestions = suggestInitialFabricCode(fabrics);
+
+  const filteredFabrics = fabrics
+    .filter(
+      (f) =>
+        f.name.toLowerCase().includes(fabricSearch.toLowerCase()) ||
+        f.code.toLowerCase().includes(fabricSearch.toLowerCase()) ||
+        (f.category || "").toLowerCase().includes(fabricSearch.toLowerCase()),
+    )
+    .sort(compareFabricCodesForAdmin);
 
   const filteredBatches = batches.filter(
     (b) =>
@@ -4085,16 +4118,131 @@ export default function DatabaseView({
                   >
                     {/* Left Column: Details */}
                     <div className="space-y-4">
-                      <div className="space-y-1">
-                        <label className="font-bold text-heritage-green">
-                          Fabric Catalogue Code (Auto-generated)
+                      <div className="space-y-1.5">
+                        <label
+                          htmlFor="fabric-catalogue-code-input"
+                          className="font-bold text-heritage-green"
+                        >
+                          Fabric Catalogue Code
                         </label>
                         <input
+                          id="fabric-catalogue-code-input"
                           type="text"
-                          readOnly
-                          value={editingItem.code}
-                          className="w-full px-3 py-2 border border-gray-200 bg-gray-50 text-gray-500 rounded-lg font-mono text-xs select-all"
+                          value={editingItem.code || ""}
+                          onChange={(e) => {
+                            const nextVal = e.target.value;
+                            setEditingItem({
+                              ...editingItem,
+                              code: nextVal,
+                            });
+                            const check = validateFabricCode(nextVal, fabrics, {
+                              excludeDocId: isNewRecord
+                                ? null
+                                : editingFabricOriginalId ||
+                                  editingItem.id ||
+                                  editingItem.code,
+                            });
+                            setFabricCodeError(check.valid ? null : check.error);
+                          }}
+                          onBlur={(e) => {
+                            const normalized = normalizeFabricCode(e.target.value);
+                            if (normalized !== e.target.value) {
+                              setEditingItem((prev: any) => ({
+                                ...prev,
+                                code: normalized,
+                              }));
+                            }
+                          }}
+                          aria-invalid={!!fabricCodeError}
+                          placeholder="e.g. ODG-004"
+                          className={`w-full px-3 py-2 border bg-white rounded-lg font-mono text-xs uppercase ${
+                            fabricCodeError
+                              ? "border-red-400"
+                              : "border-heritage-gold/20"
+                          }`}
                         />
+                        {fabricCodeError && (
+                          <p
+                            role="alert"
+                            className="text-[11px] font-semibold text-red-600"
+                          >
+                            {fabricCodeError}
+                          </p>
+                        )}
+                        {(fabricCodeSuggestions.missingGapCodes.length > 0 ||
+                          isNewRecord) && (
+                          <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                            {fabricCodeSuggestions.missingGapCodes.length > 0 && (
+                              <span className="text-[10px] font-semibold text-heritage-ink/60">
+                                Open gaps:
+                              </span>
+                            )}
+                            {fabricCodeSuggestions.missingGapCodes
+                              .slice(0, 6)
+                              .map((gapCode) => (
+                                <button
+                                  key={gapCode}
+                                  type="button"
+                                  onClick={() => {
+                                    setEditingItem((prev: any) => ({
+                                      ...prev,
+                                      code: gapCode,
+                                    }));
+                                    setFabricCodeError(null);
+                                  }}
+                                  className={`px-2 py-0.5 rounded border text-[10px] font-mono font-bold transition cursor-pointer ${
+                                    normalizeFabricCode(editingItem.code || "") ===
+                                    gapCode
+                                      ? "bg-heritage-green text-heritage-gold border-heritage-green"
+                                      : "bg-heritage-cream/60 hover:bg-heritage-forest/10 text-heritage-green border-heritage-gold/30"
+                                  }`}
+                                >
+                                  {gapCode}
+                                </button>
+                              ))}
+                            {fabricCodeSuggestions.missingGapCodes.length > 6 && (
+                              <span className="text-[10px] text-heritage-ink/50">
+                                +{fabricCodeSuggestions.missingGapCodes.length - 6} more
+                              </span>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingItem((prev: any) => ({
+                                  ...prev,
+                                  code: fabricCodeSuggestions.nextSequentialCode,
+                                }));
+                                setFabricCodeError(null);
+                              }}
+                              className={`px-2 py-0.5 rounded border text-[10px] font-mono font-bold transition cursor-pointer ${
+                                normalizeFabricCode(editingItem.code || "") ===
+                                fabricCodeSuggestions.nextSequentialCode
+                                  ? "bg-heritage-green text-heritage-gold border-heritage-green"
+                                  : "bg-gray-50 hover:bg-gray-100 text-gray-700 border-gray-200"
+                              }`}
+                            >
+                              Next: {fabricCodeSuggestions.nextSequentialCode}
+                            </button>
+                          </div>
+                        )}
+                        {!isNewRecord &&
+                          editingFabricOriginalId &&
+                          normalizeFabricCode(editingItem.code || "") !==
+                            editingFabricOriginalId.toUpperCase() && (
+                            <p className="text-[10px] leading-snug text-amber-800 bg-amber-50 border border-amber-200 rounded-md px-2 py-1">
+                              Renaming this code from{" "}
+                              <span className="font-mono font-bold">
+                                {editingFabricOriginalId}
+                              </span>{" "}
+                              to{" "}
+                              <span className="font-mono font-bold">
+                                {normalizeFabricCode(editingItem.code || "") || "..."}
+                              </span>{" "}
+                              moves this fabric to the new key. Active unsubmitted
+                              customer drafts referencing the old code will need to
+                              re-select it.
+                            </p>
+                          )}
                       </div>
                       <div className="space-y-1">
                         <label className="font-bold text-heritage-green">
@@ -4389,9 +4537,10 @@ export default function DatabaseView({
                       </button>
                       <button
                         type="submit"
-                        className="px-4 py-2 bg-heritage-green hover:bg-heritage-forest text-heritage-gold font-bold rounded-lg border border-heritage-gold/20 transition cursor-pointer select-none"
+                        disabled={isSavingFabric}
+                        className="px-4 py-2 bg-heritage-green hover:bg-heritage-forest text-heritage-gold font-bold rounded-lg border border-heritage-gold/20 transition cursor-pointer select-none disabled:opacity-50 disabled:cursor-not-allowed"
                       >
-                        Save Fabric Settings
+                        {isSavingFabric ? "Saving..." : "Save Fabric Settings"}
                       </button>
                     </div>
                   </form>
@@ -6733,10 +6882,12 @@ export default function DatabaseView({
                     />
                   </div>
                   <button
-                    onClick={async () => {
+                    onClick={() => {
+                      const { suggestedCode } = suggestInitialFabricCode(fabrics);
                       setIsNewRecord(true);
+                      setEditingFabricOriginalId(null);
                       setEditingItem({
-                        code: "Generating...",
+                        code: suggestedCode,
                         name: "",
                         description: "Premium Nigerian Traditional weave.",
                         category: "HiTarget Ankara",
@@ -6749,14 +6900,8 @@ export default function DatabaseView({
                       setFabricNameSuggestions([]);
                       setSuggestionHistory([]);
                       setFabricFormError(null);
+                      setFabricCodeError(null);
                       setEditingType("fabric");
-                      
-                      try {
-                        const nextCode = await StorageService.previewNextFabricCode();
-                        setEditingItem(prev => ({ ...prev, code: nextCode }));
-                      } catch (err) {
-                         triggerStatus("Failed to generate code.", "error");
-                      }
                     }}
                     className="flex items-center gap-1.5 px-4 py-2 bg-heritage-green text-heritage-gold text-xs font-bold rounded-xl border border-heritage-gold/20 shadow-sm cursor-pointer select-none uppercase tracking-wider shrink-0"
                   >
@@ -6780,7 +6925,7 @@ export default function DatabaseView({
                       <tbody className="divide-y divide-gray-100">
                         {filteredFabrics.map((f) => (
                           <tr
-                            key={f.code}
+                            key={f.id || f.code}
                             className="hover:bg-heritage-forest/5 transition"
                           >
                             <td className="px-4 py-3 font-mono font-bold text-heritage-green">
@@ -6877,6 +7022,8 @@ export default function DatabaseView({
                                 <button
                                   onClick={() => {
                                     setIsNewRecord(false);
+                                    setEditingFabricOriginalId(f.id || f.code);
+                                    setFabricCodeError(null);
                                     
                                     const allowedCategories = ["HiTarget Ankara", "Hollandis Ankara", "Kampala", "Aso-Oke", "Adire", "Isiagu (Akwa-Oche)", "Lace"];
                                     let cat = f.category;
@@ -6904,7 +7051,7 @@ export default function DatabaseView({
                                   <Edit2 size={12} />
                                 </button>
                                 <button
-                                  onClick={() => handleDeleteFabric(f.code)}
+                                  onClick={() => handleDeleteFabric(f.id || f.code)}
                                   className="p-1.5 bg-gray-50 hover:bg-red-50 text-red-600 rounded transition"
                                   title="Delete fabric"
                                 >
