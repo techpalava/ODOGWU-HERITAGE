@@ -13,6 +13,12 @@ service firebase.storage {
         && request.auth.token.admin == true;
     }
 
+    function isTailor() {
+      return isAuthenticated()
+        && request.auth.token.firebase.sign_in_provider != "anonymous"
+        && request.auth.token.tailor == true;
+    }
+
     function isOwner(uid) {
       return isAuthenticated() && request.auth.uid == uid;
     }
@@ -87,7 +93,7 @@ service firebase.storage {
     // New customer-upload path. Files are isolated by Firebase Auth UID and
     // constrained before any future client upload feature is introduced.
     match /customer-design-drafts/{uid}/{designReferenceId}/{fileName} {
-      allow read: if isOwner(uid) || isAdmin();
+      allow read: if isOwner(uid) || isAdmin() || isTailor();
       allow create, update: if isOwner(uid)
         && isAllowedCustomerDesignImage()
         && isWithinCustomerDesignSizeLimit();
@@ -126,7 +132,7 @@ service firebase.storage {
     // Historical order references are readable by their owner but are never
     // writable or removable by customer clients.
     match /customer-order-designs/{ownerUid}/{orderId}/{designReferenceId}/{fileName} {
-      allow read: if isOwner(ownerUid) || isAdmin();
+      allow read: if isOwner(ownerUid) || isAdmin() || isTailor();
       allow create, update, delete: if isAdmin();
     }
 

@@ -27,7 +27,8 @@ export class AuthorizationEngine {
 
     if (
       user.role === AuthorizationEngine.ROLES.SUPER_ADMINISTRATOR ||
-      user.role === AuthorizationEngine.ROLES.ADMINISTRATOR
+      user.role === AuthorizationEngine.ROLES.ADMINISTRATOR ||
+      user.role === AuthorizationEngine.ROLES.TAILOR
     ) {
       return user.role;
     }

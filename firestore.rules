@@ -10,6 +10,10 @@ service cloud.firestore {
       return isSignedIn() && request.auth.token.admin == true;
     }
 
+    function isTailor() {
+      return isSignedIn() && request.auth.token.tailor == true;
+    }
+
     function ownsExistingDocument() {
       return isSignedIn() && resource.data.ownerUid == request.auth.uid;
     }
@@ -953,7 +957,7 @@ service cloud.firestore {
     }
 
     match /orders/{orderId} {
-      allow read: if isAdmin() || ownsExistingDocument();
+      allow read: if isAdmin() || isTailor() || ownsExistingDocument();
       // V2 orders are persisted only through the Admin SDK. Legacy orders are
       // staff-created. A signed-in customer cannot insert a legacy order.
       allow create: if !isFutureOrderV2(request.resource.data) && isAdmin();
@@ -974,13 +978,13 @@ service cloud.firestore {
 
     match /future_order_v2_payments/{orderId} {
       // Written only by the record-payment server route after Stripe confirms.
-      allow read: if isAdmin() || ownsExistingDocument();
+      allow read: if isAdmin() || isTailor() || ownsExistingDocument();
       allow write: if false;
     }
 
     match /future_order_v2_workshop/{orderId} {
       // Workshop stage for a paid V2 order. The order snapshot itself stays immutable.
-      allow read: if isAdmin() || ownsExistingDocument();
+      allow read: if isAdmin() || isTailor() || ownsExistingDocument();
       allow create, update: if isAdmin()
         && request.resource.data.schemaVersion == 1
         && request.resource.data.orderId == orderId
@@ -1014,7 +1018,7 @@ service cloud.firestore {
     match /future_order_v2_personalized_prices/{orderId} {
       // Tailor price for a personalized addition. The V2 order snapshot stays immutable.
       // Customers accept or decline through the server, which does not charge.
-      allow read: if isAdmin() || ownsExistingDocument();
+      allow read: if isAdmin() || isTailor() || ownsExistingDocument();
       allow create, update: if isAdmin()
         && request.resource.data.schemaVersion == 1
         && request.resource.data.orderId == orderId

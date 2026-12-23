@@ -519,17 +519,45 @@ export const useAppStore = create<AppState>((set, get) => {
       }
 
       if (AuthorizationEngine.canViewStaffDashboard(canonicalUser)) {
-        privateStoreUnsubs.push(
-          StorageService.subscribeToCollection<Customer>(
-            "customers",
-            (accountsList) => set({ customers: accountsList }),
-          ),
-          StorageService.subscribeToCollection<MasterOrder>(
-            "orders",
-            (ordersList) =>
-              set({ orders: ordersList, hasLoadedOrders: true }),
-          ),
-        );
+        if (AuthorizationEngine.canManageCustomers(canonicalUser)) {
+          privateStoreUnsubs.push(
+            StorageService.subscribeToCollection<Customer>(
+              "customers",
+              (accountsList) => set({ customers: accountsList }),
+            ),
+          );
+        } else {
+          privateStoreUnsubs.push(
+            StorageService.subscribeToCustomerAccount(
+              canonicalUser.email,
+              (account) =>
+                set({
+                  customers: [
+                    account
+                      ? {
+                          ...account,
+                          email: AuthorizationEngine.getCanonicalEmail(
+                            account.email,
+                          ),
+                        }
+                      : canonicalUser,
+                  ],
+                }),
+            ),
+          );
+        }
+        if (
+          AuthorizationEngine.canManageOrders(canonicalUser) ||
+          AuthorizationEngine.canUpdateProductionStatus(canonicalUser)
+        ) {
+          privateStoreUnsubs.push(
+            StorageService.subscribeToCollection<MasterOrder>(
+              "orders",
+              (ordersList) =>
+                set({ orders: ordersList, hasLoadedOrders: true }),
+            ),
+          );
+        }
         if (AuthorizationEngine.canManageGallery(canonicalUser)) {
           privateStoreUnsubs.push(
             StorageService.subscribeToCustomerReviews("all", (reviews) =>

@@ -12,7 +12,10 @@ import {
 } from "./authEmailCode.js";
 import { requireAuthEmailConfig, sendLoginCodeEmail } from "./brevoEmail.js";
 import { createBrevoDailyUsage } from "./brevoDailyCounter.js";
-import { isAllowedAdminEmail } from "./adminAllowlist.js";
+import {
+  isAllowedAdminEmail,
+  isAllowedTailorEmail,
+} from "./adminAllowlist.js";
 import type { HttpRequest, HttpResponse } from "./httpTypes.js";
 import {
   AUTH_RATE_LIMITS,
@@ -40,6 +43,11 @@ export function authErrorResponse(error: unknown) {
       return {
         status: 403,
         message: "Administrator accounts must sign in with Google.",
+      };
+    case "TAILOR_GOOGLE_REQUIRED":
+      return {
+        status: 403,
+        message: "Tailor accounts must sign in with Google.",
       };
     case "ACCOUNT_EXISTS":
       return {
@@ -203,6 +211,9 @@ export async function handleEmailCodeRequest(
     );
     if (isAllowedAdminEmail(canonicalEmail)) {
       throw new Error("ADMIN_GOOGLE_REQUIRED");
+    }
+    if (isAllowedTailorEmail(canonicalEmail)) {
+      throw new Error("TAILOR_GOOGLE_REQUIRED");
     }
     requireAuthEmailConfig();
     // Same response whether or not an account exists for this address.
