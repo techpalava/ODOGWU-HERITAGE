@@ -339,11 +339,14 @@ const token = (uid: string, email: string) =>
   assert.match(dbView, /allowAudienceToggle=\{canManageOrders\}/);
   assert.match(dbView, /<option value="Tailor">Tailor \(Read-Only Production Orders\)<\/option>/);
   assert.match(dbView, /data-admin-full-width="true"/);
+  assert.match(dbView, /data-admin-header="compact"/);
   assert.match(dbView, /data-admin-top-nav="true"/);
+  assert.match(dbView, /flex flex-wrap items-center gap-1\.5 bg-\[#12422C\]/);
+  assert.doesNotMatch(dbView, /flex-nowrap sm:flex-wrap/);
   assert.match(dbView, /data-admin-orders-toolbar="true"\s+className="flex flex-wrap/);
 
   const appSource = readFileSync("src/App.tsx", "utf8");
-  assert.match(appSource, /activeTab === "database" \? "max-w-none" : "max-w-7xl"/);
+  assert.match(appSource, /activeTab === "database"\s*\?\s*"max-w-none py-4 sm:py-6"/);
 
   const storeSource = readFileSync("src/store/useAppStore.ts", "utf8");
   assert.match(storeSource, /if \(AuthorizationEngine\.canManageCustomers\(canonicalUser\)\)/);
