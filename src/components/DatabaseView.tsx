@@ -2277,7 +2277,7 @@ export default function DatabaseView({
   return (
     <div
       data-admin-full-width="true"
-      className="w-full max-w-none space-y-6 font-sans py-2"
+      className="w-full max-w-none space-y-3 sm:space-y-5 font-sans py-1 sm:py-2"
     >
       {/* Toast HUD Status messages */}
       <AnimatePresence>
@@ -2304,38 +2304,41 @@ export default function DatabaseView({
       </AnimatePresence>
 
       {/* Page Header */}
-      <div className="text-center space-y-3 flex flex-col items-center">
-        <div className="mb-2">
+      <div
+        data-admin-header="compact"
+        className="text-center space-y-1.5 sm:space-y-2.5 flex flex-col items-center"
+      >
+        <div className="hidden sm:block mb-1">
           <img
             loading="lazy"
             src={odogwuLogo}
             alt="The Odogwu Heritage Official Logo"
-            className="w-20 h-20 rounded-full border-2 border-heritage-gold/35 object-cover bg-heritage-forest shadow-md"
+            className="w-16 h-16 rounded-full border-2 border-heritage-gold/35 object-cover bg-heritage-forest shadow-md"
             referrerPolicy="no-referrer"
           />
         </div>
-        <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-heritage-gold/10 text-heritage-gold border border-heritage-gold/25 rounded-full text-[10px] font-bold uppercase tracking-widest">
-          <Database size={11} className="animate-pulse text-heritage-gold" />{" "}
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 sm:px-3 sm:py-1 bg-heritage-gold/10 text-heritage-gold border border-heritage-gold/25 rounded-full text-[10px] font-bold uppercase tracking-widest">
+          <Database size={11} className="animate-pulse text-heritage-gold shrink-0" />{" "}
           Relational Database Management Panel
         </span>
-        <h1 className="text-3xl sm:text-4xl font-display font-semibold text-heritage-green leading-none tracking-tight">
+        <h1 className="text-xl sm:text-3xl font-display font-semibold text-heritage-green leading-tight tracking-tight">
           Bespoke Tailoring Database Hub
         </h1>
-        <p className="text-xs sm:text-sm text-heritage-ink/70 max-w-2xl mx-auto leading-relaxed">
+        <p className="hidden sm:block text-xs sm:text-sm text-heritage-ink/70 max-w-2xl mx-auto leading-relaxed">
           Manage, create, and audit live relational records. Changes propagate
           instantly to active client tracking dashboards and the live
           configurator studio.
         </p>
       </div>
 
-      <div className="flex flex-col gap-5">
-        {/* Top Navigation Bar (full-width viewport below) */}
+      <div className="flex flex-col gap-4 sm:gap-5">
+        {/* Top Navigation Bar (wraps cleanly on all screen sizes, full-width viewport below) */}
         <nav
           aria-label="Admin portal sections"
           data-admin-top-nav="true"
-          className="w-full overflow-x-auto pb-1 sm:overflow-visible sm:pb-0"
+          className="w-full"
         >
-          <div className="flex flex-nowrap sm:flex-wrap items-center gap-1.5 bg-[#12422C] p-2 rounded-2xl border border-heritage-gold/15 w-max sm:w-full min-w-full">
+          <div className="flex flex-wrap items-center gap-1.5 bg-[#12422C] p-2 rounded-2xl border border-heritage-gold/15 w-full">
             {[
               {
                 id: "documentation",
@@ -2374,7 +2377,7 @@ export default function DatabaseView({
                     setActiveTab(tab.id as TabType);
                     setEditingType(null);
                   }}
-                  className={`flex items-center gap-2 px-3 py-2 text-[10px] md:text-[11px] font-bold uppercase tracking-wider rounded-xl transition cursor-pointer select-none whitespace-nowrap text-left ${
+                  className={`flex items-center gap-1.5 px-2.5 py-1.5 sm:px-3 sm:py-2 text-[10px] md:text-[11px] font-bold uppercase tracking-wide sm:tracking-wider rounded-xl transition cursor-pointer select-none text-left ${
                     isActive
                       ? "bg-heritage-green text-heritage-gold border border-heritage-gold/25 shadow-md font-bold"
                       : "text-white hover:text-white hover:bg-heritage-forest/30"
