@@ -24,6 +24,7 @@ import {
 } from "../utils/catalogHelpers";
 import { ImageService } from "./imageService";
 import { legacyCompatMap } from "../utils/legacyCompat";
+import { suggestInitialFabricCode } from "../utils/fabricCatalogueCode";
 import {
   normalizeCartItemDesignDomain,
   normalizeMasterOrderDesignDomain,
@@ -596,29 +597,18 @@ export const StorageService = {
     return await StorageService.fetchCollection<Fabric>("fabrics");
   },
   previewNextFabricCode: async (): Promise<string> => {
-    const seqRef = doc(db, "settings", "fabricSequence");
-    const seqDoc = await getDoc(seqRef);
-    let nextCodeNum = 1;
-    
-    if (!seqDoc.exists()) {
-      // If the sequence document doesn't exist, we fallback to querying the highest current code.
-      const existingDocs = await getDocs(collection(db, "fabrics"));
-      let maxNum = 0;
-      existingDocs.forEach(d => {
-        const codeStr = d.data().code;
-        if (codeStr && codeStr.startsWith("ODG-")) {
-          const num = parseInt(codeStr.substring(4), 10);
-          if (!isNaN(num) && num > maxNum) {
-            maxNum = num;
-          }
-        }
-      });
-      nextCodeNum = maxNum + 1;
-    } else {
-      nextCodeNum = (seqDoc.data().current || 0) + 1;
-    }
-
-    return `ODG-${String(nextCodeNum).padStart(3, "0")}`;
+    const [seqDoc, existingDocs] = await Promise.all([
+      getDoc(doc(db, "settings", "fabricSequence")),
+      getDocs(collection(db, "fabrics")),
+    ]);
+    const sequenceCurrent = seqDoc.exists()
+      ? Number(seqDoc.data().current || 0)
+      : 0;
+    const existingFabrics = existingDocs.docs.map((d) => ({
+      code: String(d.data().code || d.id || ""),
+    }));
+    return suggestInitialFabricCode(existingFabrics, sequenceCurrent)
+      .suggestedCode;
   },
   saveFabrics: async (fabrics: Fabric[]) => {
     await StorageService.saveCollection("fabrics", fabrics, (f) => f.id || f.code);
