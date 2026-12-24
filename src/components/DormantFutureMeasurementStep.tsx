@@ -897,6 +897,11 @@ export const DormantFutureMeasurementStep = ({
     wearerId: string;
     seq: number;
   } | null>(null);
+  const profilePendingBannerRef = useRef<HTMLElement | null>(null);
+  const [remainingGarmentJumpRequest, setRemainingGarmentJumpRequest] = useState<{
+    garmentKey: string;
+    seq: number;
+  } | null>(null);
   const requestGuideCue = (target: "form" | "options") => {
     setGuideCueTarget(target);
     setGuideCueRequest((count) => count + 1);
@@ -1443,6 +1448,57 @@ export const DormantFutureMeasurementStep = ({
       });
     });
   });
+  useEffect(() => {
+    if (
+      !remainingGarmentJumpRequest ||
+      selectedGarmentKey !== remainingGarmentJumpRequest.garmentKey
+    ) {
+      return;
+    }
+    const targetKey = remainingGarmentJumpRequest.garmentKey;
+    setRemainingGarmentJumpRequest(null);
+    const schedule = (callback: () => void) => {
+      if (typeof window !== "undefined" && typeof window.requestAnimationFrame === "function") {
+        window.requestAnimationFrame(callback);
+      } else {
+        callback();
+      }
+    };
+    const findTarget = (): HTMLElement | null => {
+      if (selectedGarmentProfilePending && profilePendingBannerRef.current) {
+        return profilePendingBannerRef.current;
+      }
+      if (chipProjection.sharedRemainingCount > 0) {
+        const sharedHeading = groupHeadingsRef.current.get(
+          `required:${MEASUREMENT_GROUP_SHARED_KEY}`,
+        );
+        if (sharedHeading) return sharedHeading;
+      }
+      const garmentHeading = groupHeadingsRef.current.get(`required:${targetKey}`);
+      if (garmentHeading) return garmentHeading;
+      return (
+        groupHeadingsRef.current.get(`required:${MEASUREMENT_GROUP_SHARED_KEY}`) ??
+        activeWearerJumpAnchorRef.current ??
+        measurementGuideRef.current
+      );
+    };
+    schedule(() => {
+      const target = findTarget();
+      if (!target) return;
+      target.scrollIntoView?.({
+        behavior: measurementGuidePrefersReducedMotion() ? "auto" : "smooth",
+        block: "start",
+      });
+      schedule(() => {
+        findTarget()?.focus?.({ preventScroll: true });
+      });
+    });
+  }, [
+    remainingGarmentJumpRequest,
+    selectedGarmentKey,
+    selectedGarmentProfilePending,
+    chipProjection.sharedRemainingCount,
+  ]);
   const visibleRequirements = selectedGarmentKey
     ? presentationRequirements.filter(
         (requirement) =>
@@ -1521,6 +1577,17 @@ export const DormantFutureMeasurementStep = ({
     activeWearerComplete &&
     Boolean(nextIncompleteWearer?.wearerId) &&
     Boolean(onGoToWearer);
+  const remainingJumpGarments =
+    !onsiteSelected && measurementGarments.length > 1
+      ? measurementGarments.filter(
+          (garment) => (chipByGarmentKey.get(garment.garmentKey)?.kind || "profile") !== "done",
+        )
+      : [];
+  const showRemainingGarmentsJump =
+    !onsiteSelected &&
+    measurementGarments.length > 1 &&
+    remainingJumpGarments.length > 0 &&
+    (visibleRequiredRequirements.length > 0 || selectedGarmentPending);
   const progressPresentation = projectMeasurementStepProgressPresentation({
     selectedMethod,
     sampleSelected,
@@ -2521,7 +2588,11 @@ export const DormantFutureMeasurementStep = ({
       )}
 
       {selectedGarmentProfilePending && (
-        <section className="rounded-2xl border border-heritage-gold/35 bg-heritage-gold/8 p-4 sm:p-5">
+        <section
+          ref={profilePendingBannerRef}
+          tabIndex={-1}
+          className="scroll-mt-28 rounded-2xl border border-heritage-gold/35 bg-heritage-gold/8 p-4 outline-none sm:scroll-mt-24 sm:p-5"
+        >
           <div className="flex min-w-0 items-start gap-3">
             <ShieldAlert aria-hidden="true" size={19} className="mt-0.5 shrink-0 text-heritage-gold" />
             <div className="min-w-0">
@@ -2724,6 +2795,111 @@ export const DormantFutureMeasurementStep = ({
         sampleMode={sampleSelected}
         occurrenceLabels={occurrenceLabels}
       />
+      )}
+
+      {showRemainingGarmentsJump && (
+        <section
+          aria-label="Remaining garments to measure"
+          data-measurement-remaining-garments-jump="true"
+          className="rounded-2xl border border-heritage-gold/45 bg-heritage-cream/70 px-4 py-3.5 shadow-sm sm:px-5"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-heritage-bronze">
+                Still left to measure
+              </h3>
+              <span
+                data-measurement-remaining-garments-total={String(remainingJumpGarments.length)}
+                className="rounded-full border border-heritage-gold/40 bg-white px-2.5 py-0.5 text-[11px] font-bold text-heritage-green"
+              >
+                {`${remainingJumpGarments.length} ${remainingJumpGarments.length === 1 ? "garment" : "garments"} left`}
+              </span>
+            </div>
+            <p className="text-xs font-medium text-heritage-ink/75">
+              Tap to jump up to missing fields
+            </p>
+          </div>
+          <div
+            className="mt-2.5 flex flex-wrap items-center gap-2"
+            role="group"
+            aria-label="Jump to remaining garments"
+          >
+            {remainingJumpGarments.map((garment) => {
+              const label = formatGarmentLabel(
+                occurrenceLabels,
+                garment.garmentType,
+                garment.garmentKey,
+              );
+              const chip = chipByGarmentKey.get(garment.garmentKey);
+              const kind = chip?.kind || "profile";
+              const pending = kind === "assignment" || kind === "profile";
+              const isCurrent = garment.garmentKey === selectedGarmentKey;
+              const rawBadge =
+                kind === "assignment"
+                  ? "Assign person"
+                  : kind === "profile"
+                    ? "Setup pending"
+                    : kind === "remaining"
+                      ? `${chip?.remainingCount ?? 0} left`
+                      : "Shared left";
+              const badgeLabel = isCurrent ? `Current · ${rawBadge}` : rawBadge;
+              const isNextTarget =
+                !isCurrent &&
+                (garment.garmentKey === nextIncompleteGarmentKey ||
+                  garment.garmentKey === nextRemainingGarmentKey);
+              const beamThis =
+                beamNextRemainingGarment &&
+                !isCurrent &&
+                garment.garmentKey === nextRemainingGarmentKey;
+              return (
+                <button
+                  key={garment.garmentKey}
+                  type="button"
+                  data-measurement-remaining-garment={garment.garmentKey}
+                  data-measurement-remaining-garment-kind={kind}
+                  data-measurement-remaining-garment-current={isCurrent ? "true" : "false"}
+                  data-measurement-remaining-garment-pending={pending ? "true" : "false"}
+                  data-measurement-remaining-garment-count={
+                    kind === "remaining" ? String(chip?.remainingCount ?? 0) : "0"
+                  }
+                  onClick={() => {
+                    selectGarmentKey(garment.garmentKey);
+                    if (kind !== "assignment") {
+                      setRemainingGarmentJumpRequest((prev) => ({
+                        garmentKey: garment.garmentKey,
+                        seq: (prev?.seq ?? 0) + 1,
+                      }));
+                    }
+                  }}
+                  className={withMeasurementGuideBeam(
+                    `inline-flex min-h-10 min-w-0 items-center gap-2 rounded-full border py-1.5 pl-3.5 pr-1.5 text-left text-xs font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-heritage-gold focus-visible:ring-offset-2 sm:text-sm ${
+                      isCurrent
+                        ? "border-heritage-green/35 bg-white/85 text-heritage-green hover:border-heritage-green/60"
+                        : isNextTarget
+                          ? "border-heritage-green bg-heritage-green text-white shadow-sm"
+                          : "border-heritage-green/30 bg-white text-heritage-green hover:border-heritage-green hover:bg-heritage-green hover:text-white"
+                    }`,
+                    beamThis,
+                  )}
+                >
+                  <span aria-hidden="true" className="shrink-0">↑</span>
+                  <span className="break-words">{label}</span>
+                  <span
+                    className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-bold leading-none ${
+                      isCurrent
+                        ? "bg-heritage-gold/25 text-heritage-bronze"
+                        : isNextTarget
+                          ? "bg-white/20 text-white"
+                          : "bg-heritage-gold/20 text-heritage-ink/85"
+                    }`}
+                  >
+                    {badgeLabel}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
       )}
 
       {!onsiteSelected && !selectedGarmentPending && visibleCalculatedRequirements.length > 0 && !sampleSelected && (
